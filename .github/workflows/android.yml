@@ -69,11 +69,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
-          cp "$APK" GTArus-0.10.0-alpha.10-universal.apk
-          sha256sum GTArus-0.10.0-alpha.10-universal.apk > SHA256SUMS.txt
-          TAG=v0.10.0-alpha.10
+          cp "$APK" GTArus-0.11.0-alpha.11-universal.apk
+          sha256sum GTArus-0.11.0-alpha.11-universal.apk > SHA256SUMS.txt
+          TAG=v0.11.0-alpha.11
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" GTArus-0.10.0-alpha.10-universal.apk SHA256SUMS.txt --clobber
+            gh release upload "$TAG" GTArus-0.11.0-alpha.11-universal.apk SHA256SUMS.txt --clobber
           else
-            gh release create "$TAG" GTArus-0.10.0-alpha.10-universal.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "GTArus 0.10.0 alpha 10" --notes "Arzamas OSM map, improved sidewalks, traffic, NPC motion, camera, props and fictional effects. Emulator interaction smoke test passed; physical-device performance not verified."
+            gh release create "$TAG" GTArus-0.11.0-alpha.11-universal.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "GTArus 0.11.0 alpha 11" --notes "Brighter daylight, improved visibility and vegetation, one persistent scooter, bounded visual effects and corrected character IK. Emulator interaction smoke test passed; physical-device performance not verified."
           fi
