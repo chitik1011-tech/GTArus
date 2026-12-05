@@ -21,3 +21,6 @@ Buildings are still procedural; player mounting posture and NPC collision motion
 
 ## Alpha 8
 Real-city geometry is based on OSM, not the original GTA map. Added CC0 facade and ground materials, balconies, curbs, lamps, lower first-person riding camera, separate articulated Verlet ragdoll with segment constraints, and a fictional bottle prop. The ragdoll is a lightweight custom solver, not a full Bullet rigid-body implementation. Asset provenance is recorded in APK assets/street/surface-credits.txt and city-credits.txt.
+
+## Alpha 9
+Separate pedestrian paths, smoothed turns, collision avoidance, animated female character (Maya, Innerscene CC0), older appearance variants, melee animation, optional full HUD, revised first-person item posing and stunt camera. The abstract arcade visual effect does not model any real substance. City is still OSM-based with authored facades, not a GTA V asset import. Older character variants use the female model with gray hair and altered posture rather than a dedicated elderly sculpt.
