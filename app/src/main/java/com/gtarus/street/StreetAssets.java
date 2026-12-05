@@ -70,6 +70,8 @@ final class StreetAssets {
   void visibility(Node n,boolean fp){if(n.parts.size>0){boolean arm=n.id!=null&&n.id.startsWith("FP_");boolean phone=n.id!=null&&n.id.startsWith("Phone");for(com.badlogic.gdx.graphics.g3d.model.NodePart p:n.parts)p.enabled=!phone&&(fp==arm);}for(Node child:n.getChildren())visibility(child,fp);}
   final Quaternion q=new Quaternion(),pq=new Quaternion(),delta=new Quaternion(); final Vector3 a=new Vector3(),b=new Vector3(),c=new Vector3();
   void tint(float r,float g,float b){for(Material m:model.materials)if(m.id!=null&&(m.id.contains("original top")||m.id.contains("original bottom"))){boolean top=m.id.contains("top");m.set(ColorAttribute.createDiffuse(top?r:.22f,top?g:.26f,top?b:.32f,1));}}
+  void older(){tint(.46f,.40f,.48f);for(Material m:model.materials){String id=m.id==null?"":m.id.toLowerCase(Locale.ROOT);if(id.contains("hair")){m.set(ColorAttribute.createDiffuse(.68f,.69f,.70f,1));}}}
+  void punchPose(float time,int hand){float t=1-time/.46f,extension=MathUtils.sin(MathUtils.PI*t);Vector3 right=new Vector3(-.25f,1.27f,.34f),left=new Vector3(.25f,1.27f,.34f);if(hand==0)right.lerp(new Vector3(-.09f,1.42f,.72f),extension);else left.lerp(new Vector3(.09f,1.42f,.72f),extension);limb("upperarm_r","lowerarm_r","hand_r",right,new Vector3(-.39f,1.05f,.24f));limb("upperarm_l","lowerarm_l","hand_l",left,new Vector3(.39f,1.05f,.24f));}
   void pose(String name,float dt,boolean freeze){
    String id=clip(model,name);
    if(id!=null&&!id.equals(current)){anim.setAnimation(id,-1);current=id;}
@@ -85,10 +87,11 @@ final class StreetAssets {
    limb("upperarm_l","lowerarm_l","hand_l",l,new Vector3(.35f,.86f,.17f));if(smoking)smokeArm(gesture);else limb("upperarm_r","lowerarm_r","hand_r",r,new Vector3(-.35f,.86f,.17f));
    limb("thigh_l","calf_l","foot_l",new Vector3(.045f,.10f,.12f),new Vector3(.13f,.46f,.40f));limb("thigh_r","calf_r","foot_r",new Vector3(-.045f,.10f,-.17f),new Vector3(-.13f,.46f,.20f));
   }
-  void smokeArm(float gesture){Vector3 target=new Vector3(-.30f,1.28f,.33f).lerp(new Vector3(-.055f,1.53f,.18f),gesture);limb("upperarm_r","lowerarm_r","hand_r",target,new Vector3(-.42f,1.03f,.12f));aim("hand_r","middle_01_r",target.cpy().add(0,.10f,.04f));}
+  void smokeArm(float gesture){Vector3 target=new Vector3(-.27f,1.21f,.45f).lerp(new Vector3(-.16f,1.37f,.37f),gesture);limb("upperarm_r","lowerarm_r","hand_r",target,new Vector3(-.42f,1.03f,.12f));aim("hand_r","middle_01_r",target.cpy().add(0,.10f,.04f));}
   
+  Vector3 propAnchor(){Node index=model.getNode("index_02_r",true),middle=model.getNode("middle_02_r",true);if(index!=null&&middle!=null)return cigaretteAnchor();return joint("hand_r").add(0,0,.045f).mul(model.transform);}
   Vector3 cigaretteAnchor(){Vector3 x=joint("index_02_r"),y=joint("middle_02_r");return x.lerp(y,.5f).mul(model.transform);}
-  Vector3 cigaretteDirection(){return joint("index_03_r").sub(joint("index_02_r")).rot(model.transform).nor();}
+  Vector3 cigaretteDirection(){if(model.getNode("index_03_r",true)==null||model.getNode("index_02_r",true)==null)return new Vector3(0,0,1).rot(model.transform).nor();return joint("index_03_r").sub(joint("index_02_r")).rot(model.transform).nor();}
  }
  void dispose(){scooter.cache.dispose();car.cache.dispose();scooter.glb.dispose();car.glb.dispose();human.glb.dispose();}
 }
