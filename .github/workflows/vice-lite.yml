@@ -56,7 +56,7 @@ jobs:
               assert z.testzip() is None
               libs=[n for n in z.namelist() if n.startswith("lib/") and n.endswith(".so")]
               print(libs)
-              assert "lib/arm64-v8a/librevc.so" in libs, "No actual game engine"
+              assert "lib/arm64-v8a/libreVC.so" in libs, "No actual game engine"
               assert all(n.startswith("lib/arm64-v8a/") for n in libs)
           print("Engine APK MiB:",p.stat().st_size/1048576)
           PY
