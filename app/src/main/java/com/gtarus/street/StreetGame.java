@@ -35,7 +35,7 @@ public final class StreetGame extends ApplicationAdapter {
  int tileX=Integer.MIN_VALUE,tileZ=Integer.MIN_VALUE;
  static final class CityTile { ModelCache mesh; Array<float[]> collision=new Array<>(); }
  StreetMap city; final Vector3 spawnPos=new Vector3(3,0,9); float spawnYaw;
- ModelBuilder mapBuilder; MeshPartBuilder wallsPart,roofPart,trimPart; final MeshPartBuilder[] facadeParts=new MeshPartBuilder[4]; Texture facade;
+ ModelBuilder mapBuilder; MeshPartBuilder wallsPart,roofPart,trimPart; final Array<StreetMap.Building> tileBuildings=new Array<>(); Texture facade; final Texture[] facadeTextures=new Texture[4]; final String[] facadeNames={"facade_residential","facade_stone","facade_glass","brick"};
  StreetRagdoll playerRag; float beerTime,beerGesture; ModelInstance beerBody,beerNeck,beerLabel,beerCap;
  float fallTime,fallVX,fallVZ,fallSpin,fallLift,fallVertical,balanceTime; Vehicle fallenScooter;
  float airY,airV,airAge,airDuration=.8f,rideLean,moveX,moveZ; boolean grounded=true; int impacts=0;
@@ -237,7 +237,7 @@ public final class StreetGame extends ApplicationAdapter {
  }
  void generateTile(int i,int j){
   rng.setSeed(104L+i*73856093L+j*19349663L);
-  if(city!=null){startMapGeometry();city.tile(this,i,j);Model source=mapBuilder.end();if(source.meshes.size>0)pieces.add(new ModelInstance(source));CityTile tile=new CityTile();tile.mesh=new ModelCache();tile.mesh.begin();for(ModelInstance a:pieces)tile.mesh.add(a);tile.mesh.end();pieces.clear();source.dispose();tiles.put(tileKey(i,j),tile);return;}
+  if(city!=null){startMapGeometry();city.tile(this,i,j);finishMapGeometry();Model source=mapBuilder.end();if(source.meshes.size>0)pieces.add(new ModelInstance(source));CityTile tile=new CityTile();tile.mesh=new ModelCache();tile.mesh.begin();for(ModelInstance a:pieces)tile.mesh.add(a);tile.mesh.end();pieces.clear();source.dispose();tiles.put(tileKey(i,j),tile);return;}
   int firstSolid=solid.size;float x=i*STEP,z=j*STEP,cx=x+24,cz=z+24;
   box("687b58",cx,-.24f,cz,48,.4f,48);
   box("373d43",x,-.015f,cz,10,.12f,48);box("373d43",cx,-.01f,z,48,.12f,10);
@@ -316,19 +316,30 @@ public final class StreetGame extends ApplicationAdapter {
  void roadStrip(String c,float x,float y,float z,float width,float length,float h){ModelInstance a=new ModelInstance(model("box",c));a.transform.setToTranslation(x,y,z).rotate(Vector3.Y,h).scale(width,.09f,length);pieces.add(a);}
  void startMapGeometry(){
   if(facade==null){Pixmap p=new Pixmap(128,128,Pixmap.Format.RGBA8888);Random r=new Random(21);for(int y=0;y<128;y++)for(int x=0;x<128;x++){float v=.80f+r.nextFloat()*.15f;boolean border=x>25&&x<103&&y>20&&y<91,glass=x>31&&x<97&&y>26&&y<85;if(y%16==0)v*=.83f;if(border)v=.64f;if(glass){float f=.18f+.16f*(1-y/128f);p.drawPixel(x,y,Color.rgba8888(f*.8f,f,Math.min(1,f*1.22f),1));}else p.drawPixel(x,y,Color.rgba8888(v,v,v,1));}facade=new Texture(p,true);p.dispose();facade.setFilter(Texture.TextureFilter.MipMapLinearLinear,Texture.TextureFilter.Linear);facade.setWrap(Texture.TextureWrap.Repeat,Texture.TextureWrap.Repeat);textures.add(facade);}
-  mapBuilder=new ModelBuilder();mapBuilder.begin();long attr=ATTR|VertexAttributes.Usage.ColorUnpacked;
-  String[] names={"facade_residential","facade_stone","facade_glass","brick"};for(int n=0;n<names.length;n++){Texture tex=facade;if(Gdx.files.internal("street/"+names[n]+".jpg").exists()){String k="map_"+names[n];tex=groundTextures.get(k);if(tex==null){tex=new Texture(Gdx.files.internal("street/"+names[n]+".jpg"),true);tex.setFilter(Texture.TextureFilter.MipMapLinearLinear,Texture.TextureFilter.Linear);tex.setWrap(Texture.TextureWrap.Repeat,Texture.TextureWrap.Repeat);groundTextures.put(k,tex);textures.add(tex);}}facadeParts[n]=mapBuilder.part("facades_"+n,GL20.GL_TRIANGLES,attr,new Material(TextureAttribute.createDiffuse(tex),ColorAttribute.createDiffuse(Color.WHITE)));}wallsPart=facadeParts[0];
-  trimPart=mapBuilder.part("trim",GL20.GL_TRIANGLES,VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal|VertexAttributes.Usage.ColorUnpacked,new Material(ColorAttribute.createDiffuse(Color.WHITE)));
-  roofPart=mapBuilder.part("roofs",GL20.GL_TRIANGLES,VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal|VertexAttributes.Usage.ColorUnpacked,new Material(ColorAttribute.createDiffuse(Color.WHITE)));
+  mapBuilder=new ModelBuilder();mapBuilder.begin();tileBuildings.clear();
+  for(int n=0;n<facadeNames.length;n++){String name=facadeNames[n];Texture tex=facade;if(Gdx.files.internal("street/"+name+".jpg").exists()){String k="map_"+name;tex=groundTextures.get(k);if(tex==null){tex=new Texture(Gdx.files.internal("street/"+name+".jpg"),true);tex.setFilter(Texture.TextureFilter.MipMapLinearLinear,Texture.TextureFilter.Linear);tex.setWrap(Texture.TextureWrap.Repeat,Texture.TextureWrap.Repeat);groundTextures.put(k,tex);textures.add(tex);}}facadeTextures[n]=tex;}
  }
- void mapBuilding(StreetMap.Building b){
+ int facadeStyle(StreetMap.Building b){int style=b.kind.contains("panel")?0:b.kind.contains("stalinka")?1:b.h>25?2:Math.floorMod((int)b.minX+(int)b.minZ,4);return style==3&&b.h>7?0:style;}
+ void mapBuilding(StreetMap.Building b){tileBuildings.add(b);}
+ void finishMapGeometry(){
+  if(tileBuildings.size==0)return;
+  long attr=ATTR|VertexAttributes.Usage.ColorUnpacked;
+  for(int style=0;style<facadeTextures.length;style++){boolean used=false;for(StreetMap.Building b:tileBuildings)if(facadeStyle(b)==style){if(!used){wallsPart=mapBuilder.part("facades_"+style,GL20.GL_TRIANGLES,attr,new Material(TextureAttribute.createDiffuse(facadeTextures[style]),ColorAttribute.createDiffuse(Color.WHITE)));used=true;}emitWalls(b,style);}}
+  roofPart=mapBuilder.part("roofs",GL20.GL_TRIANGLES,VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal|VertexAttributes.Usage.ColorUnpacked,new Material(ColorAttribute.createDiffuse(Color.WHITE)));
+  for(StreetMap.Building b:tileBuildings)emitRoof(b);
+ }
+ void emitWalls(StreetMap.Building b,int style){
   float[] p=b.p;float area=0;for(int i=0,j=p.length-2;i<p.length;j=i,i+=2)area+=p[j]*p[i+1]-p[i]*p[j+1];
-  int style=b.kind.contains("panel")?0:b.kind.contains("stalinka")?1:b.h>25?2:Math.floorMod((int)b.minX+(int)b.minZ,4);if(style==3&&b.h>7)style=0;wallsPart=facadeParts[style];boolean photo=groundTextures.containsKey("map_"+new String[]{"facade_residential","facade_stone","facade_glass","brick"}[style]);Color col=Color.valueOf(photo?"e2ded6":b.kind.contains("panel")?"b4b1a6":b.kind.contains("stalinka")?"d1b995":"b88f78");Color base=col.cpy().mul(.60f,.62f,.65f,1);
+  boolean photo=groundTextures.containsKey("map_"+facadeNames[style]);Color col=Color.valueOf(photo?"e2ded6":b.kind.contains("panel")?"b4b1a6":b.kind.contains("stalinka")?"d1b995":"b88f78");Color base=col.cpy().mul(.60f,.62f,.65f,1);
   for(int i=0,j=p.length-2;i<p.length;j=i,i+=2){float ax=p[j],az=p[j+1],bx=p[i],bz=p[i+1];float dx=bx-ax,dz=bz-az,len=Vector2.len(dx,dz);if(len<.1f)continue;float sign=area>0?1:-1;Vector3 n=new Vector3(dz*sign,0,-dx*sign).nor();float u=Math.max(1,Math.round(len/(photo?(style==2?13:9):3.2f))),v=Math.max(1,Math.round(b.h/(photo?(style==2?13:9):3.1f)));
    MeshPartBuilder.VertexInfo a=new MeshPartBuilder.VertexInfo().setPos(ax,0,az).setNor(n).setUV(0,0).setCol(base),c=new MeshPartBuilder.VertexInfo().setPos(ax,b.h,az).setNor(n).setUV(0,v).setCol(col),d=new MeshPartBuilder.VertexInfo().setPos(bx,b.h,bz).setNor(n).setUV(u,v).setCol(col),e=new MeshPartBuilder.VertexInfo().setPos(bx,0,bz).setNor(n).setUV(u,0).setCol(base);
    if(area>0)wallsPart.rect(a,c,d,e);else wallsPart.rect(e,d,c,a);
-   if(len>2){float midx=(ax+bx)/2,midz=(az+bz)/2,heading=MathUtils.atan2(dx,dz)*MathUtils.radiansToDegrees;for(float level:new float[]{.35f,b.h-.10f}){ModelInstance ledge=new ModelInstance(model("box",level<1?"777a75":"777e83"));ledge.transform.setToTranslation(midx+n.x*.045f,level,midz+n.z*.045f).rotate(Vector3.Y,heading).scale(.20f,.22f,len+.08f);pieces.add(ledge);}}
+   if(len>2){float midx=(ax+bx)/2,midz=(az+bz)/2,heading=MathUtils.atan2(dx,dz)*MathUtils.radiansToDegrees;for(float level:new float[]{.35f,b.h-.10f}){ModelInstance ledge=new ModelInstance(model("box",level<1?"777a75":"777e83"));ledge.transform.setToTranslation(midx+n.x*.045f,level,midz+n.z*.045f).rotate(Vector3.Y,heading).scale(.20f,.22f,len+.08f);pieces.add(ledge);}
+    if(b.h>7&&len>8&&Math.abs((int)(ax+az))%3==0){for(float level=3;level<b.h-1;level+=6.2f){for(float t=.25f;t<.9f;t+=.43f){float x=ax+dx*t,z=az+dz*t;ModelInstance balcony=new ModelInstance(model("box","aaa8a1"));balcony.transform.setToTranslation(x+n.x*.55f,level,z+n.z*.55f).rotate(Vector3.Y,heading).scale(1.05f,.14f,Math.min(3.0f,len*.24f));pieces.add(balcony);ModelInstance railing=new ModelInstance(model("box","555c60"));railing.transform.setToTranslation(x+n.x*1.03f,level+.35f,z+n.z*1.03f).rotate(Vector3.Y,heading).scale(.065f,.56f,Math.min(3.0f,len*.24f));pieces.add(railing);}}}
+   }
   }
+ }
+ void emitRoof(StreetMap.Building b){float[] p=b.p;
   ShortArray idx=new EarClippingTriangulator().computeTriangles(p);
   Color roof=Color.valueOf("6d7378");
   for(int i=0;i<idx.size;i+=3){int a=idx.get(i)*2,c=idx.get(i+1)*2,d=idx.get(i+2)*2;Vector3 x=new Vector3(p[a],b.h,p[a+1]),y=new Vector3(p[c],b.h,p[c+1]),z=new Vector3(p[d],b.h,p[d+1]);if(y.cpy().sub(x).crs(z.cpy().sub(x)).y<0){Vector3 t=y;y=z;z=t;}roofPart.triangle(new MeshPartBuilder.VertexInfo().setPos(x).setNor(Vector3.Y).setCol(roof),new MeshPartBuilder.VertexInfo().setPos(y).setNor(Vector3.Y).setCol(roof),new MeshPartBuilder.VertexInfo().setPos(z).setNor(Vector3.Y).setCol(roof));}
@@ -372,7 +383,7 @@ public final class StreetGame extends ApplicationAdapter {
   Vehicle nearest=null;float best=36;
   for(Vehicle v:vehicles){float d=Vector2.dst2(pos.x,pos.z,v.x,v.z);if(d<best){best=d;nearest=v;}}
   if(nearest==null){say("Move closer to a vehicle");return;}
-  mounted=nearest;mounted.topple=0;mounted.traffic=false;balanceTime=manualLift=0;pos.set(mounted.x,0,mounted.z);yaw=mounted.heading;facing=yaw;lookCooldown=0;Gdx.app.log("GTArus","RIDE_OK "+mounted.scooter);say(mounted.scooter?"Electric scooter / GAS + STEER":"Car");
+  mounted=nearest;beerTime=0;mounted.topple=0;mounted.traffic=false;balanceTime=manualLift=0;pos.set(mounted.x,0,mounted.z);yaw=mounted.heading;facing=yaw;lookCooldown=0;Gdx.app.log("GTArus","RIDE_OK "+mounted.scooter);say(mounted.scooter?"Electric scooter / GAS + STEER":"Car");
  }
  void trick(){if(!grounded||fallTime>0)return;if(mounted!=null&&!mounted.scooter){say("Scooters only");return;}
   grounded=false;airY=.01f;airV=mounted==null?4.3f:5.5f;airAge=0;airDuration=2*airV/12f;jumpTime=airDuration;
@@ -412,7 +423,7 @@ public final class StreetGame extends ApplicationAdapter {
    float nx=v.x+MathUtils.sinDeg(v.heading)*v.speed*dt,nz=v.z+MathUtils.cosDeg(v.heading)*v.speed*dt;
    if(!blocked(nx,nz,v.scooter?.35f:1.35f)&&!vehicleBlocked(v,nx,nz)){v.x=nx;v.z=nz;}else{if(v.scooter&&v.speed>4.5f)wipeout(v,"impact");else v.speed=0;}
    if(mounted==v){pos.set(v.x,0,v.z);facing=v.heading;if(priorSpeed<2&&v.speed>=2)Gdx.app.log("GTArus","FORWARD_SPEED_OK");if(wheelie&&manualLift>38&&joyY<-.92f){balanceTime+=dt;if(balanceTime>2.6f)wipeout(v,"lost balance");}else balanceTime=Math.max(0,balanceTime-dt*2);}
-   if(look<0&&lookCooldown<=0){float err=((v.heading-yaw+540)%360+360)%360-180;yaw+=err*Math.min(1,dt*6.5f);}
+   if(mounted==v&&look<0&&lookCooldown<=0){float err=((v.heading-yaw+540)%360+360)%360-180;yaw+=err*Math.min(1,dt*6.5f);}
   }
   streamCity();
   for(int i=0;i<vehicles.size;i++){
