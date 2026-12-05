@@ -31,8 +31,13 @@ adb exec-out screencap -p > third-person.png
 tap 900 400
 sleep 1
 adb logcat -d -s GTArus:I | grep 'RIDE_OK true'
+adb shell input swipe "$((773*W/960))" "$((400*H/440))" "$((773*W/960))" "$((400*H/440))" 4500
+adb logcat -d -s GTArus:I | grep FORWARD_SPEED_OK
+adb shell input swipe "$((773*W/960))" "$((270*H/440))" "$((773*W/960))" "$((270*H/440))" 1800
+adb logcat -d -s GTArus:I | grep WHEELIE_ACTIVE
+adb exec-out screencap -p > wheelie.png
 tap 900 331
-sleep 3
+sleep 5
 adb logcat -d -s GTArus:I | grep 'TRICK_STARTED'
 adb logcat -d -s GTArus:I | grep 'TRICK_LANDED'
 tap 900 95
@@ -40,4 +45,4 @@ sleep 1
 adb logcat -d -s GTArus:I | grep 'SMOKE_MODE true'
 adb shell pidof com.gtarus.street
 adb exec-out screencap -p > scooter.png
-echo "Asset, startup, camera, mount, jump, landing and smoke inputs passed"
+echo "Asset, startup, camera, mount, forward throttle, wheelie, jump, landing and smoke inputs passed"
