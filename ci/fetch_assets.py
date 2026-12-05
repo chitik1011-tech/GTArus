@@ -15,11 +15,13 @@ for name,slug in {
     assert b[:4]==b"glTF" and len(b)==struct.unpack_from("<I",b,8)[0], (name,"not GLB")
     (out/(name+".glb")).write_bytes(b)
     print(name,len(b),flush=True)
-for name,slug in {"asphalt":"asphalt_01","pavement":"concrete_floor_02","brick":"brick_wall_001"}.items():
+for name,slug in {"asphalt":"asphalt_07","pavement":"concrete_pavement_02","brick":"brick_wall_02"}.items():
     try:
-        j=json.loads(get("https://api.polyhaven.com/files/"+slug))
-        url=j["diff"]["1k"]["jpg"]["url"]
-        b=get(url)
+        try:
+            j=json.loads(get("https://api.polyhaven.com/files/"+slug))
+            b=get(j["diff"]["1k"]["jpg"]["url"])
+        except Exception:
+            b=get("https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/"+slug+"/"+slug+"_diff_1k.jpg")
         assert b[:2]==b"\xff\xd8"
         (out/(name+".jpg")).write_bytes(b)
         print(name,len(b),flush=True)
