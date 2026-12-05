@@ -22,6 +22,7 @@ final class StreetMap {
   Building(JsonValue j){h=j.getFloat("h");kind=j.getString("k","");JsonValue ar=j.get("p");p=new float[ar.size*2];int i=0;for(JsonValue v:ar){float x=v.getFloat(0),z=v.getFloat(1);p[i++]=x;p[i++]=z;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);}}
  }
  final HashMap<Long,Array<Road>> roadTiles=new HashMap<>();
+ final HashMap<Long,Array<float[]>> greenTiles=new HashMap<>();
  final HashMap<Long,Array<Building>> buildingTiles=new HashMap<>(), collisionTiles=new HashMap<>();
  final Array<Road> roads=new Array<>(),driveRoads=new Array<>();
  final HashMap<Long,Array<Road>> junctions=new HashMap<>();
@@ -35,6 +36,7 @@ final class StreetMap {
   JsonValue root=new JsonReader().parse(Gdx.files.internal("street/city.json"));
   for(JsonValue j:root.get("buildings")){Building b=new Building(j);add(buildingTiles,key(cell((b.minX+b.maxX)/2),cell((b.minZ+b.maxZ)/2)),b);for(int x=cell(b.minX-1);x<=cell(b.maxX+1);x++)for(int z=cell(b.minZ-1);z<=cell(b.maxZ+1);z++)add(collisionTiles,key(x,z),b);}
   for(JsonValue j:root.get("roads")){Road r=new Road(j);if(r.len<.4f)continue;roads.add(r);add(roadTiles,key(cell((r.x+r.u)/2),cell((r.z+r.v)/2)),r);if(r.drive){driveRoads.add(r);add(junctions,point(r.x,r.z),r);add(junctions,point(r.u,r.v),r);}else{walkRoads.add(r);add(walkJunctions,point(r.x,r.z),r);add(walkJunctions,point(r.u,r.v),r);}}
+  JsonValue greens=root.get("green");if(greens!=null)for(JsonValue g:greens){JsonValue ar=g.get("p");float[] poly=new float[ar.size*2];float minX=1000,minZ=1000,maxX=-1000,maxZ=-1000;int i=0;for(JsonValue v:ar){float x=v.getFloat(0),z=v.getFloat(1);poly[i++]=x;poly[i++]=z;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);}for(int x=cell(minX);x<=cell(maxX);x++)for(int z=cell(minZ);z<=cell(maxZ);z++)add(greenTiles,key(x,z),poly);}
   Road best=null;float bestT=0,bestSide=0,dist=Float.MAX_VALUE;
   for(Road r:driveRoads){if(r.w<6||r.len<22)continue;float t=2.5f;for(int s=-1;s<=1;s+=2){float side=s*(r.w/2-.65f),x=r.px(t,side),z=r.pz(t,side);boolean clear=true;for(float check=t;check<=r.len+4;check+=1.2f)if(blocked(r.px(check,side),r.pz(check,side),.6f)){clear=false;break;}if(!clear)continue;float dd=x*x+z*z;if(dd<dist){dist=dd;best=r;bestT=t;bestSide=side;}}}
   if(best==null){for(Road r:driveRoads){if(r.len>10&&!blocked(r.px(3,0),r.pz(3,0),.5f)){best=r;bestT=3;bestSide=0;break;}}}if(best==null)throw new IllegalStateException("No valid city spawn");spawn=best;spawnT=bestT;spawnSide=bestSide;
@@ -66,8 +68,9 @@ final class StreetMap {
   for(int i=0;i<a.size;i++){Road r=a.get(i);if(r==old)continue;boolean f=Vector2.dst2(x,z,r.x,r.z)<Vector2.dst2(x,z,r.u,r.v);float dot=(dx*r.dx+dz*r.dz)*(f?1:-1);float score=dot+rng.nextFloat()*.65f;if(score>best){best=score;chosen=r;}}
   return chosen;
  }
+ boolean inGreen(float x,float z){Array<float[]> pp=greenTiles.get(key(cell(x),cell(z)));if(pp==null)return false;for(int n=0;n<pp.size;n++){float[] p=pp.get(n);boolean inside=false;for(int i=0,j=p.length-2;i<p.length;j=i,i+=2){if((p[i+1]>z)!=(p[j+1]>z)&&x<(p[j]-p[i])*(z-p[i+1])/(p[j+1]-p[i+1])+p[i])inside=!inside;}if(inside)return true;}return false;}
  void tile(StreetGame g,int ix,int iz){
-  float x=ix*STEP,z=iz*STEP;g.box("687b58",x+24,-.24f,z+24,48,.4f,48);
+  float x=ix*STEP,z=iz*STEP;g.box(inGreen(x+24,z+24)?"687b58":"90989a",x+24,-.24f,z+24,48,.4f,48);for(int a=0;a<4;a++)for(int b=0;b<4;b++){float tx=x+6+a*12,tz=z+6+b*12;if(inGreen(tx,tz)&&!blocked(tx,tz,1.8f)&&!onCarriageway(tx,tz,2)&&g.rng.nextFloat()<.56f)g.tree(tx,tz,false);}
   Array<Road> rr=roadTiles.get(key(ix,iz));if(rr!=null)for(int i=0;i<rr.size;i++){Road r=rr.get(i);float cx=(r.x+r.u)/2,cz=(r.z+r.v)/2,h=r.heading();
    g.roadStrip(r.drive?"373d43":"a4a4a0",cx,.025f,cz,r.w,r.len+.18f,h);
    if(r.drive){
