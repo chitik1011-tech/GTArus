@@ -1,0 +1,56 @@
+name: Vice Lite ARM64 engine
+on:
+  push:
+    branches: [vice-lite]
+    paths:
+      - 'vice-lite/**'
+      - '.github/workflows/vice-lite.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: vice-lite-engine
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Fetch pinned engine source
+        run: |
+          git clone --branch miami https://github.com/codepdbh/revc-android-port-evolved.git revc-upstream
+          git -C revc-upstream checkout e1229d046146843f6f3c78710f7fecb88a796dc5
+          git -C revc-upstream submodule update --init --recursive
+      - name: Install Android SDK and NDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Configure ARM64 engine
+        run: python3 vice-lite/configure_engine.py
+      - name: Compile native engine
+        working-directory: revc-upstream/android/launcher
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace --parallel
+      - name: Verify native libraries and measure APK
+        run: |
+          mkdir -p output
+          cp revc-upstream/android/launcher/app/build/outputs/apk/release/app-release.apk output/GTArus-Vice-Lite-engine.apk
+          python3 - <<'PY'
+          import zipfile,pathlib
+          p=pathlib.Path("output/GTArus-Vice-Lite-engine.apk")
+          with zipfile.ZipFile(p) as z:
+              assert z.testzip() is None
+              libs=[n for n in z.namelist() if n.startswith("lib/") and n.endswith(".so")]
+              print(libs)
+              assert "lib/arm64-v8a/librevc.so" in libs, "No actual game engine"
+              assert all(n.startswith("lib/arm64-v8a/") for n in libs)
+          print("Engine APK MiB:",p.stat().st_size/1048576)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vice-lite-arm64-engine
+          path: output/GTArus-Vice-Lite-engine.apk
+          if-no-files-found: error
