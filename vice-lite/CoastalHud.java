@@ -19,5 +19,9 @@ public final class CoastalHud extends View {
         button(c,w*.925f,h*.57f,r,"HOP");
         button(c,w*.925f,h*.34f,r,"RIDE");
         button(c,w*.925f,h*.13f,r,"CAM");
+        button(c,w*.065f,h*.10f,r,"BEER");
+        button(c,w*.195f,h*.10f,r,"SMOKE");
+        button(c,w*.325f,h*.10f,r,"ITEM");
+        button(c,w*.455f,h*.10f,r,"HIT");
     }
 }
