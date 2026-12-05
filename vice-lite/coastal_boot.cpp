@@ -31,6 +31,14 @@ static bool riding=true,first=true,gas=false,brake=false,jump=false;
 static SDL_FingerID stick=-1,view=-1,gasId=-1,brakeId=-1;
 static float jx=0,jy=0,viewX=0,viewY=0;
 static int frames=0;
+static float elapsed=0, drinkTime=0, smokeTime=0, itemTime=0, drunk=0, altered=0, hitTime=0, playerSpeed=0;
+static int points=0;
+static bool hit=false;
+static rw::Clump *man[13]={}, *woman[13]={}, *car=nullptr,*beer=nullptr,*cigarette=nullptr,*item=nullptr;
+struct Walker{float x,y,yaw,phase,speed,fall;int tile,edge;bool female,old;};
+struct Traffic{float x,y,yaw,speed;int tile,edge;};
+static std::vector<Walker> walkers;
+static std::vector<Traffic> traffic;
 static void log(const char *s){__android_log_print(ANDROID_LOG_INFO,"ViceCoastal","%s",s);}
 static float clamp(float x,float a,float b){return std::max(a,std::min(b,x));}
 static bool asset(const char* name,std::vector<unsigned char>& b){
@@ -124,7 +132,106 @@ static void stream(int budget){
   if(tiles.count(y*20+x))continue;if(loadTile(x,y))budget--;else return;
  }
 }
+static float dist2(float x,float y,float a,float b){float dx=x-a,dy=y-b;return dx*dx+dy*dy;}
+static rw::Clump* actorModel(const char* name){
+ char path[96];snprintf(path,sizeof(path),"coastal/%s.dff",name);auto*c=model(path);if(c)world->addClump(c);return c;
+}
+static bool initActors(){
+ char n[80];
+ for(int sex=0;sex<2;sex++){
+  auto **a=sex?woman:man;const char*prefix=sex?"woman":"man";
+  snprintf(n,sizeof(n),"%s_idle",prefix);if(!(a[0]=actorModel(n)))return false;
+  for(int k=0;k<8;k++){snprintf(n,sizeof(n),"%s_walk%d",prefix,k);if(!(a[1+k]=actorModel(n)))return false;}
+  for(int k=0;k<4;k++){snprintf(n,sizeof(n),"%s_run%d",prefix,k);if(!(a[9+k]=actorModel(n)))return false;}
+ }
+ car=actorModel("sedan");beer=actorModel("beer");cigarette=actorModel("cigarette");item=actorModel("fictional_pickup");
+ return car&&beer&&cigarette&&item;
+}
+static uint32_t rngState=0xb99813;
+static uint32_t randu(){rngState^=rngState<<13;rngState^=rngState>>17;rngState^=rngState<<5;return rngState;}
+static float rnd(){return (randu()%10000)/10000.f;}
+static void sidewalk(int tile,int edge,float &x,float &y,bool vehicle){
+ float ox=tile%20*100-1000,oy=tile/20*100-1000;
+ float a=vehicle?10.3f:18.8f,b=vehicle?103.7f:96.5f;
+ switch(edge&3){
+ case 0:x=ox+a;y=oy+a;break;case 1:x=ox+a;y=oy+b;break;case 2:x=ox+b;y=oy+b;break;default:x=ox+b;y=oy+a;break;
+ }
+}
+static bool pickTile(int&tile){
+ for(int i=0;i<24;i++){
+  int x=cell(px)+(int)(randu()%5)-2,y=cell(py)+(int)(randu()%5)-2;
+  if(x>=0&&x<17&&y>=0&&y<19){tile=y*20+x;return true;}
+ }return false;
+}
+static void populate(float dt){
+ walkers.erase(std::remove_if(walkers.begin(),walkers.end(),[](const Walker&w){return dist2(w.x,w.y,px,py)>210.f*210.f;}),walkers.end());
+ traffic.erase(std::remove_if(traffic.begin(),traffic.end(),[](const Traffic&t){return dist2(t.x,t.y,px,py)>230.f*230.f;}),traffic.end());
+ if(walkers.size()<32){
+  Walker w{};if(pickTile(w.tile)){
+   w.edge=randu()%4;float a,b;sidewalk(w.tile,w.edge,w.x,w.y,false);sidewalk(w.tile,w.edge+1,a,b,false);
+   float t=rnd();w.x+=(a-w.x)*t;w.y+=(b-w.y)*t;w.phase=rnd()*6;w.female=randu()%2;w.old=randu()%5==0;w.speed=w.old?.75f:1.1f+rnd()*.55f;
+   if(!blocked(w.x,w.y,.32f)&&dist2(w.x,w.y,px,py)>18*18&&dist2(w.x,w.y,px,py)<170*170)walkers.push_back(w);
+  }
+ }
+ if(traffic.size()<13){
+  Traffic t{};if(pickTile(t.tile)){
+   t.edge=randu()%4;float a,b;sidewalk(t.tile,t.edge,t.x,t.y,true);sidewalk(t.tile,t.edge+1,a,b,true);
+   float s=rnd();t.x+=(a-t.x)*s;t.y+=(b-t.y)*s;t.speed=6.5f+rnd()*3;
+   if(dist2(t.x,t.y,px,py)>25*25&&dist2(t.x,t.y,px,py)<180*180)traffic.push_back(t);
+  }
+ }
+ for(auto&w:walkers){
+  if(w.fall>0){w.fall-=dt;continue;}
+  float tx,ty;sidewalk(w.tile,w.edge+1,tx,ty,false);float dx=tx-w.x,dy=ty-w.y,d=sqrtf(dx*dx+dy*dy);
+  if(d<.7f){w.edge=(w.edge+1)%4;continue;}
+  float step=std::min(d,w.speed*dt);float nx=w.x+dx/d*step,ny=w.y+dy/d*step;
+  bool clear=!blocked(nx,ny,.25f);
+  for(auto&other:walkers)if(&other!=&w&&dist2(nx,ny,other.x,other.y)<.45f*.45f&&dist2(nx,ny,other.x,other.y)<dist2(w.x,w.y,other.x,other.y))clear=false;
+  if(clear){w.x=nx;w.y=ny;w.yaw=atan2f(dx,dy);w.phase+=dt*(w.old?4.6f:7.6f);}
+  else if(blocked(nx,ny,.25f))w.edge=(w.edge+1)%4;
+  if(dist2(w.x,w.y,px,py)<.85f*.85f&&riding&&velocity>2.f){w.fall=3.f;velocity*=.55f;points+=5;}
+  if(hit&&dist2(w.x,w.y,px,py)<1.9f*1.9f&&(w.x-px)*sinf(heading)+(w.y-py)*cosf(heading)>0){w.fall=3.5f;points+=5;hit=false;}
+ }
+ for(auto&t:traffic){
+  float tx,ty;sidewalk(t.tile,t.edge+1,tx,ty,true);float dx=tx-t.x,dy=ty-t.y,d=sqrtf(dx*dx+dy*dy);
+  if(d<.9f){t.edge=(t.edge+1)%4;continue;}
+  float desired=atan2f(dx,dy),delta=atan2f(sinf(desired-t.yaw),cosf(desired-t.yaw));
+  t.yaw+=clamp(delta,-2.5f*dt,2.5f*dt);
+  float speed=t.speed;
+  for(auto&other:traffic)if(&other!=&t&&dist2(t.x,t.y,other.x,other.y)<6.f*6.f&&(other.x-t.x)*sinf(t.yaw)+(other.y-t.y)*cosf(t.yaw)>0)speed=0;
+  if(dist2(t.x,t.y,px,py)<4.f*4.f&&(px-t.x)*sinf(t.yaw)+(py-t.y)*cosf(t.yaw)>0)speed=0;
+  float step=std::min(d,speed*dt);t.x+=dx/d*step;t.y+=dy/d*step;
+  if(riding&&dist2(t.x,t.y,px,py)<1.7f*1.7f&&velocity>2.f){if(velocity>5.f)riding=false;velocity=0;lift=0;}
+ }
+ hit=false;
+}
+static void drawActor(rw::Clump*c,float x,float y,float z,float yaw,float tilt=0){
+ if(!c)return;place(c,x,y,z,yaw,tilt);rw::Frame::syncDirty();c->render();
+}
+static void renderActors(){
+ for(auto&w:walkers){
+  if(dist2(w.x,w.y,px,py)>120*120)continue;
+  auto **a=w.female?woman:man;int frame=w.fall>0?0:1+((int)w.phase%8);
+  drawActor(a[frame],w.x,w.y,10.12f,w.yaw,w.fall>0?88.f:(w.old?8.f:0.f));
+ }
+ for(auto&t:traffic)if(dist2(t.x,t.y,px,py)<180*180)drawActor(car,t.x,t.y,10.04f,t.yaw);
+ if(!first){int frame=riding?0:playerSpeed>3.5f?9+((int)(elapsed*10)%4):playerSpeed>.1f?1+((int)(elapsed*8)%8):0;
+  drawActor(man[frame],px,py,10.0f+lift+(riding?.19f:0),heading,riding?wheelie*.33f:hitTime>0?-12.f:0);
+ }
+ float yaw=heading+look;float fx=sinf(yaw),fy=cosf(yaw),rx=cosf(yaw),ry=-sinf(yaw);
+ if(first){
+  const rw::V3d &c=camera->getFrame()->matrix.pos;
+  if(drinkTime>0){float a=sinf(clamp(drinkTime/2.5f,0,1)*3.14159265f);drawActor(beer,c.x+fx*.45f+rx*.23f,c.y+fy*.45f+ry*.23f,c.z-.48f+a*.23f,yaw,30.f+a*70.f);}
+  else if(itemTime>0){drawActor(item,c.x+fx*.5f+rx*.2f,c.y+fy*.5f+ry*.2f,c.z-.38f,yaw,35);}
+  else if(smokeTime>0){drawActor(cigarette,c.x+fx*.50f+rx*.24f,c.y+fy*.50f+ry*.24f,c.z-.35f,yaw,72);}
+ }else if(drinkTime>0)drawActor(beer,px+rx*.25f+fx*.24f,py+ry*.25f+fy*.24f,11.38f+lift,heading,60);
+ else if(smokeTime>0)drawActor(cigarette,px+rx*.25f+fx*.28f,py+ry*.25f+fy*.28f,11.38f+lift,heading,70);
+}
 static void press(SDL_FingerID id,float x,float y){
+ if(x<.13f&&y<.20f){drinkTime=2.5f;drunk=clamp(drunk+.26f,0,1);return;}
+ if(x>=.13f&&x<.26f&&y<.20f){smokeTime=12.f;return;}
+ if(x>=.26f&&x<.39f&&y<.20f){itemTime=1.6f;altered=clamp(altered+.45f,0,1);return;}
+ if(x>=.39f&&x<.52f&&y<.20f){hit=true;hitTime=.35f;return;}
  if(x<.31f&&y>.48f){stick=id;jx=clamp((x-.13f)/.10f,-1,1);jy=clamp((y-.76f)/.18f,-1,1);}
  else if(x>.86f&&y>.70f){gas=true;gasId=id;}
  else if(x>.70f&&x<=.86f&&y>.70f){brake=true;brakeId=id;}
@@ -142,7 +249,9 @@ static void move(SDL_FingerID id,float x,float y){
 }
 static void release(SDL_FingerID id){if(id==stick){stick=-1;jx=jy=0;}if(id==view)view=-1;if(id==gasId){gasId=-1;gas=false;}if(id==brakeId){brakeId=-1;brake=false;}}
 static void step(float dt){
+ elapsed+=dt;drinkTime=std::max(0.f,drinkTime-dt);smokeTime=std::max(0.f,smokeTime-dt);itemTime=std::max(0.f,itemTime-dt);hitTime=std::max(0.f,hitTime-dt);drunk=std::max(0.f,drunk-dt*.009f);altered=std::max(0.f,altered-dt*.025f);
  float turn=jx;
+ playerSpeed=0;
  if(riding){
   velocity=clamp(velocity+((gas?5.5f:0.f)-(brake?10.f:0.f)-.5f-velocity*.075f)*dt,0,13.5f);
   heading+=turn*(.7f+1.5f/(1+velocity*.2f))*dt*(velocity>.3f?1:0);
@@ -157,13 +266,15 @@ static void step(float dt){
  }else{
   heading+=turn*2.7f*dt;
   float speed=-jy*3.2f;
-  if(gas)speed=5.f;
+  if(gas)speed=5.f;playerSpeed=fabsf(speed);
   float nx=px+sinf(heading)*speed*dt,ny=py+cosf(heading)*speed*dt;
   if(!blocked(nx,ny,.30f)){px=nx;py=ny;}
  }
  jump=false;
  place(scooter,bx,by,10.f+(riding?lift+sinf(wheelie*.01745329f)*.49f:0),bheading,riding?wheelie:0);
- float yaw=heading+look,cp=cosf(pitch),sp=sinf(pitch);
+ populate(dt);
+ float yaw=heading+look+sinf(elapsed*1.4f)*drunk*.10f;
+ float camPitch=pitch-(first?.14f:.29f)+sinf(elapsed*1.8f)*altered*.045f,cp=cosf(camPitch),sp=sinf(camPitch);
  rw::V3d dir={sinf(yaw)*cp,cosf(yaw)*cp,sp};
  rw::V3d up={0,0,1};
  rw::Frame*f=camera->getFrame();f->matrix.setIdentity();f->matrix.at=dir;f->matrix.right={-cosf(yaw),sinf(yaw),0};f->matrix.up={-sinf(yaw)*sp,-cosf(yaw)*sp,cp};
@@ -188,6 +299,8 @@ int ViceCoastalMain(){
  rw::Light*amb=rw::Light::create(rw::Light::AMBIENT);amb->setColor(.72f,.73f,.78f);world->addLight(amb);
  rw::Light*sun=rw::Light::create(rw::Light::DIRECTIONAL);sun->setColor(.64f,.60f,.53f);rw::Frame*sf=rw::Frame::create();rw::V3d axis={1,0,0};sf->rotate(&axis,38);sun->setFrame(sf);world->addLight(sun);
  scooter=model("coastal/scooter.dff");if(!scooter){log("COASTAL_SCOOTER_ERROR");return 6;}world->addClump(scooter);
+ if(!initActors()){log("COASTAL_ACTOR_ERROR");return 8;}
+ log("COASTAL_ACTORS_OK");
  stream(9);if(tiles.empty()){log("COASTAL_MAP_ERROR");return 7;}
  log("COASTAL_WORLD_OK");
  bool running=true;Uint64 last=SDL_GetPerformanceCounter();double freq=(double)SDL_GetPerformanceFrequency();
@@ -201,10 +314,13 @@ int ViceCoastalMain(){
   }
   Uint64 now=SDL_GetPerformanceCounter();float dt=clamp((now-last)/freq,.001f,.05f);last=now;
   step(dt);stream(1);
-  rw::RGBA sky={155,195,222,255};camera->clear(&sky,rw::Camera::CLEARIMAGE|rw::Camera::CLEARZ);
+  rw::RGBA sky={(uint8_t)(155+altered*24),(uint8_t)(195-altered*18),222,255};camera->clear(&sky,rw::Camera::CLEARIMAGE|rw::Camera::CLEARZ);
   camera->beginUpdate();
   rw::SetRenderState(rw::ZTESTENABLE,1);rw::SetRenderState(rw::ZWRITEENABLE,1);
-  world->render();camera->endUpdate();camera->showRaster(rw::Raster::FLIPWAITVSYNCH);
+  for(auto&t:tiles)t.second->render();
+  scooter->render();
+  renderActors();
+  camera->endUpdate();camera->showRaster(rw::Raster::FLIPWAITVSYNCH);
   if(++frames==30)log("COASTAL_FIRST_30_FRAMES_OK");
  }
  return 0;
