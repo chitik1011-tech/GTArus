@@ -35,8 +35,8 @@ final class StreetMap {
   for(JsonValue j:root.get("buildings")){Building b=new Building(j);add(buildingTiles,key(cell((b.minX+b.maxX)/2),cell((b.minZ+b.maxZ)/2)),b);for(int x=cell(b.minX-1);x<=cell(b.maxX+1);x++)for(int z=cell(b.minZ-1);z<=cell(b.maxZ+1);z++)add(collisionTiles,key(x,z),b);}
   for(JsonValue j:root.get("roads")){Road r=new Road(j);if(r.len<.4f)continue;roads.add(r);add(roadTiles,key(cell((r.x+r.u)/2),cell((r.z+r.v)/2)),r);if(r.drive){driveRoads.add(r);add(junctions,point(r.x,r.z),r);add(junctions,point(r.u,r.v),r);}}
   Road best=null;float bestT=0,bestSide=0,dist=Float.MAX_VALUE;
-  for(Road r:driveRoads){if(r.w<6||r.len<14)continue;float t=r.len*.4f;for(int s=-1;s<=1;s+=2){float side=s*(r.w/2+1.5f),x=r.px(t,side),z=r.pz(t,side);if(blocked(x,z,.6f)||blocked(r.px(t+2,side),r.pz(t+2,side),.6f))continue;float dd=x*x+z*z;if(dd<dist){dist=dd;best=r;bestT=t;bestSide=side;}}}
-  if(best==null)throw new IllegalStateException("No valid city spawn");spawn=best;spawnT=bestT;spawnSide=bestSide;
+  for(Road r:driveRoads){if(r.w<6||r.len<22)continue;float t=2.5f;for(int s=-1;s<=1;s+=2){float side=s*(r.w/2-.65f),x=r.px(t,side),z=r.pz(t,side);boolean clear=true;for(float check=t;check<=r.len+4;check+=1.2f)if(blocked(r.px(check,side),r.pz(check,side),.6f)){clear=false;break;}if(!clear)continue;float dd=x*x+z*z;if(dd<dist){dist=dd;best=r;bestT=t;bestSide=side;}}}
+  if(best==null){for(Road r:driveRoads){if(r.len>10&&!blocked(r.px(3,0),r.pz(3,0),.5f)){best=r;bestT=3;bestSide=0;break;}}}if(best==null)throw new IllegalStateException("No valid city spawn");spawn=best;spawnT=bestT;spawnSide=bestSide;
   Gdx.app.log("GTArus","CITY_OSM_OK "+driveRoads.size+" "+buildingTiles.size());
  }
  boolean blocked(float x,float z,float radius){
