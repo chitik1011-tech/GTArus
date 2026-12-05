@@ -18,3 +18,6 @@ The source models are CC0 according to their respective Innerscene pages:
 Optional Poly Haven CC0 textures: asphalt_01, concrete_floor_02, brick_wall_001.
 ## Limitations
 Buildings are still procedural; player mounting posture and NPC collision motion are approximate. Not a GTA V-level renderer or full ragdoll simulation. Actual device performance, model orientation and visual quality require physical-device verification. See Actions for actual build status.
+
+## Alpha 8
+Real-city geometry is based on OSM, not the original GTA map. Added CC0 facade and ground materials, balconies, curbs, lamps, lower first-person riding camera, separate articulated Verlet ragdoll with segment constraints, and a fictional bottle prop. The ragdoll is a lightweight custom solver, not a full Bullet rigid-body implementation. Asset provenance is recorded in APK assets/street/surface-credits.txt and city-credits.txt.
