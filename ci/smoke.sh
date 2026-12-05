@@ -36,6 +36,9 @@ adb exec-out screencap -p > third-person.png
 tap 900 400
 sleep 1
 adb logcat -d -s GTArus:I | grep 'RIDE_OK true'
+tap 773 266
+sleep 1
+adb logcat -d -s GTArus:I | grep KICK_START
 adb shell input swipe "$((773*W/960))" "$((400*H/440))" "$((773*W/960))" "$((400*H/440))" 4500
 adb logcat -d -s GTArus:I | grep FORWARD_SPEED_OK
 adb shell input swipe "$((105*W/960))" "$((342*H/440))" "$((105*W/960))" "$((422*H/440))" 1000
