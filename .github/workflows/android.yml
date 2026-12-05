@@ -52,7 +52,11 @@ jobs:
         if: always()
         with:
           name: startup-log
-          path: startup-log.txt
+          path: |
+            startup-log.txt
+            first-person.png
+            third-person.png
+            scooter.png
           if-no-files-found: ignore
       - name: Publish Android pre-release
         env:
@@ -65,5 +69,5 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" GTArus-0.4.0-alpha.4-universal.apk SHA256SUMS.txt --clobber
           else
-            gh release create "$TAG" GTArus-0.4.0-alpha.4-universal.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "GTArus 0.4.0 alpha 4" --notes "2 km x 2 km streamed procedural city, refined scooter geometry, jump and landing physics, non-graphic pedestrian collision reactions, revised camera and lighting. Android startup smoke test passed; physical-device performance not verified."
+            gh release create "$TAG" GTArus-0.4.0-alpha.4-universal.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "GTArus 0.4.0 alpha 4" --notes "2 km x 2 km streamed city, external CC0 GLB models, skeletal locomotion, independent throttle and brake, revised camera and trick input. Emulator interaction smoke test passed; physical-device performance not verified."
           fi
