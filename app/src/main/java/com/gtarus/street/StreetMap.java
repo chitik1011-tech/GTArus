@@ -114,6 +114,14 @@ final class StreetMap {
     }
    }
   }
+  // Fill the empty open spaces with sparse vegetation, never the driving lanes.
+  for(int a=0;a<4;a++)for(int b=0;b<4;b++){
+   float tx=x+5+a*12+g.rng.nextFloat()*4,tz=z+5+b*12+g.rng.nextFloat()*4;
+   if(inWater(tx,tz)||blocked(tx,tz,2.1f)||onCarriageway(tx,tz,3.8f))continue;
+   if(g.rng.nextFloat()<.24f){g.tree(tx,tz,g.rng.nextFloat()<.2f);}
+   else if(g.rng.nextFloat()<.35f){for(int k=0;k<3;k++)g.part(g.pieces,"sphere",k==1?"70924e":"557a3c",tx+(k-1)*.52f,.45f,tz,.92f,.9f,.85f);}
+   if(inGreen(tx,tz)&&g.rng.nextFloat()<.12f){g.box("745742",tx,.55f,tz,1.8f,.12f,.45f);g.box("745742",tx,.9f,tz+.2f,1.8f,.35f,.08f);g.box("495052",tx-.65f,.26f,tz,.09f,.52f,.35f);g.box("495052",tx+.65f,.26f,tz,.09f,.52f,.35f);}
+  }
   Array<Building> bb=buildingTiles.get(key(ix,iz));if(bb!=null)for(int i=0;i<bb.size;i++)g.mapBuilding(bb.get(i));
   if(rr!=null)for(int i=0;i<rr.size;i++){Road r=rr.get(i);if(!r.drive||r.len<15||r.w<6)continue;float t=r.len*.5f,side=r.w/2+1.9f;float tx=r.px(t,side),tz=r.pz(t,side);if(!blocked(tx,tz,.9f)&&Math.abs(tx)<997&&Math.abs(tz)<997){
     if(g.rng.nextFloat()<.40f)g.tree(tx,tz,false);
