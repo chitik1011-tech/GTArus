@@ -55,7 +55,7 @@ static void ViceLiteSpawnBike()
         if(!bike) return;
         pos.z = z + bike->GetDistanceFromCentreOfMassToBaseOfModel() + 0.08f;
         bike->SetPosition(pos);
-        bike->SetHeading(ped->GetHeading());
+        bike->SetHeading(Atan2(-ped->GetForward().x, ped->GetForward().y));
         bike->bIsStanding = true;
         bike->SetStatus(STATUS_ABANDONED);
         bike->m_nDoorLock = CARLOCK_UNLOCKED;
