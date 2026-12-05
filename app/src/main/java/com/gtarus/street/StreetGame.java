@@ -36,7 +36,7 @@ public final class StreetGame extends ApplicationAdapter {
  static final class CityTile { ModelCache mesh; Array<float[]> collision=new Array<>(); }
  StreetMap city; final Vector3 spawnPos=new Vector3(3,0,9); float spawnYaw;
  ModelBuilder mapBuilder; MeshPartBuilder wallsPart,roofPart,trimPart; final Array<StreetMap.Building> tileBuildings=new Array<>(); Texture facade; final Texture[] facadeTextures=new Texture[4]; final String[] facadeNames={"facade_residential","facade_stone","facade_glass","house_front"};
- StreetRagdoll playerRag; float beerTime,beerGesture,drunk,punchTime,partyTime,effectGesture,effectTime,aiClock,smokeDizzy,kickTime,boostTime; int kickSide=1; boolean kickHit; boolean minimap=true; StreetAssets.Actor valera; float valeraX,valeraZ; int valeraStage=0,valeraProgress=0; boolean valeraActive=false,boostUnlocked=false; final Array<Vector2> missionTokens=new Array<>(); final Array<Vehicle> deliveryScooters=new Array<>(); ModelInstance valeraMarker,tokenMarker,boostProp; boolean cameraSnap=true; final Vector3 propViewTarget=new Vector3(); boolean cleanHud=true; int punchHand; boolean punchHit; ModelInstance beerBody,beerNeck,beerLabel,beerCap;
+ StreetRagdoll playerRag; float beerTime,beerGesture,drunk,punchTime,partyTime,effectGesture,effectTime,aiClock,smokeDizzy,kickTime,boostTime; int kickSide=1; boolean kickHit; boolean minimap=true; StreetAssets.Actor valera; float valeraX,valeraZ; int valeraStage=0,valeraProgress=0; boolean valeraActive=false,boostUnlocked=false; final Array<Vector2> missionTokens=new Array<>(); final Array<Vehicle> deliveryScooters=new Array<>(); ModelInstance valeraMarker,tokenMarker,boostProp; final Array<ModelInstance> tokenModels=new Array<>(); boolean cameraSnap=true; final Vector3 propViewTarget=new Vector3(); boolean cleanHud=true; int punchHand; boolean punchHit; ModelInstance beerBody,beerNeck,beerLabel,beerCap;
  float fallTime,fallVX,fallVZ,fallSpin,fallLift,fallVertical,balanceTime; Vehicle fallenScooter;
  float airY,airV,airAge,airDuration=.8f,rideLean,moveX,moveZ; boolean grounded=true; int impacts=0;
  final Array<Vehicle> vehicles=new Array<>();
@@ -307,7 +307,7 @@ public final class StreetGame extends ApplicationAdapter {
   else{valeraX=spawnPos.x;valeraZ=spawnPos.z;}
   valera=assets.new Actor(assets.human);valera.older();valera.tint(.40f,.35f,.28f);
   valeraMarker=new ModelInstance(model("cyl","f5c64c"));
-  tokenMarker=new ModelInstance(model("sphere","8c70b5"));
+  tokenMarker=new ModelInstance(model("sphere","8c70b5"));for(int i=0;i<20;i++)tokenModels.add(new ModelInstance(tokenMarker.model));
   boostProp=new ModelInstance(model("cyl","8c70b5"));
   prepareValeraStage();
  }
@@ -330,7 +330,7 @@ public final class StreetGame extends ApplicationAdapter {
    }
   }else if(valeraStage==3){
    Random rr=new Random(11173);
-   for(int i=0;i<20-valeraProgress;i++){
+   for(int i=missionTokens.size;i<20-valeraProgress;i++){
     for(int k=0;k<150;k++){StreetMap.Road r=city.nearbyWalk(rr,valeraX,valeraZ,100);if(r==null)continue;float t=rr.nextFloat()*r.len,x=r.px(t,0),z=r.pz(t,0);if(!city.walkable(x,z)||Vector2.dst2(x,z,valeraX,valeraZ)<36)continue;boolean free=true;for(Vector2 p:missionTokens)if(p.dst2(x,z)<16){free=false;break;}if(free){missionTokens.add(new Vector2(x,z));break;}}
    }
   }
@@ -341,9 +341,9 @@ public final class StreetGame extends ApplicationAdapter {
   if(valeraActive&&valeraStage==1&&mounted!=null&&mounted.delivery){
    Vehicle v=mounted;ride();if(mounted==v)return;vehicles.removeValue(v,true);deliveryScooters.removeValue(v,true);valeraProgress=Math.min(2,valeraProgress+1);say("Scooter delivered: "+valeraProgress+"/2");save();
   }
-  if(valeraStage>=4){say("VALERA: Booster is yours");return;}
+  if(valeraStage>=4){say("VALERA: Booster unlocked");return;}
   if(!valeraActive){valeraActive=true;valeraProgress=0;prepareValeraStage();say("VALERA: "+valeraTask());save();Gdx.app.log("GTArus","VALERA_MISSION "+valeraStage);return;}
-  if(valeraProgress<valeraGoal()){say("VALERA: "+valeraTask()+" "+valeraProgress+"/"+valeraGoal());return;}
+  if(valeraProgress<valeraGoal()){if((valeraStage==1&&deliveryScooters.size<2-valeraProgress)||(valeraStage==3&&missionTokens.size<20-valeraProgress))prepareValeraStage();say("VALERA: "+valeraTask()+" "+valeraProgress+"/"+valeraGoal());return;}
   money+=250;valeraStage++;valeraProgress=0;missionTokens.clear();
   if(valeraStage>=4){boostUnlocked=true;valeraActive=false;say("VALERA: Fictional booster unlocked");Gdx.app.log("GTArus","VALERA_COMPLETE");}
   else{prepareValeraStage();say("VALERA: "+valeraTask());Gdx.app.log("GTArus","VALERA_MISSION "+valeraStage);}save();
@@ -528,7 +528,7 @@ public final class StreetGame extends ApplicationAdapter {
    float oldManual=manualLift;boolean wheelie=v.scooter&&grounded&&v.speed>.75f&&joyY<-.48f;manualLift=Arcade.approach(manualLift,wheelie?MathUtils.lerp(23,43,Arcade.clamp((-joyY-.48f)/.52f,0,1)):0,dt*(wheelie?70:100));if(manualLift>16&&wheelie)manualSeconds+=dt;else if(manualSeconds>0){if(manualSeconds>.5f){int pts=(int)(manualSeconds*120);score+=pts;say("WHEELIE +"+pts);Gdx.app.log("GTArus","WHEELIE_LANDED "+pts);}manualSeconds=0;}if(oldManual<=16&&manualLift>16)Gdx.app.log("GTArus","WHEELIE_ACTIVE");
    v.heading-=joyX*dt*(v.scooter?(manualLift>15?55:95):58)*Arcade.clamp(Math.abs(v.speed)/2,.18f,1)*(v.speed<0?-1:1);
    float nx=v.x+MathUtils.sinDeg(v.heading)*v.speed*dt,nz=v.z+MathUtils.cosDeg(v.heading)*v.speed*dt;
-   if(!blocked(nx,nz,v.scooter?.35f:1.35f)&&!vehicleBlocked(v,nx,nz)){v.x=nx;v.z=nz;}else{if(v.scooter&&v.speed>8.5f)wipeout(v,"impact");else{v.speed=0;collisionShake=.24f;}}
+   if(!blocked(nx,nz,v.scooter?.35f:1.35f)&&!vehicleBlocked(v,nx,nz)){v.x=nx;v.z=nz;}else{if(v.scooter&&v.speed>10.5f)wipeout(v,"impact");else{v.speed=0;collisionShake=.24f;}}
    if(mounted==v){pos.set(v.x,0,v.z);facing=v.heading;if(priorSpeed<2&&v.speed>=2)Gdx.app.log("GTArus","FORWARD_SPEED_OK");if(wheelie&&manualLift>38&&joyY<-.92f){balanceTime+=dt;if(balanceTime>2.6f)wipeout(v,"lost balance");}else balanceTime=Math.max(0,balanceTime-dt*2);}
    if(mounted==v&&look<0&&lookCooldown<=0){float err=((v.heading-yaw+540)%360+360)%360-180;yaw+=err*Math.min(1,dt*6.5f);}
   }
@@ -551,7 +551,7 @@ public final class StreetGame extends ApplicationAdapter {
    if(w.fall>0){w.fall=Math.max(0,w.fall-dt);if(w.rag!=null){w.rag.step(dt,this);Vector3 c=w.rag.center();w.x=c.x;w.z=c.z;}if(w.fall<=0){w.rag=null;w.actor.resetAfterRagdoll();if(city!=null){StreetMap.Road safe=city.recoveryRoad(w.x,w.z);if(safe!=null){w.route=safe;w.routeT=MathUtils.clamp((w.x-safe.x)*safe.dx+(w.z-safe.z)*safe.dz,0,safe.len);w.routeForward=rng.nextBoolean();w.recovering=!city.walkable(w.x,w.z);w.prevX=w.x;w.prevZ=w.z;w.prevHeading=w.heading;w.panic=3;w.waitTurn=.4f;}else if(distance(w.x,w.z)>60*60)spawnWalker(w);else{w.route=null;w.waitTurn=2;}}}continue;}
    w.fallAngle=w.fallRoll=w.fallY=0;w.phase+=dt*6;if(city!=null){if(aiTick)advanceWalker(w,aiDt);}else{float next=w.z+MathUtils.cosDeg(w.heading)*dt*1.35f;if(!blocked(w.x,next,.28f))w.z=next;else w.heading+=180;}
    if(mounted!=null&&Math.abs(mounted.speed)>2&&airY<.7f&&Vector2.dst2(w.x,w.z,mounted.x,mounted.z)<(mounted.scooter?.82f:2.2f)){
-    float impulse=Math.min(9,Math.abs(mounted.speed)*.72f);w.vx=MathUtils.sinDeg(mounted.heading)*impulse*Math.signum(mounted.speed);w.vz=MathUtils.cosDeg(mounted.heading)*impulse*Math.signum(mounted.speed);w.heading=mounted.heading;w.fall=3.0f;w.fallAngle=0;w.fallV=Math.min(3,impulse*.5f);w.fallY=.03f;w.spin=(rng.nextBoolean()?1:-1)*35;w.actor.pose("walk",0,false);w.actor.asset.place(w.actor.model,w.x,0,w.z,w.heading,0,0);w.rag=new StreetRagdoll(w.actor,w.vx,w.fallV,w.vz,w.spin*.055f);Vehicle hit=mounted;float prior=hit.speed;hit.speed*=hit.scooter?.86f:.68f;collisionShake=.25f;impacts++;if(hit.scooter){countValera(0,w);if(prior>12.5f&&manualLift>28)wipeout(hit,"unstable collision");else say("Contact");}else say("Collision");
+    float impulse=Math.min(9,Math.abs(mounted.speed)*.72f);w.vx=MathUtils.sinDeg(mounted.heading)*impulse*Math.signum(mounted.speed);w.vz=MathUtils.cosDeg(mounted.heading)*impulse*Math.signum(mounted.speed);w.heading=mounted.heading;w.fall=3.0f;w.fallAngle=0;w.fallV=Math.min(3,impulse*.5f);w.fallY=.03f;w.spin=(rng.nextBoolean()?1:-1)*35;w.actor.pose("walk",0,false);w.actor.asset.place(w.actor.model,w.x,0,w.z,w.heading,0,0);w.actor.model.transform.scale(w.stature,w.stature,w.stature);w.rag=new StreetRagdoll(w.actor,w.vx,w.fallV,w.vz,w.spin*.055f);Vehicle hit=mounted;float prior=hit.speed;hit.speed*=hit.scooter?.86f:.68f;collisionShake=.25f;impacts++;if(hit.scooter){countValera(0,w);if(prior>12.5f&&manualLift>28)wipeout(hit,"unstable collision");else say("Contact");}else say("Collision");
    }
   }
   if(smoke&&smokeAnchorReady){smokeClock+=dt;if(smokeClock>.12f){smokeClock=0;if(puffs.size<22)puffs.add(new Puff(smokeTip.x,smokeTip.y,smokeTip.z));}}
@@ -592,7 +592,7 @@ public final class StreetGame extends ApplicationAdapter {
   opaque.clear();casters.clear();
   for(Map.Entry<Long,CityTile> e:tiles.entrySet()){int tx=(int)(e.getKey()>>32),tz=(int)(long)e.getKey();if(Vector2.dst2(pos.x,pos.z,tx*STEP+24,tz*STEP+24)<(highQuality?285*285:155*155)){opaque.add(e.getValue().mesh);if(Vector2.dst2(pos.x,pos.z,tx*STEP+24,tz*STEP+24)<78*78)casters.add(e.getValue().mesh);}}
   if(city==null){marker.transform.setToTranslation(missionX,.16f,missionZ).scale(3,.14f,3);opaque.add(marker);}if(valera!=null&&distance(valeraX,valeraZ)<100*100){valera.pose("idle",paused?0:frameDt,false);valera.asset.place(valera.model,valeraX,0,valeraZ,MathUtils.atan2(pos.x-valeraX,pos.z-valeraZ)*MathUtils.radiansToDegrees,5,0);valera.model.transform.scale(.96f,.96f,.96f);opaque.add(valera.model);casters.add(valera.model);valeraMarker.transform.setToTranslation(valeraX,2.08f+MathUtils.sin(elapsed*2)*.08f,valeraZ).scale(.30f,.15f,.30f);opaque.add(valeraMarker);}
-  for(Vector2 token:missionTokens)if(distance(token.x,token.y)<60*60){ModelInstance m=new ModelInstance(tokenMarker.model);m.transform.setToTranslation(token.x,.4f+MathUtils.sin(elapsed*2)*.08f,token.y).scale(.32f,.32f,.32f);opaque.add(m);}
+  for(int ti=0;ti<missionTokens.size;ti++){Vector2 token=missionTokens.get(ti);if(distance(token.x,token.y)>=60*60)continue;ModelInstance m=tokenModels.get(ti);m.transform.setToTranslation(token.x,.4f+MathUtils.sin(elapsed*2)*.08f,token.y).scale(.32f,.32f,.32f);opaque.add(m);}
   for(Vehicle v:vehicles)if(Vector2.dst2(pos.x,pos.z,v.x,v.z)<130*130 && !(first&&v==mounted&&!v.scooter))
    {float h=v.heading,ox=v.x,oz=v.z;if(city!=null&&v.traffic&&v!=mounted){float f=MathUtils.clamp(aiClock*30,0,1);v.x=MathUtils.lerp(v.prevX,v.x,f);v.z=MathUtils.lerp(v.prevZ,v.z,f);v.heading=v.prevHeading+(((h-v.prevHeading+540)%360+360)%360-180)*f;}float progress=grounded?0:Math.min(1,airAge/airDuration);if(v==mounted&&v.scooter&&!grounded){if(trickKind==1)v.heading+=360*progress;else if(trickKind==2)v.heading+=180*progress;}v.draw(v==mounted?lift():0,v==mounted&&v.scooter?(-manualLift+(grounded?0:MathUtils.sin(progress*MathUtils.PI)*-22)):0);v.heading=h;v.x=ox;v.z=oz;}
   for(Walker w:walkers)if(Vector2.dst2(pos.x,pos.z,w.x,w.z)<85*85){
@@ -600,7 +600,7 @@ public final class StreetGame extends ApplicationAdapter {
   }
   if(playerRag!=null&&fallTime>0){avatar.firstPerson(false);playerRag.apply();if(!first)opaque.add(avatar.model);casters.add(avatar.model);}
   else if(mounted==null||mounted.scooter){
-   avatar.firstPerson(first);
+   avatar.firstPerson(first,kickTime>0);
    if(mounted!=null){
     avatar.ridePose(paused?0:frameDt,grounded?manualLift/43f:.7f,smoke||beerTime>0||effectTime>0,smoke?smokeGesture:effectTime>0?effectGesture:beerGesture);
     if(effectTime>0)avatar.effectArm(effectGesture);if(kickTime>0)avatar.kickPose(1-kickTime/.52f,kickSide);
@@ -609,11 +609,11 @@ public final class StreetGame extends ApplicationAdapter {
     Matrix4 m=avatar.model.transform;m.setToTranslation(pos.x,lift(),pos.z).rotate(Vector3.Y,h).translate(assets.scooter.rear).rotate(Vector3.X,tilt).rotate(Vector3.Z,rideLean).translate(-assets.scooter.rear.x,-assets.scooter.rear.y,-assets.scooter.rear.z).translate(0,.18f,-.13f).scl(assets.human.scale).translate(-assets.human.center.x,-assets.human.bounds.min.y,-assets.human.center.z);
    }else{avatar.pose(Math.abs(joyX)+Math.abs(joyY)>.15f?"walk":"idle",paused?0:frameDt,false);assets.human.place(avatar.model,pos.x,fallTime>0?fallLift+.20f:lift(),pos.z,first?yaw:facing,fallTime>0?Math.min(84,fallTime*110):0,fallTime>0?fallSpin*20:0);if(smoke)avatar.smokeArm(smokeGesture);else if(beerTime>0)avatar.smokeArm(beerGesture);else if(effectTime>0)avatar.effectArm(effectGesture);else if(punchTime>0)avatar.punchPose(punchTime,punchHand);}
    if(first&&(smoke||beerTime>0||effectTime>0)){float g=smoke?smokeGesture:effectTime>0?effectGesture:beerGesture;Vector3 right=cam.direction.cpy().crs(cam.up).nor();propViewTarget.set(cam.position).mulAdd(cam.direction,.55f-.17f*g).mulAdd(right,.25f-.12f*g).mulAdd(cam.up,-.29f+.12f*g);Vector3 modelTarget=propViewTarget.cpy().mul(new Matrix4(avatar.model.transform).inv());avatar.limb("upperarm_r","lowerarm_r","hand_r",modelTarget,new Vector3(-.43f,1.05f,.24f));avatar.aim("hand_r","middle_01_r",modelTarget.cpy().add(0,.09f,.055f));}
-   if(boostTime>27.5f&&effectTime>0){Vector3 hand=avatar.gripAnchor();boostProp.transform.setToTranslation(hand).scale(.035f,.12f,.035f);opaque.add(boostProp);}if(!first||fallTime<=0){opaque.add(avatar.model);casters.add(avatar.model);}
+   if(boostProp!=null&&boostTime>27.5f&&effectTime>0){Vector3 hand=avatar.gripAnchor();boostProp.transform.setToTranslation(hand).scale(.035f,.12f,.035f);opaque.add(boostProp);}if(!first||fallTime<=0){opaque.add(avatar.model);casters.add(avatar.model);}
   }
-  if(beerTime>0&&(mounted==null||mounted.scooter)&&fallTime<=0){Vector3 hand=avatar.gripAnchor();if(first&&hand.dst2(cam.position)>.95f*.95f)hand.set(propViewTarget);Vector3 axis=new Vector3(0,1,0);if(beerGesture>.1f){axis.set(-MathUtils.sinDeg(yaw)*beerGesture,1-beerGesture*.75f,-MathUtils.cosDeg(yaw)*beerGesture).nor();}placeCig(beerBody,hand.cpy().mulAdd(axis,-.035f),axis,.066f,.17f);placeCig(beerLabel,hand.cpy().mulAdd(axis,-.025f),axis,.068f,.085f);placeCig(beerNeck,hand.cpy().mulAdd(axis,.083f),axis,.030f,.075f);placeCig(beerCap,hand.cpy().mulAdd(axis,.122f),axis,.033f,.013f);opaque.add(beerBody);opaque.add(beerLabel);opaque.add(beerNeck);opaque.add(beerCap);}
+  if(beerTime>0&&(mounted==null||mounted.scooter)&&fallTime<=0){Vector3 hand=avatar.gripAnchor();if(first&&(hand.dst2(cam.position)>.95f*.95f||hand.cpy().sub(cam.position).dot(cam.direction)<.16f))hand.set(propViewTarget);Vector3 axis=new Vector3(0,1,0);if(beerGesture>.1f){axis.set(-MathUtils.sinDeg(yaw)*beerGesture,1-beerGesture*.75f,-MathUtils.cosDeg(yaw)*beerGesture).nor();}placeCig(beerBody,hand.cpy().mulAdd(axis,-.035f),axis,.066f,.17f);placeCig(beerLabel,hand.cpy().mulAdd(axis,-.025f),axis,.068f,.085f);placeCig(beerNeck,hand.cpy().mulAdd(axis,.083f),axis,.030f,.075f);placeCig(beerCap,hand.cpy().mulAdd(axis,.122f),axis,.033f,.013f);opaque.add(beerBody);opaque.add(beerLabel);opaque.add(beerNeck);opaque.add(beerCap);}
   if(smoke&&fallTime<=0&&(mounted==null||mounted.scooter)){
-   cigHand.set(avatar.propAnchor());if(first&&cigHand.dst2(cam.position)>.95f*.95f)cigHand.set(propViewTarget);cigAxis.set(first?cam.direction.cpy().mulAdd(cam.up,.25f).nor():avatar.cigaretteDirection());if(cigAxis.len2()<.5f)cigAxis.set(0,1,0);
+   cigHand.set(avatar.propAnchor());if(first&&(cigHand.dst2(cam.position)>.95f*.95f||cigHand.cpy().sub(cam.position).dot(cam.direction)<.16f))cigHand.set(propViewTarget);cigAxis.set(first?cam.direction.cpy().mulAdd(cam.up,.25f).nor():avatar.cigaretteDirection());if(cigAxis.len2()<.5f)cigAxis.set(0,1,0);
    placeCig(filter,cigHand,cigAxis,.012f,.026f);
    placeCig(cigarette,cigHand.cpy().mulAdd(cigAxis,.043f),cigAxis,.012f,.061f);
    smokeTip.set(cigHand).mulAdd(cigAxis,.078f);placeCig(ember,smokeTip,cigAxis,.012f,.009f);
@@ -661,7 +661,7 @@ public final class StreetGame extends ApplicationAdapter {
   float jx=105,jy=98;ui.setColor(.10f,.13f,.16f,.48f);ui.circle(jx,jy,59,48);ui.setColor(.82f,.86f,.89f,.67f);ui.circle(jx+joyX*43,jy+joyY*43,22,32);if(mounted!=null&&mounted.scooter){ui.setColor(.8f,.86f,.9f,.62f);ui.triangle(jx-8,jy-39,jx+8,jy-39,jx,jy-49);}
   for(float y:new float[]{16,82,145,H-60,H-120,H-180})button(y);if(mounted!=null){driveButton(16,gasPointer>=0);driveButton(82,brakePointer>=0);}
   if(minimap){panel(14,H-168,160,122);drawMinimap();}
-  if(false){panel(W-350,H-128,118,112);
+  if(!cleanHud&&!minimap){panel(W-350,H-128,118,112);
   ui.setColor(.48f,.57f,.56f,1);if(city==null){for(int i=-3;i<=3;i++){float u=i*STEP/200*100-(pos.x-tileX*STEP)/2;float v=i*STEP/200*100-(pos.z-tileZ*STEP)/2;if(Math.abs(u)<49)ui.rect(W-291+u,H-122,2,100);if(Math.abs(v)<49)ui.rect(W-342,H-72+v,100,2);}}else{for(int tx=tileX-2;tx<=tileX+2;tx++)for(int tz=tileZ-2;tz<=tileZ+2;tz++){com.badlogic.gdx.utils.Array<StreetMap.Road> rs=city.roadTiles.get(StreetMap.key(tx,tz));if(rs==null)continue;for(int k=0;k<rs.size;k++){StreetMap.Road r=rs.get(k);if(!r.drive)continue;float ax=(r.x-pos.x)/2,az=(r.z-pos.z)/2,bx=(r.u-pos.x)/2,bz=(r.v-pos.z)/2;if(Math.abs(ax)<49&&Math.abs(az)<49&&Math.abs(bx)<49&&Math.abs(bz)<49)ui.rectLine(W-291+ax,H-72+az,W-291+bx,H-72+bz,Math.max(1,r.w*.13f));}}}
   ui.setColor(.35f,1,.77f,1);ui.circle(W-291,H-72,3.5f,12);
   if(city==null){ui.setColor(1,.75f,.2f,1);ui.circle(W-291+Arcade.clamp((missionX-pos.x)/2,-46,46),H-72+Arcade.clamp((missionZ-pos.z)/2,-46,46),3.8f,12);}
