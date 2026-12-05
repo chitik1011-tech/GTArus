@@ -30,6 +30,7 @@ jobs:
           python3 ci/fetch_assets.py
           python3 ci/prepare_first_person.py
           python3 ci/split_skin_palettes.py
+          python3 ci/split_skin_palettes.py woman
           python3 ci/fetch_city.py
       - run: gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
       - run: unzip -l app/build/outputs/apk/debug/app-debug.apk | grep 'lib/arm64-v8a/libgdx.so'
