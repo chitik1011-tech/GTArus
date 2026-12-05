@@ -1,6 +1,6 @@
 """Partition skinned triangles into <=24-joint palettes for mobile GL uniform limits."""
-import copy,json,pathlib,struct
-p=pathlib.Path("app/src/main/assets/street/human.glb")
+import copy,json,pathlib,struct,sys
+p=pathlib.Path("app/src/main/assets/street/"+(sys.argv[1] if len(sys.argv)>1 else "human")+".glb")
 b=p.read_bytes();size,=struct.unpack_from("<I",b,12)
 d=json.loads(b[20:20+size]);blob=bytearray(b[28+size:])
 original_skins=copy.deepcopy(d["skins"]);d["skins"]=[]
