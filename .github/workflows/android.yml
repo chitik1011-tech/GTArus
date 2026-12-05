@@ -69,11 +69,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
-          cp "$APK" GTArus-0.8.0-alpha.8-universal.apk
-          sha256sum GTArus-0.8.0-alpha.8-universal.apk > SHA256SUMS.txt
-          TAG=v0.8.0-alpha.8
+          cp "$APK" GTArus-0.9.0-alpha.9-universal.apk
+          sha256sum GTArus-0.9.0-alpha.9-universal.apk > SHA256SUMS.txt
+          TAG=v0.9.0-alpha.9
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" GTArus-0.8.0-alpha.8-universal.apk SHA256SUMS.txt --clobber
+            gh release upload "$TAG" GTArus-0.9.0-alpha.9-universal.apk SHA256SUMS.txt --clobber
           else
-            gh release create "$TAG" GTArus-0.8.0-alpha.8-universal.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "GTArus 0.8.0 alpha 8" --notes "Distinct city facade textures, street detail, lower first-person camera with stunt recoil, articulated skeletal crash simulation and bottle interaction. Emulator interaction smoke test passed; physical-device performance not verified."
+            gh release create "$TAG" GTArus-0.9.0-alpha.9-universal.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "GTArus 0.9.0 alpha 9" --notes "Separate pedestrian routes, animated female and older variants, minimal HUD, melee animation, revised first-person view and city details. Emulator interaction smoke test passed; physical-device performance not verified."
           fi
