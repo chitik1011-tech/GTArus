@@ -300,7 +300,7 @@ public final class StreetGame extends ApplicationAdapter {
  }
  void ride(){
   if(!grounded)return;
-  if(mounted!=null){float ex=mounted.x+2.2f,ez=mounted.z;if(blocked(ex,ez,.35f)){ex=mounted.x-2.2f;if(blocked(ex,ez,.35f))return;}pos.set(ex,0,ez);mounted.speed=0;mounted=null;say("On foot");return;}
+  if(mounted!=null){clearInput();manualLift=0;float ex=mounted.x+2.2f,ez=mounted.z;if(blocked(ex,ez,.35f)){ex=mounted.x-2.2f;if(blocked(ex,ez,.35f))return;}pos.set(ex,0,ez);mounted.speed=0;mounted=null;say("On foot");return;}
   Vehicle nearest=null;float best=36;
   for(Vehicle v:vehicles){float d=Vector2.dst2(pos.x,pos.z,v.x,v.z);if(d<best){best=d;nearest=v;}}
   if(nearest==null){say("Move closer to a vehicle");return;}
@@ -326,8 +326,8 @@ public final class StreetGame extends ApplicationAdapter {
   saveClock+=dt;if(saveClock>20){saveClock=0;save();}
   noticeTime=Math.max(0,noticeTime-dt);fx=Math.max(0,fx-dt);if(!grounded){airAge+=dt;airV-=12*dt;airY+=airV*dt;jumpTime=Math.max(0,airDuration-airAge);if(airY<=0)finishJump();}
   if(mounted==null){
-   float dx=MathUtils.sinDeg(yaw)*joyY+MathUtils.cosDeg(yaw)*joyX;
-   float dz=MathUtils.cosDeg(yaw)*joyY-MathUtils.sinDeg(yaw)*joyX;
+   float dx=MathUtils.sinDeg(yaw)*joyY-MathUtils.cosDeg(yaw)*joyX;
+   float dz=MathUtils.cosDeg(yaw)*joyY+MathUtils.sinDeg(yaw)*joyX;
    if(Math.abs(dx)+Math.abs(dz)>.02f)facing=MathUtils.atan2(dx,dz)*MathUtils.radiansToDegrees;
    moveX=Arcade.approach(moveX,dx*5,dt*22);moveZ=Arcade.approach(moveZ,dz*5,dt*22);
    if(!blocked(pos.x+moveX*dt,pos.z,.35f))pos.x+=moveX*dt;else moveX=0;
@@ -338,7 +338,7 @@ public final class StreetGame extends ApplicationAdapter {
    float throttle=gasPointer>=0?1:0;float braking=brakePointer>=0?1:0;
    float target=braking>0?0:throttle*max;v.speed=Arcade.approach(v.speed,target,dt*(braking>0?15:throttle>0?6.8f:1.6f));
    manualLift=MathUtils.lerp(manualLift,manualPointer>=0&&v.scooter&&v.speed>1?24:0,Math.min(1,dt*9));
-   v.heading+=joyX*dt*(v.scooter?95:58)*Arcade.clamp(Math.abs(v.speed)/2,.18f,1)*(v.speed<0?-1:1);
+   v.heading-=joyX*dt*(v.scooter?95:58)*Arcade.clamp(Math.abs(v.speed)/2,.18f,1)*(v.speed<0?-1:1);
    float nx=v.x+MathUtils.sinDeg(v.heading)*v.speed*dt,nz=v.z+MathUtils.cosDeg(v.heading)*v.speed*dt;
    if(!blocked(nx,nz,v.scooter?.35f:1.35f)&&!vehicleBlocked(v,nx,nz)){v.x=nx;v.z=nz;}else{v.speed*=-.2f;}
    pos.set(v.x,0,v.z);facing=v.heading;
@@ -389,7 +389,7 @@ public final class StreetGame extends ApplicationAdapter {
  }
  int renderedFrames=0;
  @Override public void render(){
-  float dt=Math.min(.05f,Gdx.graphics.getDeltaTime());frameDt=dt;update(dt);camera(dt);
+  float dt=Math.min(.05f,Gdx.graphics.getDeltaTime());frameDt=dt;float left=dt;while(left>0){float step=Math.min(left,1f/90f);update(step);left-=step;}camera(dt);
   Gdx.gl.glViewport(0,0,Gdx.graphics.getBackBufferWidth(),Gdx.graphics.getBackBufferHeight());
   float light=night?.28f:.93f;
   sky.set(night?.08f:.63f,night?.13f:.78f,night?.24f:.88f,1);
@@ -405,7 +405,7 @@ public final class StreetGame extends ApplicationAdapter {
   for(Vehicle v:vehicles)if(Vector2.dst2(pos.x,pos.z,v.x,v.z)<130*130 && !(first&&v==mounted&&!v.scooter))
    {float h=v.heading;float progress=grounded?0:Math.min(1,airAge/airDuration);if(v==mounted&&v.scooter&&!grounded){if(trickKind==1)v.heading+=360*progress;else if(trickKind==2)v.heading+=180*progress;}v.draw(v==mounted?lift():0,v==mounted&&v.scooter?(-manualLift+(grounded?0:MathUtils.sin(progress*MathUtils.PI)*-22)):0);v.heading=h;}
   for(Walker w:walkers)if(Vector2.dst2(pos.x,pos.z,w.x,w.z)<55*55){
-   w.actor.pose(w.fall>0?"idle":"walk",paused?0:frameDt,w.fall>0);
+   w.actor.pose(w.fall>0?"idle":"walk",paused?0:frameDt,false);
    assets.human.place(w.actor.model,w.x,w.fallY+(w.fallAngle>0?.25f:0),w.z,w.heading,w.fallAngle,w.fallRoll);renderer.render(w.actor.model,env);
   }
   if(!first&&(mounted==null||mounted.scooter)){
