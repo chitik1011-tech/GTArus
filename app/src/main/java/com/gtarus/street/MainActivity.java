@@ -12,7 +12,7 @@ public class MainActivity extends AndroidApplication {
   cfg.useImmersiveMode = true;
   cfg.useAccelerometer = false;
   cfg.useCompass = false;
-  cfg.depth = 16;
+  cfg.depth = 24;
   cfg.stencil = 0;
   cfg.numSamples = 0;
   cfg.useGL30 = false;
