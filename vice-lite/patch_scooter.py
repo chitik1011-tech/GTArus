@@ -48,7 +48,8 @@ static void ViceLiteSpawnBike()
         if(!found || Abs(z-pos.z)>2.0f) continue;
         pos.z = z+0.65f;
         int16 count = 0;
-        CWorld::FindObjectsKindaColliding(pos, 1.4f, false, &count, 1, nil, true, true, true, true, false);
+        CWorld::FindObjectsKindaColliding(pos, 1.0f, false, &count, 1, nil, false, true, true, true, false);
+        if(!CWorld::GetIsLineOfSightClear(ped->GetPosition()+CVector(0,0,0.5f), pos+CVector(0,0,0.5f), true, false, false, true, true, false)) continue;
         if(count) continue;
         CBike *bike = new CBike(MI_FAGGIO, RANDOM_VEHICLE);
         if(!bike) return;
