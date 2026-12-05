@@ -263,7 +263,11 @@ public final class StreetGame extends ApplicationAdapter {
   return false;
  }
  boolean vehicleBlocked(Vehicle self,float x,float z){
-  for(Vehicle v:vehicles)if(v!=self&&Vector2.dst2(x,z,v.x,v.z)<(self.scooter?1.1f:3.1f))return true;return false;
+  for(int i=0;i<vehicles.size;i++){
+   Vehicle v=vehicles.get(i);
+   if(v!=self&&Vector2.dst2(x,z,v.x,v.z)<(self.scooter?1.1f:3.1f))return true;
+  }
+  return false;
  }
  void ride(){
   if(mounted!=null){float ex=mounted.x+2.2f,ez=mounted.z;if(blocked(ex,ez,.35f)){ex=mounted.x-2.2f;if(blocked(ex,ez,.35f))return;}pos.set(ex,0,ez);mounted.speed=0;mounted=null;say("On foot");return;}
@@ -300,7 +304,12 @@ public final class StreetGame extends ApplicationAdapter {
    pos.set(v.x,0,v.z);facing=v.heading;
    if(look<0)yaw+=MathUtils.sinDeg(v.heading-yaw)*dt*100;
   }
-  for(Vehicle v:vehicles)if(v.traffic){float next=v.z+MathUtils.cosDeg(v.heading)*7*dt;if(!vehicleBlocked(v,v.x,next))v.z=next;if(v.z>LIMIT)v.z=-LIMIT;if(v.z<-LIMIT)v.z=LIMIT;}
+  for(int i=0;i<vehicles.size;i++){
+   Vehicle v=vehicles.get(i);if(!v.traffic)continue;
+   float next=v.z+MathUtils.cosDeg(v.heading)*7*dt;
+   if(!vehicleBlocked(v,v.x,next))v.z=next;
+   if(v.z>LIMIT)v.z=-LIMIT;if(v.z<-LIMIT)v.z=LIMIT;
+  }
   for(Walker w:walkers){w.phase+=dt*6;w.z+=MathUtils.cosDeg(w.heading)*dt*1.35f;if(w.z>160||w.z<-160){w.z=Arcade.clamp(w.z,-159,159);w.heading+=180;}if(Math.abs(MathUtils.cosDeg(w.heading))<.5f)w.heading=0;}
   if(smoke && (mounted==null||mounted.scooter)){smokeClock+=dt;if(smokeClock>.11f){smokeClock=0;if(puffs.size<35)puffs.add(new Puff(pos.x+MathUtils.sinDeg(facing)*.3f,1.75f,pos.z+MathUtils.cosDeg(facing)*.3f));}}
   for(int i=puffs.size-1;i>=0;i--){Puff p=puffs.get(i);p.t+=dt;p.y+=dt*.8f;p.x+=dt*.25f;if(p.t>1.3f)puffs.removeIndex(i);}
