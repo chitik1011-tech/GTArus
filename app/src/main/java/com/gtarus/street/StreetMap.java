@@ -25,6 +25,7 @@ final class StreetMap {
  final HashMap<Long,Array<Building>> buildingTiles=new HashMap<>(), collisionTiles=new HashMap<>();
  final Array<Road> roads=new Array<>(),driveRoads=new Array<>();
  final HashMap<Long,Array<Road>> junctions=new HashMap<>();
+ final Array<Road> walkRoads=new Array<>(); final HashMap<Long,Array<Road>> walkJunctions=new HashMap<>();
  final Road spawn; final float spawnT,spawnSide;
  static long key(int x,int z){return ((long)x<<32)^(z&0xffffffffL);}
  static int cell(float x){return MathUtils.floor(x/STEP);}
@@ -33,7 +34,7 @@ final class StreetMap {
  StreetMap(){
   JsonValue root=new JsonReader().parse(Gdx.files.internal("street/city.json"));
   for(JsonValue j:root.get("buildings")){Building b=new Building(j);add(buildingTiles,key(cell((b.minX+b.maxX)/2),cell((b.minZ+b.maxZ)/2)),b);for(int x=cell(b.minX-1);x<=cell(b.maxX+1);x++)for(int z=cell(b.minZ-1);z<=cell(b.maxZ+1);z++)add(collisionTiles,key(x,z),b);}
-  for(JsonValue j:root.get("roads")){Road r=new Road(j);if(r.len<.4f)continue;roads.add(r);add(roadTiles,key(cell((r.x+r.u)/2),cell((r.z+r.v)/2)),r);if(r.drive){driveRoads.add(r);add(junctions,point(r.x,r.z),r);add(junctions,point(r.u,r.v),r);}}
+  for(JsonValue j:root.get("roads")){Road r=new Road(j);if(r.len<.4f)continue;roads.add(r);add(roadTiles,key(cell((r.x+r.u)/2),cell((r.z+r.v)/2)),r);if(r.drive){driveRoads.add(r);add(junctions,point(r.x,r.z),r);add(junctions,point(r.u,r.v),r);}else{walkRoads.add(r);add(walkJunctions,point(r.x,r.z),r);add(walkJunctions,point(r.u,r.v),r);}}
   Road best=null;float bestT=0,bestSide=0,dist=Float.MAX_VALUE;
   for(Road r:driveRoads){if(r.w<6||r.len<22)continue;float t=2.5f;for(int s=-1;s<=1;s+=2){float side=s*(r.w/2-.65f),x=r.px(t,side),z=r.pz(t,side);boolean clear=true;for(float check=t;check<=r.len+4;check+=1.2f)if(blocked(r.px(check,side),r.pz(check,side),.6f)){clear=false;break;}if(!clear)continue;float dd=x*x+z*z;if(dd<dist){dist=dd;best=r;bestT=t;bestSide=side;}}}
   if(best==null){for(Road r:driveRoads){if(r.len>10&&!blocked(r.px(3,0),r.pz(3,0),.5f)){best=r;bestT=3;bestSide=0;break;}}}if(best==null)throw new IllegalStateException("No valid city spawn");spawn=best;spawnT=bestT;spawnSide=bestSide;
@@ -51,9 +52,19 @@ final class StreetMap {
   for(int i=0;i<80;i++){Road r=driveRoads.get(rng.nextInt(driveRoads.size));float dx=(r.x+r.u)/2-x,dz=(r.z+r.v)/2-z;if(dx*dx+dz*dz<radius*radius&&r.w>=4)return r;}
   Road best=spawn;float d=Float.MAX_VALUE;for(Road r:driveRoads){float dd=Vector2.dst2(x,z,r.x,r.z);if(dd<d){best=r;d=dd;}}return best;
  }
+ boolean onCarriageway(float x,float z,float margin){
+  for(int tx=cell(x)-1;tx<=cell(x)+1;tx++)for(int tz=cell(z)-1;tz<=cell(z)+1;tz++){Array<Road> rr=roadTiles.get(key(tx,tz));if(rr==null)continue;for(int i=0;i<rr.size;i++){Road r=rr.get(i);if(!r.drive)continue;float t=MathUtils.clamp((x-r.x)*r.dx+(z-r.z)*r.dz,0,r.len);if(Vector2.dst2(x,z,r.px(t,0),r.pz(t,0))<(r.w*.5f+margin)*(r.w*.5f+margin))return true;}}
+  return false;
+ }
+ Road nearbyWalk(Random rng,float x,float z,float radius){
+  if(walkRoads.size>0)for(int i=0;i<100;i++){Road r=walkRoads.get(rng.nextInt(walkRoads.size));if(Vector2.dst2(x,z,(r.x+r.u)*.5f,(r.z+r.v)*.5f)<radius*radius&&r.len>3)return r;}
+  return nearby(rng,x,z,radius);
+ }
  Road next(Road old,boolean forward,Random rng){
-  Array<Road> a=junctions.get(forward?point(old.u,old.v):point(old.x,old.z));if(a==null||a.size<2)return old;
-  Road r=old;for(int i=0;i<8&&r==old;i++)r=a.get(rng.nextInt(a.size));return r;
+  Array<Road> a=(old.drive?junctions:walkJunctions).get(forward?point(old.u,old.v):point(old.x,old.z));if(a==null||a.size<2)return old;
+  float x=forward?old.u:old.x,z=forward?old.v:old.z,dx=old.dx*(forward?1:-1),dz=old.dz*(forward?1:-1),best=-2;Road chosen=old;
+  for(int i=0;i<a.size;i++){Road r=a.get(i);if(r==old)continue;boolean f=Vector2.dst2(x,z,r.x,r.z)<Vector2.dst2(x,z,r.u,r.v);float dot=(dx*r.dx+dz*r.dz)*(f?1:-1);float score=dot+rng.nextFloat()*.65f;if(score>best){best=score;chosen=r;}}
+  return chosen;
  }
  void tile(StreetGame g,int ix,int iz){
   float x=ix*STEP,z=iz*STEP;g.box("687b58",x+24,-.24f,z+24,48,.4f,48);
