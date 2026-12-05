@@ -4,6 +4,8 @@ on:
     branches: [vice-lite]
     paths:
       - 'vice-lite/**'
+      - 'tools/coastal_actors.py'
+      - 'tools/generate_coastal.py'
       - '.github/workflows/vice-lite.yml'
   workflow_dispatch:
 permissions:
@@ -43,8 +45,8 @@ jobs:
           python3 vice-lite/configure_coastal.py
       - name: Generate original map and textures
         run: |
-          python3 -m pip install Pillow
-          python3 tools/generate_coastal.py
+          python3 -m pip install Pillow numpy
+          python3 tools/coastal_actors.py
       - name: Compile native engine
         working-directory: revc-upstream/android/launcher
         run: |
@@ -67,6 +69,8 @@ jobs:
               assert "assets/coastal/coastal.txd" in z.namelist()
               assert "assets/coastal/scooter.dff" in z.namelist()
               assert "assets/coastal/coastal.col" in z.namelist()
+              for name in ("man_idle","man_walk7","woman_idle","woman_walk7","sedan","beer","cigarette","fictional_pickup"):
+                  assert "assets/coastal/"+name+".dff" in z.namelist(), name
           print("Coastal APK MiB:",p.stat().st_size/1048576)
           assert p.stat().st_size < 100*1024*1024, "APK exceeds 100 MiB budget"
           PY
