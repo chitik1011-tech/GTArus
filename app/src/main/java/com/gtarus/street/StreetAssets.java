@@ -62,10 +62,10 @@ final class StreetAssets {
  final class Actor {
   final Asset asset; final ModelInstance model;
   final AnimationController anim;
-  String current="";
+  String current=""; boolean manualPose;
   Actor(){this(human);}
   Actor(Asset source){asset=source;model=source.instance();anim=new AnimationController(model);firstPerson(false);}
-  void resetAfterRagdoll(){for(Node n:model.nodes)resetNode(n);current="";model.calculateTransforms();pose("idle",0,false);}
+  void resetAfterRagdoll(){for(Node n:model.nodes)resetNode(n);manualPose=false;current="";model.calculateTransforms();pose("idle",0,false);}
   void resetNode(Node n){n.isAnimated=false;for(Node c:n.getChildren())resetNode(c);}
   void firstPerson(boolean enabled){for(Node n:model.nodes)visibility(n,enabled);}
   void visibility(Node n,boolean fp){if(n.parts.size>0){boolean arm=n.id!=null&&n.id.startsWith("FP_");boolean phone=n.id!=null&&n.id.startsWith("Phone");for(com.badlogic.gdx.graphics.g3d.model.NodePart p:n.parts)p.enabled=!phone&&(fp==arm);}for(Node child:n.getChildren())visibility(child,fp);}
@@ -74,14 +74,15 @@ final class StreetAssets {
   void older(){tint(.46f,.40f,.48f);for(Material m:model.materials){String id=m.id==null?"":m.id.toLowerCase(Locale.ROOT);if(id.contains("hair")){m.set(ColorAttribute.createDiffuse(.68f,.69f,.70f,1));}}}
   void punchPose(float time,int hand){float t=1-time/.46f,extension=MathUtils.sin(MathUtils.PI*t);Vector3 right=new Vector3(-.25f,1.27f,.34f),left=new Vector3(.25f,1.27f,.34f);if(hand==0)right.lerp(new Vector3(-.09f,1.42f,.72f),extension);else left.lerp(new Vector3(.09f,1.42f,.72f),extension);limb("upperarm_r","lowerarm_r","hand_r",right,new Vector3(-.39f,1.05f,.24f));limb("upperarm_l","lowerarm_l","hand_l",left,new Vector3(.39f,1.05f,.24f));}
   void pose(String name,float dt,boolean freeze){
+   if(manualPose){for(Node n:model.nodes)resetNode(n);model.calculateTransforms();manualPose=false;}
    String id=clip(model,name);
    if(id!=null&&!id.equals(current)){anim.setAnimation(id,-1);current=id;}
    if(!freeze)anim.update(dt);
   }
   Vector3 joint(String name){Node n=model.getNode(name,true);return n==null?new Vector3():n.globalTransform.getTranslation(new Vector3());}
-  void aim(String parent,String child,Vector3 target){Node p=model.getNode(parent,true),ch=model.getNode(child,true);if(p==null||ch==null)return;Vector3 origin=p.globalTransform.getTranslation(a);ch.globalTransform.getTranslation(b).sub(origin);c.set(target).sub(origin);if(b.len2()<1e-8f||c.len2()<1e-8f)return;delta.setFromCross(b.nor(),c.nor());p.globalTransform.getRotation(q,true);q.mulLeft(delta);if(p.getParent()!=null){p.getParent().globalTransform.getRotation(pq,true).conjugate();q.mulLeft(pq);}p.localTransform.getTranslation(a);p.localTransform.getScale(b);p.localTransform.set(a,q.nor(),b);p.isAnimated=true;model.calculateTransforms();}
-  void limb(String upper,String lower,String end,Vector3 target,Vector3 hint){Vector3 p=joint(upper),m=joint(lower),e=joint(end);float l1=p.dst(m),l2=m.dst(e);if(l1<.01f||l2<.01f)return;Vector3 axis=target.cpy().sub(p);float d=MathUtils.clamp(axis.len(),Math.abs(l1-l2)+.002f,l1+l2-.002f);if(axis.len2()<1e-8f)return;axis.nor();Vector3 bend=hint.cpy().sub(p);bend.mulAdd(axis,-bend.dot(axis));if(bend.len2()<1e-6f)bend.set(0,0,1);bend.nor();float along=(l1*l1-l2*l2+d*d)/(2*d);Vector3 elbow=p.cpy().mulAdd(axis,along).mulAdd(bend,(float)Math.sqrt(Math.max(0,l1*l1-along*along)));aim(upper,lower,elbow);aim(lower,end,target);}
-  void ridePose(float dt,float crouch,boolean smoking,float gesture){pose("idle",dt,false);Node pelvis=model.getNode("pelvis",true);if(pelvis!=null){pelvis.localTransform.getTranslation(a);b.set(0,-.08f-crouch*.12f,0);if(pelvis.getParent()!=null){pelvis.getParent().globalTransform.getRotation(pq,true).conjugate();b.rot(new Matrix4().set(pq));}a.add(b);pelvis.localTransform.setTranslation(a);pelvis.isAnimated=true;model.calculateTransforms();}
+  void aim(String parent,String child,Vector3 target){Node p=model.getNode(parent,true),ch=model.getNode(child,true);if(p==null||ch==null)return;Vector3 origin=p.globalTransform.getTranslation(a);ch.globalTransform.getTranslation(b).sub(origin);c.set(target).sub(origin);if(b.len2()<1e-8f||c.len2()<1e-8f)return;delta.setFromCross(b.nor(),c.nor());p.globalTransform.getRotation(q,true);q.mulLeft(delta);if(p.getParent()!=null){p.getParent().globalTransform.getRotation(pq,true).conjugate();q.mulLeft(pq);}p.localTransform.getTranslation(a);p.localTransform.getScale(b);p.localTransform.set(a,q.nor(),b);p.isAnimated=true;manualPose=true;model.calculateTransforms();
+  void limb(String upper,String lower,String end,Vector3 target,Vector3 hint){Vector3 p=joint(upper),m=joint(lower),e=joint(end);float l1=p.dst(m),l2=m.dst(e);if(l1<.01f||l2<.01f)return;Vector3 axis=target.cpy().sub(p);float d=MathUtils.clamp(axis.len(),Math.abs(l1-l2)+.002f,l1+l2-.002f);if(axis.len2()<1e-8f)return;axis.nor();Vector3 bend=hint.cpy().sub(p);bend.mulAdd(axis,-bend.dot(axis));if(bend.len2()<1e-6f)bend.set(0,0,1);bend.nor();float along=(l1*l1-l2*l2+d*d)/(2*d);Vector3 elbow=p.cpy().mulAdd(axis,along).mulAdd(bend,(float)Math.sqrt(Math.max(0,l1*l1-along*along)));aim(upper,lower,elbow);aim(lower,end,p.cpy().mulAdd(axis,d));}
+  void ridePose(float dt,float crouch,boolean smoking,float gesture){pose("idle",dt,false);Node pelvis=model.getNode("pelvis",true);if(pelvis!=null){pelvis.localTransform.getTranslation(a);b.set(0,-.08f-crouch*.12f,0);if(pelvis.getParent()!=null){pelvis.getParent().globalTransform.getRotation(pq,true).conjugate();b.rot(new Matrix4().set(pq));}a.add(b);pelvis.localTransform.setTranslation(a);pelvis.isAnimated=true;manualPose=true;model.calculateTransforms();}
    Vector3 l=scooter.gripL.cpy(),r=scooter.gripR.cpy();l.y-=.18f;r.y-=.18f;l.z+=.13f;r.z+=.13f;l.scl(1/human.scale).add(human.center.x,human.bounds.min.y,human.center.z);r.scl(1/human.scale).add(human.center.x,human.bounds.min.y,human.center.z);
    // Model +X is anatomical left; deck is narrow, stagger the feet along its length.
    if(l.x<r.x){Vector3 t=l;l=r;r=t;}
