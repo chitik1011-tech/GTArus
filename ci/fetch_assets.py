@@ -15,7 +15,7 @@ for name,slug in {
     assert b[:4]==b"glTF" and len(b)==struct.unpack_from("<I",b,8)[0], (name,"not GLB")
     (out/(name+".glb")).write_bytes(b)
     print(name,len(b),flush=True)
-for name,slug in {"asphalt":"asphalt_07","pavement":"concrete_pavement_02","brick":"brick_wall_02"}.items():
+for name,slug in {"asphalt":"asphalt_01","pavement":"concrete_pavement_02","brick":"brick_wall_02","plaster":"grey_plaster_03","concrete":"concrete_wall_003","grass":"grass_path_3","roof":"roof_tiles_14"}.items():
     try:
         try:
             j=json.loads(get("https://api.polyhaven.com/files/"+slug))
@@ -27,3 +27,16 @@ for name,slug in {"asphalt":"asphalt_07","pavement":"concrete_pavement_02","bric
         print(name,len(b),flush=True)
     except Exception as e:
         print("Optional texture unavailable:",name,e,flush=True)
+
+# Facade maps are CC0. Extract only colour maps, not multi-megabyte unused channels.
+import io, zipfile
+for name,asset in {"facade_glass":"Facade020C","facade_stone":"Facade006","facade_residential":"Facade010"}.items():
+    try:
+        raw=get("https://ambientcg.com/get?file="+asset+"_1K-JPG.zip")
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            fn=next(n for n in z.namelist() if n.lower().endswith("_color.jpg"))
+            (out/(name+".jpg")).write_bytes(z.read(fn))
+            print(name,len(z.read(fn)),flush=True)
+    except Exception as e:
+        print("Facade texture fallback:",name,e,flush=True)
+(out/"surface-credits.txt").write_text("CC0 materials: Poly Haven https://polyhaven.com and ambientCG https://ambientcg.com (Facade020C, Facade006, Facade010).")
