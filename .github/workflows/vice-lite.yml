@@ -26,9 +26,20 @@ jobs:
           git -C revc-upstream checkout e1229d046146843f6f3c78710f7fecb88a796dc5
           git -C revc-upstream submodule update --init --recursive
       - name: Install Android SDK and NDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          MANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
+          test -x "$MANAGER"
+          set +o pipefail
+          yes | "$MANAGER" --sdk_root="$SDK" --licenses >/dev/null
+          set -o pipefail
+          "$MANAGER" --sdk_root="$SDK" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
       - name: Configure ARM64 engine
-        run: python3 vice-lite/configure_engine.py
+        run: |
+          python3 vice-lite/configure_engine.py
+          python3 vice-lite/patch_scooter.py
       - name: Compile native engine
         working-directory: revc-upstream/android/launcher
         run: |
