@@ -57,6 +57,7 @@ jobs:
             first-person.png
             third-person.png
             scooter.png
+            wheelie.png
           if-no-files-found: ignore
       - name: Publish Android pre-release
         env:
