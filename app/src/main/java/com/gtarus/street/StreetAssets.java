@@ -76,7 +76,7 @@ final class StreetAssets {
   void pose(String name,float dt,boolean freeze){
    if(manualPose){for(Node n:model.nodes)resetNode(n);model.calculateTransforms();manualPose=false;}
    String id=clip(model,name);
-   if(id!=null&&!id.equals(current)){anim.setAnimation(id,-1);current=id;}
+   if(id!=null&&!id.equals(current)){anim.animate(id,-1,.12f);current=id;}
    if(!freeze)anim.update(dt);
   }
   Vector3 joint(String name){Node n=model.getNode(name,true);return n==null?new Vector3():n.globalTransform.getTranslation(new Vector3());}
@@ -91,6 +91,14 @@ final class StreetAssets {
   }
   void smokeArm(float gesture){Vector3 target=new Vector3(-.27f,1.21f,.45f).lerp(new Vector3(-.16f,1.37f,.37f),gesture);limb("upperarm_r","lowerarm_r","hand_r",target,new Vector3(-.42f,1.03f,.12f));aim("hand_r","middle_01_r",target.cpy().add(0,.10f,.04f));}
   
+  void kickPose(float gesture,int side){
+   float t=MathUtils.sin(MathUtils.PI*MathUtils.clamp(gesture,0,1));
+   String suffix=side<0?"_r":"_l";
+   Vector3 hip=joint("thigh"+suffix),foot=joint("foot"+suffix);
+   Vector3 target=foot.cpy().add(side*.46f*t,.24f*t,.32f*t);
+   limb("thigh"+suffix,"calf"+suffix,"foot"+suffix,target,hip.cpy().add(side*.42f,-.35f,.48f));
+  }
+  Vector3 gripAnchor(){return joint("hand_r").lerp(joint("middle_01_r"),.35f).mul(model.transform);}
   void effectArm(float gesture){Vector3 target=new Vector3(-.25f,1.14f,.37f).lerp(new Vector3(-.10f,1.48f,.32f),gesture);limb("upperarm_r","lowerarm_r","hand_r",target,new Vector3(-.40f,1.04f,.20f));aim("hand_r","middle_01_r",target.cpy().add(0,.085f,.035f));}
   Vector3 propAnchor(){Node index=model.getNode("index_02_r",true),middle=model.getNode("middle_02_r",true);if(index!=null&&middle!=null)return cigaretteAnchor();return joint("hand_r").add(0,0,.045f).mul(model.transform);}
   Vector3 cigaretteAnchor(){Vector3 x=joint("index_02_r"),y=joint("middle_02_r");return x.lerp(y,.5f).mul(model.transform);}
