@@ -1,14 +1,20 @@
 # GTArus — Street Sandbox
-## 0.2.0-alpha.2
-Android 3D open-world prototype, libGDX / OpenGL ES, Java 17. ARM64/x86_64, offline.
-- Procedural 336m city, suburbs, apartments, warehouse, gas station, skate park.
-- Drive cars, ride electric scooters, pedestrian traffic, first/third person.
-- Stunt combos, currency, four repeating objectives, basic shop and persistent progress.
-- Fictional smoke particles and cartoon camera effects. Day/night and draw-distance modes.
-- Pause, minimap, touch controls.
-## Controls
-Left joystick moves or drives; drag right side to look. RIDE enters/exits. TRICK jumps or scores scooter tricks. SMOKE toggles a fictional cigarette animation (limited inventory). INTERACT near shop or park. WACKY FX triggers an abstract cartoon effect. CAM switches view. PAUSE changes lighting, draw distance, and resets position.
-## Download
-See GitHub Releases. CI publishes an universal debug APK only after unit tests, build, native-library check and Android 15 emulator startup test pass.
+## 0.4.0-alpha.4
+Offline Android sandbox, libGDX / OpenGL ES, Java 17, ARM64/x86_64.
+- 2 x 2 km streamed procedural city, parks, warehouse, gas station and skate park.
+- Stand-up scooter and sedan GLB models, textured humanoid with skeletal locomotion.
+- Separate camera drag, floating joystick, throttle, brake, manual, hop, tailwhip and 180 trick controls.
+- First-person default; CAM toggles third person. RIDE mounts/exits a nearby vehicle. Choose HOP/WHIP/180 and press JUMP. MANUAL raises the front end while rolling.
+- Fictional smoke toggle, particle effect and prop. No dedicated smoking motion-capture clip.
+- Collision impulse, airborne tumble and recovery for NPCs; not a full articulated rigid-body ragdoll.
+- Existing missions, progress, day/night and minimap.
+## Build
+Run `python3 ci/fetch_assets.py` before Gradle; requires internet during asset preparation only. Runtime does not fetch models or require internet. CI validates GLB header/length, builds and runs an Android 15 emulator test of loaded assets, FPS/TPS switch, mount, jump, landing and smoke toggle before releasing.
+## Assets
+The source models are CC0 according to their respective Innerscene pages:
+- https://www.innerscene.com/tools/library/3d-parts/electric-stand-up-scooter-f45e8d31
+- https://www.innerscene.com/tools/library/3d-parts/sedan-car-42109739
+- https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f (MakeHuman-derived CC0)
+Optional Poly Haven CC0 textures: asphalt_01, concrete_floor_02, brick_wall_001.
 ## Limitations
-Alpha procedural assets, simple arcade driving and collision. No multiplayer, detailed interiors, advanced physics, or final art. Device performance unverified.
+Buildings are still procedural; player mounting posture and NPC collision motion are approximate. Not a GTA V-level renderer or full ragdoll simulation. Actual device performance, model orientation and visual quality require physical-device verification. See Actions for actual build status.
