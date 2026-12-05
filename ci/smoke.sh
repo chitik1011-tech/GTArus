@@ -21,7 +21,7 @@ adb logcat -d -s GTArus:I | grep 'ASSET_OK scooter'
 adb logcat -d -s GTArus:I | grep 'ASSET_OK sedan'
 adb logcat -d -s GTArus:I | grep 'ASSET_OK human'
 adb logcat -d -s GTArus:I | grep 'ASSET_OK woman'
-adb logcat -d -s GTArus:I | grep CITY_OSM_OK
+adb logcat -d -s GTArus:I | grep 'CITY_OSM_OK Arzamas'
 # Get actual app surface size via screenshot rather than assuming a device resolution.
 adb exec-out screencap -p > first-person.png
 read W H < <(python3 -c 'import struct; b=open("first-person.png","rb").read(24); print(*struct.unpack(">II",b[16:24]))')
@@ -55,6 +55,9 @@ adb logcat -d -s GTArus:I | grep 'CAMERA_MODE true'
 tap 900 150
 sleep 1
 adb logcat -d -s GTArus:I | grep DRINK_START
+tap 635 400
+sleep 2
+adb logcat -d -s GTArus:I | grep FICTIONAL_EFFECT_START
 adb shell pidof com.gtarus.street
 adb exec-out screencap -p > scooter.png
 echo "Asset, startup, camera, mount, forward throttle, wheelie, jump, landing and smoke inputs passed"
