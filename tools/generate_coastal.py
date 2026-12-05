@@ -137,9 +137,8 @@ with (out/'coastal.col').open('wb') as col:
 s=Mesh();s.box(-.11,-.47,.22,.85,.14,.08,'trim');s.box(-.08,.32,.16,.15,.15,.95,'dark');s.box(-.29,.34,.58,.09,1.08,.09,'dark');s.box(-.07,-.52,.14,.21,.23,.05,'white');s.wheel(-.49);s.wheel(.48)
 entries.append(('scooter.dff',s.dff('scooter')))
 entries.append(('coastal.txd',textures()))
-with (out/'coastal.img').open('wb') as f,(out/'coastal.dir').open('wb') as d:
- for n,b in entries:
-  k=(len(b)+2047)//2048;d.write(P('<II24s',f.tell()//2048,k,n.encode()));f.write(b);f.write(b'\0'*(k*2048-len(b)))
+for n,b in entries:
+ (out/n).write_bytes(b)
 (out/'coastal.ide').write_text('\n'.join(ide+['end','']))
 (out/'coastal.ipl').write_text('\n'.join(ipl+['end','']))
 (out/'credits.txt').write_text('Original generated geometry; CC0 Poly Haven and ambientCG surfaces. No Rockstar game data.')
