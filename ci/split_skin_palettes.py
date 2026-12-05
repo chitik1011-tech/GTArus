@@ -4,8 +4,8 @@ p=pathlib.Path("app/src/main/assets/street/"+(sys.argv[1] if len(sys.argv)>1 els
 b=p.read_bytes();size,=struct.unpack_from("<I",b,12)
 d=json.loads(b[20:20+size]);blob=bytearray(b[28+size:])
 original_skins=copy.deepcopy(d["skins"]);d["skins"]=[]
-formats={5121:"B",5123:"H",5125:"I",5126:"f"}
-sizes={"SCALAR":1,"VEC4":4,"MAT4":16}
+formats={5120:"b",5121:"B",5122:"h",5123:"H",5125:"I",5126:"f"}
+sizes={"SCALAR":1,"VEC2":2,"VEC3":3,"VEC4":4,"MAT4":16}
 def read(i):
     a=d["accessors"][i];v=d["bufferViews"][a["bufferView"]]
     fmt="<"+formats[a["componentType"]]*sizes[a["type"]]
@@ -21,6 +21,17 @@ def append(values,kind,ctype,target=None):
     vi=len(d["bufferViews"]);d["bufferViews"].append(view)
     ai=len(d["accessors"]);d["accessors"].append({"bufferView":vi,"componentType":ctype,"count":len(values),"type":kind})
     return ai
+def compact_accessor(ai,used):
+    original=d["accessors"][ai]
+    assert "sparse" not in original, "Sparse vertex accessors require expansion"
+    rows=read(ai)
+    values=[rows[i] for i in used]
+    new=append(values,original["type"],original["componentType"],34962)
+    dst=d["accessors"][new]
+    if original.get("normalized"):dst["normalized"]=True
+    if "min" in original:dst["min"]=[min(v[k] for v in values) for k in range(len(values[0]))]
+    if "max" in original:dst["max"]=[max(v[k] for v in values) for k in range(len(values[0]))]
+    return new
 nodes=list(d["nodes"]);parents={c:i for i,n in enumerate(nodes) for c in n.get("children",[])}
 for ni,node in enumerate(nodes):
     if "mesh" not in node or "skin" not in node:continue
@@ -40,8 +51,20 @@ for ni,node in enumerate(nodes):
         for palette,indices in chunks:
             order=sorted(palette);mapping={j:i for i,j in enumerate(order)}
             q=copy.deepcopy(primitive)
-            q["attributes"]["JOINTS_0"]=append([tuple(mapping.get(j,0) for j in v) for v in js],"VEC4",5121,34962)
-            q["indices"]=append([(v,) for v in indices],"SCALAR",5123 if max(indices)<65536 else 5125,34963)
+            # Compact each palette's vertex buffer, not only its index buffer.
+            # gdx-gltf 2.2.1 allocates tangent arrays using indices.length.
+            # Sparse original vertex indices cause it to read beyond that array.
+            used=sorted(set(indices));remap={v:i for i,v in enumerate(used)}
+            assert len(used)<=len(indices)
+            for name,ai in attrs.items():
+                if name=="JOINTS_0":
+                    q["attributes"][name]=append([tuple(mapping.get(j,0) for j in js[v]) for v in used],"VEC4",5121,34962)
+                else:q["attributes"][name]=compact_accessor(ai,used)
+            for target in q.get("targets",[]):
+                for name,ai in list(target.items()):target[name]=compact_accessor(ai,used)
+            dense=[remap[v] for v in indices]
+            assert min(dense)==0 and max(dense)==len(used)-1
+            q["indices"]=append([(v,) for v in dense],"SCALAR",5123 if len(used)<=65536 else 5125,34963)
             sk={"joints":[skin["joints"][j] for j in order],"inverseBindMatrices":append([bind[j] for j in order],"MAT4",5126)}
             if "skeleton" in skin:sk["skeleton"]=skin["skeleton"]
             si=len(d["skins"]);d["skins"].append(sk)
