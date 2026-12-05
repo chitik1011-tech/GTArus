@@ -46,8 +46,14 @@ for r in d["roads"]:
             x,z=[a[j]+(b[j]-a[j])*i/n for j in (0,1)]
             u,v=[a[j]+(b[j]-a[j])*(i+1)/n for j in (0,1)]
             roads.append([round(x,2),round(z,2),round(u,2),round(v,2),max(1.5,min(20,float(r.get("w") or 5))),0 if r["k"] in {"footway","pedestrian","path","cycleway"} else 1])
+green=[]
+for item in d.get("green",[]):
+    p=clip_polygon(item["p"])
+    if len(p)<3:continue
+    area=abs(sum(a[0]*b[1]-a[1]*b[0] for a,b in zip(p,p[1:]+p[:1])))/2
+    if area>100:green.append({"p":p,"k":item.get("k","park")})
 assert len(buildings)>500 and len(roads)>500
 out=pathlib.Path("app/src/main/assets/street");out.mkdir(parents=True,exist_ok=True)
-(out/"city.json").write_text(json.dumps({"source":"© OpenStreetMap contributors (ODbL)","source_url":url,"city":"Yoshkar-Ola","buildings":buildings,"roads":roads},separators=(",",":"),ensure_ascii=False))
+(out/"city.json").write_text(json.dumps({"source":"© OpenStreetMap contributors (ODbL)","source_url":url,"city":"Yoshkar-Ola","buildings":buildings,"roads":roads,"green":green},separators=(",",":"),ensure_ascii=False))
 (out/"city-credits.txt").write_text("© OpenStreetMap contributors, ODbL 1.0\nhttps://www.openstreetmap.org/copyright\nDerived city extract, "+url+"\nClipped to 2 km square; building heights are estimates when absent.")
 print("CITY_DATA",len(buildings),len(roads))
