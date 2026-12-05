@@ -77,7 +77,7 @@ final class StreetAssets {
   void pose(String name,float dt,boolean freeze){
    if(manualPose){for(Node n:model.nodes)resetNode(n);model.calculateTransforms();manualPose=false;}
    String id=clip(model,name);
-   if(id!=null&&!id.equals(current)){anim.animate(id,-1,.12f);current=id;}
+   if(id!=null&&!id.equals(current)){anim.animate(id,-1,null,.12f);current=id;}
    if(!freeze)anim.update(dt);
   }
   Vector3 joint(String name){Node n=model.getNode(name,true);return n==null?new Vector3():n.globalTransform.getTranslation(new Vector3());}
