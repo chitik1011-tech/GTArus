@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -54,11 +57,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
-          cp "$APK" GTArus-0.2.0-alpha.2-universal.apk
-          sha256sum GTArus-0.2.0-alpha.2-universal.apk > SHA256SUMS.txt
-          TAG=v0.2.0-alpha.2
+          cp "$APK" GTArus-0.3.0-alpha.3-universal.apk
+          sha256sum GTArus-0.3.0-alpha.3-universal.apk > SHA256SUMS.txt
+          TAG=v0.3.0-alpha.3
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" GTArus-0.2.0-alpha.2-universal.apk SHA256SUMS.txt --clobber
+            gh release upload "$TAG" GTArus-0.3.0-alpha.3-universal.apk SHA256SUMS.txt --clobber
           else
-            gh release create "$TAG" GTArus-0.2.0-alpha.2-universal.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "GTArus 0.2.0 alpha 2" --notes "Early Android sandbox. Procedural city, vehicles, scooters, stunt scoring, NPC traffic, fictional visual effects, missions and saves. Startup compatibility mode; emulator launch verified; physical device testing pending."
+            gh release create "$TAG" GTArus-0.3.0-alpha.3-universal.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "GTArus 0.3.0 alpha 3" --notes "2 km x 2 km streamed procedural city, refined scooter geometry, jump and landing physics, non-graphic pedestrian collision reactions, revised camera and lighting. Android startup smoke test passed; physical-device performance not verified."
           fi
