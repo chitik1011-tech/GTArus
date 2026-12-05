@@ -63,7 +63,9 @@ final class StreetAssets {
   final ModelInstance model=human.instance();
   final AnimationController anim=new AnimationController(model);
   String current="";
-  Actor(){Node phone=model.getNode("Phone",true);if(phone!=null)for(com.badlogic.gdx.graphics.g3d.model.NodePart p:phone.parts)p.enabled=false;}
+  Actor(){firstPerson(false);}
+  void firstPerson(boolean enabled){for(Node n:model.nodes)visibility(n,enabled);}
+  void visibility(Node n,boolean fp){if(n.parts.size>0){boolean arm=n.id!=null&&n.id.startsWith("FP_");boolean phone="Phone".equals(n.id);for(com.badlogic.gdx.graphics.g3d.model.NodePart p:n.parts)p.enabled=!phone&&(fp==arm);}for(Node child:n.getChildren())visibility(child,fp);}
   final Quaternion q=new Quaternion(),pq=new Quaternion(),delta=new Quaternion(); final Vector3 a=new Vector3(),b=new Vector3(),c=new Vector3();
   void tint(float r,float g,float b){for(Material m:model.materials)if(m.id!=null&&(m.id.contains("original top")||m.id.contains("original bottom"))){boolean top=m.id.contains("top");m.set(ColorAttribute.createDiffuse(top?r:.22f,top?g:.26f,top?b:.32f,1));}}
   void pose(String name,float dt,boolean freeze){
@@ -82,7 +84,7 @@ final class StreetAssets {
    limb("thigh_l","calf_l","foot_l",new Vector3(.045f,.10f,.12f),new Vector3(.13f,.46f,.40f));limb("thigh_r","calf_r","foot_r",new Vector3(-.045f,.10f,-.17f),new Vector3(-.13f,.46f,.20f));
   }
   void smokeArm(float gesture){Vector3 target=new Vector3(-.30f,1.28f,.33f).lerp(new Vector3(-.055f,1.53f,.18f),gesture);limb("upperarm_r","lowerarm_r","hand_r",target,new Vector3(-.42f,1.03f,.12f));aim("hand_r","middle_01_r",target.cpy().add(0,.10f,.04f));}
-  void hideHead(){Node n=model.getNode("head",true);if(n!=null){n.localTransform.scale(.001f,.001f,.001f);n.isAnimated=true;model.calculateTransforms();}}
+  
   Vector3 cigaretteAnchor(){Vector3 x=joint("index_02_r"),y=joint("middle_02_r");return x.lerp(y,.5f).mul(model.transform);}
   Vector3 cigaretteDirection(){return joint("index_03_r").sub(joint("index_02_r")).rot(model.transform).nor();}
  }
