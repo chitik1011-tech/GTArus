@@ -34,7 +34,7 @@ class GLB:
         self.nodes=self.j['nodes'];self.parents={}
         for i,n in enumerate(self.nodes):
             for c in n.get('children',[]):self.parents[c]=i
-        self.cache={};self.tex={}
+        self.cache={};self.tex={};self.lodcache={}
     def acc(self,i):
         if i in self.cache:return self.cache[i]
         a=self.j['accessors'][i];v=self.j['bufferViews'][a['bufferView']]
@@ -109,7 +109,8 @@ class GLB:
         for i in sorted(active):
             node=self.nodes[i]
             if 'mesh' not in node:continue
-            for pr in self.j['meshes'][node['mesh']]['primitives']:
+            if node.get('name','').lower().startswith(('phone','fp_')):continue
+            for pi,pr in enumerate(self.j['meshes'][node['mesh']]['primitives']):
                 if pr.get('mode',4)!=4:continue
                 a=pr['attributes'];pos=self.acc(a['POSITION']).astype(np.float32)
                 norm=self.acc(a['NORMAL']).astype(np.float32) if 'NORMAL' in a else np.tile([0,1,0],(len(pos),1)).astype(np.float32)
@@ -131,6 +132,33 @@ class GLB:
                 # glTF Y-up -> RenderWare Z-up (preserve handedness).
                 pos=pos[:,[0,2,1]]*np.array([1,-1,1]);norm=norm[:,[0,2,1]]*np.array([1,-1,1])
                 norm/=np.maximum(np.linalg.norm(norm,axis=1,keepdims=True),1e-8)
+                # A stable rest-pose vertex cluster map is reused for every baked animation.
+                # This keeps topology and UV seams stable and controls APK and rendering costs.
+                if len(pos)>900:
+                    key=(i,pi)
+                    if key not in self.lodcache:
+                        rest=self.acc(a['POSITION']);lo=rest.min(0);span=max(float(np.ptp(rest,axis=0).max()),1e-5)
+                        target=max(320,int(len(rest)*(.20 if self.prefix in ('man','woman') else .48)))
+                        grid=span/180
+                        while True:
+                            keys=np.column_stack([np.floor((rest-lo)/grid).astype(np.int32),np.floor(uv*16).astype(np.int32)])
+                            _,inv=np.unique(keys,axis=0,return_inverse=True)
+                            inv=inv.reshape(-1);count=int(inv.max())+1
+                            if count<=target or grid>=span:break
+                            grid*=1.28
+                        ff=inv[faces]
+                        ff=ff[(ff[:,0]!=ff[:,1])&(ff[:,1]!=ff[:,2])&(ff[:,2]!=ff[:,0])]
+                        if len(ff):
+                            _,keep=np.unique(np.sort(ff,axis=1),axis=0,return_index=True);ff=ff[np.sort(keep)]
+                        if len(ff):self.lodcache[key]=(inv,count,ff,np.bincount(inv,minlength=count).astype(np.float32))
+                        else:self.lodcache[key]=None
+                    lod=self.lodcache[key]
+                    if lod is not None:
+                        inv,count,faces,counts=lod
+                        def avg(v):
+                            return np.column_stack([np.bincount(inv,weights=v[:,k],minlength=count)/counts for k in range(v.shape[1])])
+                        pos,norm,uv=avg(pos),avg(norm),avg(uv)
+                        norm/=np.maximum(np.linalg.norm(norm,axis=1,keepdims=True),1e-8)
                 res.append((pos,norm,uv,faces,self.material(pr.get('material',-1))))
         if not res:raise ValueError('no renderable primitives')
         return res
@@ -150,6 +178,12 @@ def geom(p,n,u,f,m):
     bm=chunk(1294,P('<IIIII',0,1,len(ix),len(ix),0)+ix.tobytes())
     return chunk(15,st(data)+ml+ext(bm))
 def dff(name,g):
+    # Merge same-material parts; vehicles otherwise have over 100 draw calls.
+    groups={}
+    for p,n,u,f,m in g:
+        group=groups.setdefault(m,[[],[],[],[],0])
+        group[0].append(p);group[1].append(n);group[2].append(u);group[3].append(f+group[4]);group[4]+=len(p)
+    g=[(np.concatenate(p),np.concatenate(n),np.concatenate(u),np.concatenate(f),m) for m,(p,n,u,f,_) in groups.items()]
     geoms=[]
     for p,n,u,f,m in g:
         # Split indices to guarantee 16 bit geometry indices, without discarding faces.
