@@ -59,6 +59,11 @@ final class StreetMap {
  void loadAreas(JsonValue list,HashMap<Long,Array<float[]>> dst){if(list==null)return;for(JsonValue g:list){JsonValue ar=g.get("p");if(ar==null||ar.size<3)continue;float[] p=new float[ar.size*2];float minX=1000,minZ=1000,maxX=-1000,maxZ=-1000;int i=0;for(JsonValue v:ar){float x=v.getFloat(0),z=v.getFloat(1);p[i++]=x;p[i++]=z;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);}for(int x=cell(minX);x<=cell(maxX);x++)for(int z=cell(minZ);z<=cell(maxZ);z++)add(dst,key(x,z),p);}}
  boolean walkable(float x,float z){return Math.abs(x)<998&&Math.abs(z)<998&&!blocked(x,z,.32f)&&!onCarriageway(x,z,.12f)&&!inWater(x,z);}
  boolean safeLink(float x,float z,float u,float v){int count=Math.max(1,(int)Math.ceil(Vector2.dst(x,z,u,v)/.45f));for(int i=1;i<=count;i++)if(!walkable(MathUtils.lerp(x,u,(float)i/count),MathUtils.lerp(z,v,(float)i/count)))return false;return true;}
+ Road recoveryRoad(float x,float z){
+  Road best=null;float nearest=144;
+  for(int tx=cell(x)-1;tx<=cell(x)+1;tx++)for(int tz=cell(z)-1;tz<=cell(z)+1;tz++){Array<Road> a=walkTiles.get(key(tx,tz));if(a==null)continue;for(int i=0;i<a.size;i++){Road r=a.get(i);float t=MathUtils.clamp((x-r.x)*r.dx+(z-r.z)*r.dz,.15f,Math.max(.15f,r.len-.15f));float u=r.px(t,0),v=r.pz(t,0),d=Vector2.dst2(x,z,u,v);if(d>=nearest||!walkable(u,v))continue;boolean clear=true;int count=Math.max(1,(int)Math.ceil(Math.sqrt(d)/.5));for(int j=1;j<=count;j++){float xx=MathUtils.lerp(x,u,(float)j/count),zz=MathUtils.lerp(z,v,(float)j/count);if(blocked(xx,zz,.30f)||inWater(xx,zz)){clear=false;break;}}if(clear){nearest=d;best=r;}}}
+  return best;
+ }
  Road nextWalk(Road old,boolean forward,Random rng){
   float x=forward?old.u:old.x,z=forward?old.v:old.z,dx=old.dx*(forward?1:-1),dz=old.dz*(forward?1:-1),best=-100;Road chosen=old;
   for(int tx=cell(x)-1;tx<=cell(x)+1;tx++)for(int tz=cell(z)-1;tz<=cell(z)+1;tz++){Array<Road> a=walkTiles.get(key(tx,tz));if(a==null)continue;for(Road r:a){if(r==old)continue;boolean f=Vector2.dst2(x,z,r.x,r.z)<Vector2.dst2(x,z,r.u,r.v);float u=f?r.x:r.u,v=f?r.z:r.v,dist=Vector2.dst(x,z,u,v);if(dist>5.5f||!safeLink(x,z,u,v))continue;float score=(dx*r.dx+dz*r.dz)*(f?1:-1)*1.6f-dist*.25f+rng.nextFloat()*.4f;if(score>best){best=score;chosen=r;}}}
