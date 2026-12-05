@@ -59,9 +59,21 @@ final class StreetMap {
   float x=ix*STEP,z=iz*STEP;g.box("687b58",x+24,-.24f,z+24,48,.4f,48);
   Array<Road> rr=roadTiles.get(key(ix,iz));if(rr!=null)for(int i=0;i<rr.size;i++){Road r=rr.get(i);float cx=(r.x+r.u)/2,cz=(r.z+r.v)/2,h=r.heading();
    g.roadStrip(r.drive?"373d43":"a4a4a0",cx,.025f,cz,r.w,r.len+.18f,h);
-   if(r.drive){g.roadStrip("a4a4a0",cx,.007f,cz,r.w+2.6f,r.len+.3f,h);if(r.w>=8)for(float t=2;t<r.len-1;t+=6)g.roadStrip("e9dbc1",r.px(t,0),.095f,r.pz(t,0),.10f,Math.min(2.6f,r.len-t),h);}
+   if(r.drive){
+    g.roadStrip("a4a4a0",cx,.007f,cz,r.w+2.6f,r.len+.3f,h);
+    if(r.w>=5){for(int side=-1;side<=1;side+=2){float t=r.len*.5f,offset=side*(r.w/2+.18f);g.roadStrip("d2cfc3",r.px(t,offset),.075f,r.pz(t,offset),.16f,r.len+.12f,h);}}
+    if(r.w>=8)for(float t=2;t<r.len-1;t+=6)g.roadStrip("e9dbc1",r.px(t,0),.095f,r.pz(t,0),.10f,Math.min(2.6f,r.len-t),h);
+    if(r.w>=7&&r.len>12&&junctions.get(point(r.u,r.v))!=null&&junctions.get(point(r.u,r.v)).size>=3){
+     for(float side=-r.w/2+.6f;side<r.w/2-.4f;side+=.9f)g.roadStrip("e1e0d9",r.px(r.len-2.1f,side),.093f,r.pz(r.len-2.1f,side),.45f,2.1f,h);
+    }
+   }
   }
   Array<Building> bb=buildingTiles.get(key(ix,iz));if(bb!=null)for(int i=0;i<bb.size;i++)g.mapBuilding(bb.get(i));
-  if(rr!=null)for(int i=0;i<rr.size;i++){Road r=rr.get(i);if(!r.drive||r.len<15||r.w<6)continue;float t=r.len*.5f,side=r.w/2+2.2f;float tx=r.px(t,side),tz=r.pz(t,side);if(!blocked(tx,tz,.9f)&&Math.abs(tx)<997&&Math.abs(tz)<997&&g.rng.nextFloat()<.27f)g.tree(tx,tz,false);}
+  if(rr!=null)for(int i=0;i<rr.size;i++){Road r=rr.get(i);if(!r.drive||r.len<15||r.w<6)continue;float t=r.len*.5f,side=r.w/2+1.9f;float tx=r.px(t,side),tz=r.pz(t,side);if(!blocked(tx,tz,.9f)&&Math.abs(tx)<997&&Math.abs(tz)<997){
+    if(g.rng.nextFloat()<.40f)g.tree(tx,tz,false);
+    else {g.box("4b5559",tx,2.35f,tz,.13f,4.7f,.13f);g.box("72797b",tx,4.72f,tz,.60f,.10f,.25f);g.box("d7d4be",tx,4.64f,tz,.36f,.07f,.15f);}
+    if(g.rng.nextFloat()<.26f){float bx=r.px(t+2,side),bz=r.pz(t+2,side);if(!blocked(bx,bz,.35f)){g.box("494e4f",bx,.34f,bz,.30f,.68f,.30f);g.box("263032",bx,.70f,bz,.34f,.07f,.34f);}}
+   }}
  }
+
 }
