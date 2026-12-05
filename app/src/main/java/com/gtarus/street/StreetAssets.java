@@ -17,6 +17,9 @@ import com.badlogic.gdx.math.collision.BoundingBox;
 import net.mgsx.gltf.loaders.glb.GLBLoader;
 import net.mgsx.gltf.scene3d.scene.SceneAsset;
 import java.util.Locale;
+import java.util.HashMap;
+import net.mgsx.gltf.scene3d.attributes.PBRColorAttribute;
+import com.badlogic.gdx.graphics.g3d.attributes.FloatAttribute;
 
 final class StreetAssets {
  static final class Asset {
@@ -26,6 +29,7 @@ final class StreetAssets {
   final float scale,rotation; final ModelCache cache; final Vector3 rear=new Vector3(), gripL=new Vector3(), gripR=new Vector3();
   Asset(String name,float height,boolean vehicle){
    glb=new GLBLoader().load(Gdx.files.internal("street/"+name+".glb"));
+   for(Material m:glb.scene.model.materials){ColorAttribute base=(ColorAttribute)m.get(PBRColorAttribute.BaseColorFactor);if(base!=null)m.set(ColorAttribute.createDiffuse(base.color));m.set(FloatAttribute.createShininess(24));if(name.equals("sedan")&&m.id.equalsIgnoreCase("glass"))m.set(ColorAttribute.createSpecular(.55f,.61f,.65f,1));}
    ModelInstance test=new ModelInstance(glb.scene.model);
    test.calculateBoundingBox(bounds);bounds.getCenter(center);bounds.getDimensions(dim);
    if(dim.y<.001f)throw new IllegalStateException("Invalid model bounds "+name);
@@ -48,8 +52,9 @@ final class StreetAssets {
  final Asset scooter,car,human;
  static final class VehicleMesh implements RenderableProvider {
   final Asset asset; final Matrix4 transform=new Matrix4(); final Array<Renderable> scratch=new Array<>();
-  VehicleMesh(Asset asset){this.asset=asset;}
-  @Override public void getRenderables(Array<Renderable> out,Pool<Renderable> pool){scratch.clear();asset.cache.getRenderables(scratch,pool);for(Renderable r:scratch){Renderable copy=pool.obtain().set(r);copy.worldTransform.set(transform).mul(r.worldTransform);out.add(copy);}scratch.clear();}
+  final HashMap<Material,Material> materials=new HashMap<>();final Color paint;
+  VehicleMesh(Asset asset,String color){this.asset=asset;paint=Color.valueOf(color);}
+  @Override public void getRenderables(Array<Renderable> out,Pool<Renderable> pool){scratch.clear();asset.cache.getRenderables(scratch,pool);for(Renderable r:scratch){Renderable copy=pool.obtain().set(r);copy.worldTransform.set(transform).mul(r.worldTransform);if(asset.rear.len2()==0&&(r.material.id.equalsIgnoreCase("white")||r.material.id.equalsIgnoreCase("blue"))){Material m=materials.get(r.material);if(m==null){m=r.material.copy();m.set(ColorAttribute.createDiffuse(paint));m.set(ColorAttribute.createSpecular(.32f,.34f,.36f,1));materials.put(r.material,m);}copy.material=m;}out.add(copy);}scratch.clear();}
  }
  StreetAssets(){scooter=new Asset("scooter",1.20f,true);car=new Asset("sedan",1.50f,true);human=new Asset("human",1.78f,false);}
  int maxBones(){return Math.max(12,human.glb.maxBones);}
@@ -58,6 +63,7 @@ final class StreetAssets {
   final ModelInstance model=human.instance();
   final AnimationController anim=new AnimationController(model);
   String current="";
+  Actor(){Node phone=model.getNode("Phone",true);if(phone!=null)for(com.badlogic.gdx.graphics.g3d.model.NodePart p:phone.parts)p.enabled=false;}
   final Quaternion q=new Quaternion(),pq=new Quaternion(),delta=new Quaternion(); final Vector3 a=new Vector3(),b=new Vector3(),c=new Vector3();
   void tint(float r,float g,float b){for(Material m:model.materials)if(m.id!=null&&(m.id.contains("original top")||m.id.contains("original bottom"))){boolean top=m.id.contains("top");m.set(ColorAttribute.createDiffuse(top?r:.22f,top?g:.26f,top?b:.32f,1));}}
   void pose(String name,float dt,boolean freeze){
@@ -68,13 +74,17 @@ final class StreetAssets {
   Vector3 joint(String name){Node n=model.getNode(name,true);return n==null?new Vector3():n.globalTransform.getTranslation(new Vector3());}
   void aim(String parent,String child,Vector3 target){Node p=model.getNode(parent,true),ch=model.getNode(child,true);if(p==null||ch==null)return;Vector3 origin=p.globalTransform.getTranslation(a);ch.globalTransform.getTranslation(b).sub(origin);c.set(target).sub(origin);if(b.len2()<1e-8f||c.len2()<1e-8f)return;delta.setFromCross(b.nor(),c.nor());p.globalTransform.getRotation(q,true);q.mulLeft(delta);if(p.getParent()!=null){p.getParent().globalTransform.getRotation(pq,true).conjugate();q.mulLeft(pq);}p.localTransform.getTranslation(a);p.localTransform.getScale(b);p.localTransform.set(a,q.nor(),b);p.isAnimated=true;model.calculateTransforms();}
   void limb(String upper,String lower,String end,Vector3 target,Vector3 hint){Vector3 p=joint(upper),m=joint(lower),e=joint(end);float l1=p.dst(m),l2=m.dst(e);if(l1<.01f||l2<.01f)return;Vector3 axis=target.cpy().sub(p);float d=MathUtils.clamp(axis.len(),Math.abs(l1-l2)+.002f,l1+l2-.002f);if(axis.len2()<1e-8f)return;axis.nor();Vector3 bend=hint.cpy().sub(p);bend.mulAdd(axis,-bend.dot(axis));if(bend.len2()<1e-6f)bend.set(0,0,1);bend.nor();float along=(l1*l1-l2*l2+d*d)/(2*d);Vector3 elbow=p.cpy().mulAdd(axis,along).mulAdd(bend,(float)Math.sqrt(Math.max(0,l1*l1-along*along)));aim(upper,lower,elbow);aim(lower,end,target);}
-  void ridePose(float dt,float crouch){pose("idle",dt,false);Vector3 hip=joint("pelvis");Node pelvis=model.getNode("pelvis",true);if(pelvis!=null){pelvis.localTransform.getTranslation(a);a.y-=.10f+crouch*.10f;pelvis.localTransform.setTranslation(a);pelvis.isAnimated=true;model.calculateTransforms();}
+  void ridePose(float dt,float crouch,boolean smoking,float gesture){pose("idle",dt,false);Node pelvis=model.getNode("pelvis",true);if(pelvis!=null){pelvis.localTransform.getTranslation(a);b.set(0,-.08f-crouch*.12f,0);if(pelvis.getParent()!=null){pelvis.getParent().globalTransform.getRotation(pq,true).conjugate();b.rot(new Matrix4().set(pq));}a.add(b);pelvis.localTransform.setTranslation(a);pelvis.isAnimated=true;model.calculateTransforms();}
    Vector3 l=scooter.gripL.cpy(),r=scooter.gripR.cpy();l.y-=.18f;r.y-=.18f;l.z+=.13f;r.z+=.13f;l.scl(1/human.scale).add(human.center.x,human.bounds.min.y,human.center.z);r.scl(1/human.scale).add(human.center.x,human.bounds.min.y,human.center.z);
    // Model +X is anatomical left; deck is narrow, stagger the feet along its length.
    if(l.x<r.x){Vector3 t=l;l=r;r=t;}
-   limb("upperarm_l","lowerarm_l","hand_l",l,new Vector3(.35f,.86f,.17f));limb("upperarm_r","lowerarm_r","hand_r",r,new Vector3(-.35f,.86f,.17f));
+   limb("upperarm_l","lowerarm_l","hand_l",l,new Vector3(.35f,.86f,.17f));if(smoking)smokeArm(gesture);else limb("upperarm_r","lowerarm_r","hand_r",r,new Vector3(-.35f,.86f,.17f));
    limb("thigh_l","calf_l","foot_l",new Vector3(.045f,.10f,.12f),new Vector3(.13f,.46f,.40f));limb("thigh_r","calf_r","foot_r",new Vector3(-.045f,.10f,-.17f),new Vector3(-.13f,.46f,.20f));
   }
+  void smokeArm(float gesture){Vector3 target=new Vector3(-.30f,1.28f,.33f).lerp(new Vector3(-.055f,1.53f,.18f),gesture);limb("upperarm_r","lowerarm_r","hand_r",target,new Vector3(-.42f,1.03f,.12f));aim("hand_r","middle_01_r",target.cpy().add(0,.10f,.04f));}
+  void hideHead(){Node n=model.getNode("head",true);if(n!=null){n.localTransform.scale(.001f,.001f,.001f);n.isAnimated=true;model.calculateTransforms();}}
+  Vector3 cigaretteAnchor(){Vector3 x=joint("index_02_r"),y=joint("middle_02_r");return x.lerp(y,.5f).mul(model.transform);}
+  Vector3 cigaretteDirection(){return joint("index_03_r").sub(joint("index_02_r")).rot(model.transform).nor();}
  }
  void dispose(){scooter.cache.dispose();car.cache.dispose();scooter.glb.dispose();car.glb.dispose();human.glb.dispose();}
 }
