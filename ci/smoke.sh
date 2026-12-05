@@ -2,15 +2,13 @@
 set -euo pipefail
 APK=app/build/outputs/apk/debug/app-debug.apk
 adb install -r "$APK"
+adb shell pm clear com.gtarus.street
 adb logcat -c
 trap 'adb logcat -d > startup-log.txt || true' EXIT
 adb shell am start -W -n com.gtarus.street/.MainActivity
-for i in $(seq 1 45); do
+for i in $(seq 1 90); do
   if adb logcat -d -s GTArus:I | grep -q FIRST_30_FRAMES_OK; then
-    sleep 3
-    adb shell pidof com.gtarus.street
-    echo "Game rendered 30 frames"
-    exit 0
+    break
   fi
   if adb logcat -b crash -d | grep -q 'com.gtarus.street'; then
     adb logcat -b crash -d
@@ -18,5 +16,28 @@ for i in $(seq 1 45); do
   fi
   sleep 2
 done
-echo "Game did not finish drawing 30 frames"
-exit 1
+adb logcat -d -s GTArus:I | grep FIRST_30_FRAMES_OK
+adb logcat -d -s GTArus:I | grep 'ASSET_OK scooter'
+adb logcat -d -s GTArus:I | grep 'ASSET_OK sedan'
+adb logcat -d -s GTArus:I | grep 'ASSET_OK human'
+# Get actual app surface size via screenshot rather than assuming a device resolution.
+adb exec-out screencap -p > first-person.png
+read W H < <(python3 -c 'import struct; b=open("first-person.png","rb").read(24); print(*struct.unpack(">II",b[16:24]))')
+tap(){ adb shell input tap "$(($1*W/960))" "$(($2*H/440))"; }
+tap 900 25
+sleep 1
+adb logcat -d -s GTArus:I | grep 'CAMERA_MODE false'
+adb exec-out screencap -p > third-person.png
+tap 900 400
+sleep 1
+adb logcat -d -s GTArus:I | grep 'RIDE_OK true'
+tap 900 331
+sleep 3
+adb logcat -d -s GTArus:I | grep 'TRICK_STARTED'
+adb logcat -d -s GTArus:I | grep 'TRICK_LANDED'
+tap 900 95
+sleep 1
+adb logcat -d -s GTArus:I | grep 'SMOKE_MODE true'
+adb shell pidof com.gtarus.street
+adb exec-out screencap -p > scooter.png
+echo "Asset, startup, camera, mount, jump, landing and smoke inputs passed"
