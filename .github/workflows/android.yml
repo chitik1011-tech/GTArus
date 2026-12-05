@@ -25,6 +25,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Fetch and validate offline game assets
+        run: python3 ci/fetch_assets.py
       - run: gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
       - run: unzip -l app/build/outputs/apk/debug/app-debug.apk | grep 'lib/arm64-v8a/libgdx.so'
       - uses: actions/upload-artifact@v4
@@ -57,11 +59,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
-          cp "$APK" GTArus-0.3.0-alpha.3-universal.apk
-          sha256sum GTArus-0.3.0-alpha.3-universal.apk > SHA256SUMS.txt
-          TAG=v0.3.0-alpha.3
+          cp "$APK" GTArus-0.4.0-alpha.4-universal.apk
+          sha256sum GTArus-0.4.0-alpha.4-universal.apk > SHA256SUMS.txt
+          TAG=v0.4.0-alpha.4
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" GTArus-0.3.0-alpha.3-universal.apk SHA256SUMS.txt --clobber
+            gh release upload "$TAG" GTArus-0.4.0-alpha.4-universal.apk SHA256SUMS.txt --clobber
           else
-            gh release create "$TAG" GTArus-0.3.0-alpha.3-universal.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "GTArus 0.3.0 alpha 3" --notes "2 km x 2 km streamed procedural city, refined scooter geometry, jump and landing physics, non-graphic pedestrian collision reactions, revised camera and lighting. Android startup smoke test passed; physical-device performance not verified."
+            gh release create "$TAG" GTArus-0.4.0-alpha.4-universal.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "GTArus 0.4.0 alpha 4" --notes "2 km x 2 km streamed procedural city, refined scooter geometry, jump and landing physics, non-graphic pedestrian collision reactions, revised camera and lighting. Android startup smoke test passed; physical-device performance not verified."
           fi
