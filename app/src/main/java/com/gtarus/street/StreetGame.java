@@ -226,7 +226,7 @@ public final class StreetGame extends ApplicationAdapter {
  long tileKey(int x,int z){return ((long)x<<32)^(z&0xffffffffL);}
  void streamCity(){
   int ix=MathUtils.floor(pos.x/STEP),iz=MathUtils.floor(pos.z/STEP);
-  boolean moved=ix!=tileX||iz!=tileZ;if(!moved&&tiles.size>=49)return;tileX=ix;tileZ=iz;
+  boolean moved=ix!=tileX||iz!=tileZ;if(!moved&&tiles.size()>=49)return;tileX=ix;tileZ=iz;
   int radius=3;
   Iterator<Map.Entry<Long,CityTile>> it=tiles.entrySet().iterator();
   while(it.hasNext()){Map.Entry<Long,CityTile> e=it.next();int x=(int)(e.getKey()>>32),z=(int)(long)e.getKey();
