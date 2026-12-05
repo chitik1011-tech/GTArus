@@ -150,7 +150,7 @@ static void step(float dt){
   wheelie+=(want-wheelie)*std::min(1.f,dt*4.4f);
   if(jump&&lift<.01f&&velocity>1)vertical=3.1f;
   vertical-=9.81f*dt;lift+=vertical*dt;if(lift<0){lift=0;vertical=0;}
-  float nx=px+sin(heading)*velocity*dt,ny=py+cos(heading)*velocity*dt;
+  float nx=px+sinf(heading)*velocity*dt,ny=py+cosf(heading)*velocity*dt;
   if(!blocked(nx,ny,.38f)){px=nx;py=ny;}
   else{if(velocity>6.2f){riding=false;bx=px;by=py;bheading=heading;}velocity=0;wheelie=0;lift=0;}
   if(riding){bx=px;by=py;bheading=heading;}
@@ -158,17 +158,17 @@ static void step(float dt){
   heading+=turn*2.7f*dt;
   float speed=-jy*3.2f;
   if(gas)speed=5.f;
-  float nx=px+sin(heading)*speed*dt,ny=py+cos(heading)*speed*dt;
+  float nx=px+sinf(heading)*speed*dt,ny=py+cosf(heading)*speed*dt;
   if(!blocked(nx,ny,.30f)){px=nx;py=ny;}
  }
  jump=false;
- place(scooter,bx,by,10.f+(riding?lift+sin(wheelie*.01745329f)*.49f:0),bheading,riding?wheelie:0);
- float yaw=heading+look,cp=cos(pitch),sp=sin(pitch);
- rw::V3d dir={sin(yaw)*cp,cos(yaw)*cp,sp};
+ place(scooter,bx,by,10.f+(riding?lift+sinf(wheelie*.01745329f)*.49f:0),bheading,riding?wheelie:0);
+ float yaw=heading+look,cp=cosf(pitch),sp=sinf(pitch);
+ rw::V3d dir={sinf(yaw)*cp,cosf(yaw)*cp,sp};
  rw::V3d up={0,0,1};
- rw::Frame*f=camera->getFrame();f->matrix.setIdentity();f->matrix.lookAt(dir,up);
+ rw::Frame*f=camera->getFrame();f->matrix.setIdentity();f->matrix.at=dir;f->matrix.right={-cosf(yaw),sinf(yaw),0};f->matrix.up={-sinf(yaw)*sp,-cosf(yaw)*sp,cp};
  float retreat=first?(riding?.12f+wheelie/38.f*.53f:0):3.8f;
- f->matrix.pos={px-sin(yaw)*retreat,py-cos(yaw)*retreat,10.f+lift+(first?(riding?1.55f:1.62f):2.7f)};
+ f->matrix.pos={px-sinf(yaw)*retreat,py-cosf(yaw)*retreat,10.f+lift+(first?(riding?1.55f:1.62f):2.7f)};
  f->matrix.update();f->updateObjects();
 }
 }
