@@ -298,8 +298,8 @@ public final class StreetGame extends ApplicationAdapter {
  void spawnVehicle(Vehicle v){
   for(int attempt=0;attempt<30;attempt++){StreetMap.Road r=city.nearby(rng,pos.x,pos.z,150);boolean forward=rng.nextBoolean();float t=r.len*(.10f+rng.nextFloat()*.80f),side=v.scooter?(forward?1:-1)*(r.w/2+1.25f):(forward?1:-1)*r.w*.24f;
    float x=r.px(t,side),z=r.pz(t,side);if(distance(x,z)<(v.traffic?625:100)||blocked(x,z,v.scooter?.4f:1.2f)||vehicleBlocked(v,x,z))continue;
-   v.route=r;v.routeT=t;v.routeSide=side;v.routeForward=forward;v.x=x;v.z=z;v.heading=r.heading()+(forward?0:180);v.topple=0;return;}
-  if(v.route==null){v.x=997;v.z=997;}
+   v.route=r;v.routeT=t;v.routeSide=side;v.routeForward=forward;v.x=x;v.z=z;v.heading=r.heading()+(forward?0:180);v.topple=0;v.stuck=0;return;}
+  if(v.route==null){v.x=997;v.z=997;v.stuck=-1.5f;}
  }
  void advanceVehicle(Vehicle v,float dt){
   StreetMap.Road r=v.route;if(r==null){spawnVehicle(v);return;}float speed=6.5f;float t=v.routeT+(v.routeForward?1:-1)*speed*dt;
@@ -314,8 +314,8 @@ public final class StreetGame extends ApplicationAdapter {
  }
  float turnTowards(float a,float b,float dt,float speed){float diff=((b-a+540)%360+360)%360-180;return a+Arcade.clamp(diff,-speed*dt,speed*dt);}
  void spawnWalker(Walker w){
-  for(int i=0;i<70;i++){StreetMap.Road r=city.nearbyWalk(rng,pos.x,pos.z,110);float t=r.len*rng.nextFloat(),side=r.drive?(rng.nextBoolean()?1:-1)*(r.w/2+.92f):0;float x=r.px(t,side),z=r.pz(t,side);if(distance(x,z)<144||blocked(x,z,.35f)||city.onCarriageway(x,z,.15f))continue;w.route=r;w.routeT=t;w.routeSide=side;w.routeForward=rng.nextBoolean();w.x=x;w.z=z;w.heading=r.heading()+(w.routeForward?0:180);w.fall=0;w.rag=null;w.stuck=0;w.waitTurn=0;return;}
-  if(w.route==null){w.x=997;w.z=997;}
+  for(int i=0;i<70;i++){StreetMap.Road r=i%3==0?city.nearby(rng,pos.x,pos.z,110):city.nearbyWalk(rng,pos.x,pos.z,110);float t=r.len*rng.nextFloat(),side=r.drive?(rng.nextBoolean()?1:-1)*(r.w/2+.92f):0;float x=r.px(t,side),z=r.pz(t,side);if(distance(x,z)<144||blocked(x,z,.35f)||city.onCarriageway(x,z,.15f))continue;w.route=r;w.routeT=t;w.routeSide=side;w.routeForward=rng.nextBoolean();w.x=x;w.z=z;w.heading=r.heading()+(w.routeForward?0:180);w.fall=0;w.rag=null;w.stuck=0;w.waitTurn=0;return;}
+  if(w.route==null){w.x=997;w.z=997;w.waitTurn=1.5f;}
  }
  void advanceWalker(Walker w,float dt){
   StreetMap.Road r=w.route;if(r==null){spawnWalker(w);return;}if(w.waitTurn>0){w.waitTurn-=dt;return;}
@@ -445,7 +445,7 @@ public final class StreetGame extends ApplicationAdapter {
   streamCity();
   for(int i=0;i<vehicles.size;i++){
    Vehicle v=vehicles.get(i);
-   if(city!=null&&v!=mounted){if(v.traffic){if(Vector2.dst2(pos.x,pos.z,v.x,v.z)>210*210)spawnVehicle(v);else advanceVehicle(v,dt);}else if(v!=fallenScooter&&Vector2.dst2(pos.x,pos.z,v.x,v.z)>220*220)spawnVehicle(v);continue;}
+   if(city!=null&&v!=mounted){if(v.traffic){if(Vector2.dst2(pos.x,pos.z,v.x,v.z)>210*210){if(v.stuck<0)v.stuck+=dt;else spawnVehicle(v);}else advanceVehicle(v,dt);}else if(v!=fallenScooter&&Vector2.dst2(pos.x,pos.z,v.x,v.z)>220*220)spawnVehicle(v);continue;}
    if(v!=mounted&&Vector2.dst2(pos.x,pos.z,v.x,v.z)>240*240){
     int gx=tileX+rng.nextInt(7)-3,gz=tileZ+rng.nextInt(7)-3;
     v.x=Arcade.clamp(gx*STEP+(v.scooter?6.3f:2.3f),-990,990);v.z=Arcade.clamp(gz*STEP+10+rng.nextInt(25),-990,990);
@@ -456,7 +456,7 @@ public final class StreetGame extends ApplicationAdapter {
    if(v.z>LIMIT)v.z=-LIMIT;if(v.z<-LIMIT)v.z=LIMIT;
   }
   for(Walker w:walkers){
-   if(city!=null&&Vector2.dst2(pos.x,pos.z,w.x,w.z)>185*185)spawnWalker(w);
+   if(city!=null&&Vector2.dst2(pos.x,pos.z,w.x,w.z)>185*185){if(w.waitTurn>0){w.waitTurn-=dt;continue;}spawnWalker(w);if(w.route==null)continue;}
    else if(city==null&&Vector2.dst2(pos.x,pos.z,w.x,w.z)>230*230){w.x=Arcade.clamp((tileX+rng.nextInt(7)-3)*STEP+6.3f,-990,990);w.z=Arcade.clamp((tileZ+rng.nextInt(7)-3)*STEP+10+rng.nextInt(25),-990,990);w.fall=0;}
    if(w.fall>0){w.fall=Math.max(0,w.fall-dt);if(w.rag!=null){w.rag.step(dt,this);Vector3 c=w.rag.center();w.x=c.x;w.z=c.z;}if(w.fall<=0){w.rag=null;w.actor.resetAfterRagdoll();if(city!=null)spawnWalker(w);}continue;}
    w.fallAngle=w.fallRoll=w.fallY=0;w.phase+=dt*6;if(city!=null)advanceWalker(w,dt);else{float next=w.z+MathUtils.cosDeg(w.heading)*dt*1.35f;if(!blocked(w.x,next,.28f))w.z=next;else w.heading+=180;}
