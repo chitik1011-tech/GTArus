@@ -64,8 +64,10 @@ final class StreetAssets {
   final AnimationController anim=new AnimationController(model);
   String current="";
   Actor(){firstPerson(false);}
+  void resetAfterRagdoll(){for(Node n:model.nodes)resetNode(n);current="";model.calculateTransforms();}
+  void resetNode(Node n){n.isAnimated=false;for(Node c:n.getChildren())resetNode(c);}
   void firstPerson(boolean enabled){for(Node n:model.nodes)visibility(n,enabled);}
-  void visibility(Node n,boolean fp){if(n.parts.size>0){boolean arm=n.id!=null&&n.id.startsWith("FP_");boolean phone="Phone".equals(n.id);for(com.badlogic.gdx.graphics.g3d.model.NodePart p:n.parts)p.enabled=!phone&&(fp==arm);}for(Node child:n.getChildren())visibility(child,fp);}
+  void visibility(Node n,boolean fp){if(n.parts.size>0){boolean arm=n.id!=null&&n.id.startsWith("FP_");boolean phone=n.id!=null&&n.id.startsWith("Phone");for(com.badlogic.gdx.graphics.g3d.model.NodePart p:n.parts)p.enabled=!phone&&(fp==arm);}for(Node child:n.getChildren())visibility(child,fp);}
   final Quaternion q=new Quaternion(),pq=new Quaternion(),delta=new Quaternion(); final Vector3 a=new Vector3(),b=new Vector3(),c=new Vector3();
   void tint(float r,float g,float b){for(Material m:model.materials)if(m.id!=null&&(m.id.contains("original top")||m.id.contains("original bottom"))){boolean top=m.id.contains("top");m.set(ColorAttribute.createDiffuse(top?r:.22f,top?g:.26f,top?b:.32f,1));}}
   void pose(String name,float dt,boolean freeze){
