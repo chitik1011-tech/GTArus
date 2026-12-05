@@ -10,6 +10,7 @@ assert n==1
 s=s.replace('applicationId "com.revc.game"','applicationId "com.gtarus.vicelite"')
 s=re.sub(r'versionCode\s+\d+','versionCode 1',s,count=1)
 s=re.sub(r'versionName\s+"[^"]+"','versionName "0.1.0-engine"',s,count=1)
+s=s.replace('buildConfigField "boolean", "IS_LONG_NIGHT_EDITION", "false"', 'buildConfigField "boolean", "IS_LONG_NIGHT_EDITION", "false"\n        buildConfigField "String", "GAME_FOLDER_NAME", \'"GTArusVice"\'')
 p.write_text(s)
 p=app/"src/main/res/values/strings.xml"
 s=p.read_text();s=s.replace('name="app_name">reVC<','name="app_name">GTArus Vice Lite<');p.write_text(s)
