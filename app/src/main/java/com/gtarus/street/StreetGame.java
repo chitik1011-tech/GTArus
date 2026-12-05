@@ -137,13 +137,14 @@ public final class StreetGame extends ApplicationAdapter {
   say("STREET SANDBOX / Find a scooter");
  }
  float ux(float x){return x*W/Gdx.graphics.getWidth();} float uy(float y){return H-y*H/Gdx.graphics.getHeight();}
- void joystick(float x,float y){joyX=(x-joyOriginX)/64;joyY=(y-joyOriginY)/64;float m=(float)Math.sqrt(joyX*joyX+joyY*joyY);if(m<.13f){joyX=joyY=0;}else{float n=Math.min(1,(m-.13f)/.87f);joyX=joyX/m*n;joyY=joyY/m*n;}}
+ void joystick(float x,float y){if(mounted!=null){joyX=x<122?-1:1;joyY=0;return;}joyX=(x-joyOriginX)/64;joyY=(y-joyOriginY)/64;float m=(float)Math.sqrt(joyX*joyX+joyY*joyY);if(m<.13f){joyX=joyY=0;}else{float n=Math.min(1,(m-.13f)/.87f);joyX=joyX/m*n;joyY=joyY/m*n;}}
  void release(int p){if(p==joy){joy=-1;joyX=joyY=0;}if(p==look)look=-1;if(p==gasPointer)gasPointer=-1;if(p==brakePointer)brakePointer=-1;if(p==manualPointer)manualPointer=-1;}
  void clearInput(){joy=look=gasPointer=brakePointer=manualPointer=-1;joyX=joyY=0;}
  void say(String s){notice=s;noticeTime=3.5f;}
  Model model(String kind,String hex){
   String key=kind+hex;Model m=palette.get(key);if(m!=null)return m;
   Material mat=new Material(ColorAttribute.createDiffuse(Color.valueOf(hex)),ColorAttribute.createSpecular(.12f,.12f,.12f,1));ModelBuilder mb=new ModelBuilder();
+  if(kind.equals("box")&&(hex.equals("b39585")||hex.equals("a58f81"))){TextureAttribute a=TextureAttribute.createDiffuse(surface("brick"));a.scaleU=5;a.scaleV=6;mat.set(a);}
   if(kind.equals("box")&&(hex.equals("373d43")||hex.equals("a4a4a0")||hex.equals("687b58")||hex.equals("90989a"))){mat.set(ColorAttribute.createDiffuse(Color.WHITE));TextureAttribute a=TextureAttribute.createDiffuse(surface(hex));a.scaleU=8;a.scaleV=8;mat.set(a);}
   if(kind.equals("sphere"))m=mb.createSphere(1,1,1,16,12,mat,ATTR);
   else if(kind.equals("cone"))m=mb.createCone(1,1,1,8,mat,ATTR);
@@ -153,14 +154,14 @@ public final class StreetGame extends ApplicationAdapter {
  }
  Texture surface(String hex){
   Texture t=groundTextures.get(hex);if(t!=null)return t;
-  String filename=hex.equals("373d43")?"asphalt":hex.equals("a4a4a0")?"pavement":null;
+  String filename=hex.equals("373d43")?"asphalt":hex.equals("a4a4a0")?"pavement":hex.equals("brick")?"brick":null;
   if(filename!=null&&Gdx.files.internal("street/"+filename+".jpg").exists()){t=new Texture(Gdx.files.internal("street/"+filename+".jpg"),true);t.setFilter(Texture.TextureFilter.MipMapLinearLinear,Texture.TextureFilter.Linear);t.setWrap(Texture.TextureWrap.Repeat,Texture.TextureWrap.Repeat);textures.add(t);groundTextures.put(hex,t);return t;}
   Pixmap p=new Pixmap(128,128,Pixmap.Format.RGBA8888);
   Random noise=new Random(hex.hashCode());
-  Color base=Color.valueOf(hex);
+  Color base=Color.valueOf(hex.equals("brick")?"e0c3ae":hex);
   for(int y=0;y<128;y++)for(int x=0;x<128;x++){
    float grain=.78f+noise.nextFloat()*.30f;
-   if(hex.equals("a4a4a0")&&(x%32==0||y%32==0))grain*=.65f;
+   if(hex.equals("a4a4a0")&&(x%32==0||y%32==0))grain*=.65f;if(hex.equals("brick")&&(y%16<2||((x+(y/16%2)*16)%32)<2))grain*=.58f;
    if(hex.equals("687b58"))grain*=.86f+.24f*noise.nextFloat();
    p.drawPixel(x,y,Color.rgba8888(Math.min(1,base.r*grain),Math.min(1,base.g*grain),Math.min(1,base.b*grain),1));
   }
@@ -188,13 +189,13 @@ public final class StreetGame extends ApplicationAdapter {
  void tree(float x,float z,boolean pine){
   part(pieces,"cyl","77553b",x,1.45f,z,.38f,2.9f,.38f);
   if(pine){part(pieces,"cone","235f43",x,3.7f,z,3.4f,5.4f,3.4f);part(pieces,"cone","36784c",x,5.5f,z,2.4f,3.8f,2.4f);}
-  else part(pieces,"sphere","579047",x,3.25f,z,3.6f,3.7f,3.6f);
+  else{for(int k=0;k<6;k++){float a=k*60;float ox=MathUtils.sinDeg(a)*.95f,oz=MathUtils.cosDeg(a)*.95f;angled(pieces,"cyl","6f5842",x+ox*.4f,2.4f,z+oz*.4f,.17f,1.9f,.17f,oz*30,-ox*30);part(pieces,"sphere",k%2==0?"557445":"64834e",x+ox,3.5f+(k%3)*.33f,z+oz,2.3f,2.1f,2.4f);}part(pieces,"sphere","66834d",x,4.55f,z,2.6f,2.3f,2.6f);}
  }
  void cache(){if(pieces.size==0)return;ModelCache c=new ModelCache();c.begin();for(ModelInstance a:pieces)c.add(a);c.end();chunks.add(c);pieces.clear();}
  void building(float x,float z,float w,float d,int floors,String color){
   float h=floors*3.1f;box(color,x,h/2,z,w,h,d);box("777d7c",x,.48f,z,w+.1f,.96f,d+.1f);box("414c55",x,h+.15f,z,w+.45f,.3f,d+.45f);
   for(int f=0;f<floors;f++)for(float a=-w/2+1.4f;a<w/2-0.8f;a+=2.6f){
-   box("30495a",x+a,f*3.1f+1.8f,z+d/2+.03f,1.4f,1.5f,.07f);
+   box("c0bab0",x+a,f*3.1f+1.8f,z+d/2+.035f,1.57f,1.66f,.10f);box("30495a",x+a,f*3.1f+1.8f,z+d/2+.11f,1.4f,1.5f,.07f);box("7b8b94",x+a,f*3.1f+1.8f,z+d/2+.15f,.06f,1.5f,.04f);
    box("91b7c5",x+a,f*3.1f+2.35f,z+d/2+.08f,1.4f,.2f,.04f);
    box("354c59",x+a,f*3.1f+1.8f,z-d/2-.03f,1.4f,1.5f,.07f);
   }
@@ -202,7 +203,7 @@ public final class StreetGame extends ApplicationAdapter {
    box("354c59",x+w/2+.03f,f*3.1f+1.8f,z+a,.07f,1.5f,1.4f);
    box("354c59",x-w/2-.03f,f*3.1f+1.8f,z+a,.07f,1.5f,1.4f);
   }
-  box("26343d",x,1.15f,z+d/2+.06f,1.15f,2.3f,.1f);box("7b8488",x,2.65f,z+d/2+.45f,2.7f,.16f,.9f);
+  box("26343d",x,1.15f,z+d/2+.06f,1.15f,2.3f,.1f);if(floors>2){for(int f=1;f<floors;f+=2){box("97958d",x,f*3.1f+.95f,z+d/2+.5f,3.1f,.14f,1.1f);box("555f64",x,f*3.1f+1.45f,z+d/2+1.0f,3.1f,.65f,.08f);}}box("7b8488",x,2.65f,z+d/2+.45f,2.7f,.16f,.9f);
   solid.add(new float[]{x,z,w,d});
  }
  void house(float x,float z,String c){
@@ -342,14 +343,14 @@ public final class StreetGame extends ApplicationAdapter {
    if(!blocked(pos.x,pos.z+moveZ*dt,.35f))pos.z+=moveZ*dt;else moveZ=0;
   }else{
    Vehicle v=mounted;float max=v.scooter?14:v.maxSpeed;
-   rideLean=MathUtils.lerp(rideLean,v.scooter?-joyX*Math.min(22,Math.abs(v.speed)*2.1f):0,Math.min(1,dt*8));
-   float throttle=gasPointer>=0?1:0;float braking=brakePointer>=0?1:0;
+   rideLean=MathUtils.lerp(rideLean,v.scooter?joyX*Math.min(22,Math.abs(v.speed)*2.1f):0,Math.min(1,dt*8));
+   float throttle=gasPointer>=0?1:0;float braking=brakePointer>=0?1:0;float priorSpeed=v.speed;
    float target=braking>0?0:throttle*max;v.speed=Arcade.approach(Math.max(0,v.speed),target,dt*(braking>0?15:throttle>0?6.8f:1.6f));
    float oldManual=manualLift;boolean wheelie=v.scooter&&grounded&&v.speed>1.3f&&(manualPointer>=0||joyY<-.70f);manualLift=Arcade.approach(manualLift,wheelie?38:0,dt*(wheelie?70:100));if(manualLift>16&&wheelie)manualSeconds+=dt;else if(manualSeconds>0){if(manualSeconds>.5f){int pts=(int)(manualSeconds*120);score+=pts;say("WHEELIE +"+pts);Gdx.app.log("GTArus","WHEELIE_LANDED "+pts);}manualSeconds=0;}if(oldManual<=16&&manualLift>16)Gdx.app.log("GTArus","WHEELIE_ACTIVE");
    v.heading-=joyX*dt*(v.scooter?95:58)*Arcade.clamp(Math.abs(v.speed)/2,.18f,1)*(v.speed<0?-1:1);
    float nx=v.x+MathUtils.sinDeg(v.heading)*v.speed*dt,nz=v.z+MathUtils.cosDeg(v.heading)*v.speed*dt;
    if(!blocked(nx,nz,v.scooter?.35f:1.35f)&&!vehicleBlocked(v,nx,nz)){v.x=nx;v.z=nz;}else{v.speed=0;}
-   pos.set(v.x,0,v.z);facing=v.heading;
+   pos.set(v.x,0,v.z);facing=v.heading;if(priorSpeed<2&&v.speed>=2)Gdx.app.log("GTArus","FORWARD_SPEED_OK");
    if(look<0&&lookCooldown<=0){float err=((v.heading-yaw+540)%360+360)%360-180;yaw+=err*Math.min(1,dt*6.5f);}
   }
   streamCity();
@@ -446,7 +447,7 @@ public final class StreetGame extends ApplicationAdapter {
   ui.setProjectionMatrix(hud);ui.begin(ShapeRenderer.ShapeType.Filled);
   if(fx>0){ui.setColor(.65f,.2f,.9f,.12f+(MathUtils.sin(elapsed*8)+1)*.025f);ui.rect(0,0,W,H);}
   panel(15,H-85,170,70);panel(198,H-52,245,38);panel(450,H-54,100,38);panel(W-365,16,110,49);
-  float jx=joy<0?105:joyOriginX,jy=joy<0?98:joyOriginY;ui.setColor(.22f,.25f,.28f,.4f);ui.circle(jx,jy,57,40);ui.setColor(.8f,.83f,.85f,.6f);ui.circle(jx+joyX*43,jy+joyY*43,20,24);
+  float jx=joy<0?105:joyOriginX,jy=joy<0?98:joyOriginY;if(mounted==null){ui.setColor(.22f,.25f,.28f,.4f);ui.circle(jx,jy,57,40);ui.setColor(.8f,.83f,.85f,.6f);ui.circle(jx+joyX*43,jy+joyY*43,20,24);}else{ui.setColor(.09f,.12f,.15f,.55f);ui.circle(72,78,40,32);ui.circle(174,78,40,32);ui.setColor(.92f,.93f,.95f,.8f);ui.triangle(56,78,83,94,83,62);ui.triangle(190,78,163,94,163,62);}
   for(float y:new float[]{16,82,145,H-60,H-120})button(y);if(mounted!=null){driveButton(16,gasPointer>=0);driveButton(82,brakePointer>=0);if(mounted.scooter)driveButton(145,manualPointer>=0);}
   panel(W-350,H-128,118,112);
   ui.setColor(.48f,.57f,.56f,1);for(int i=-3;i<=3;i++){float u=i*STEP/200*100-(pos.x-tileX*STEP)/2;float v=i*STEP/200*100-(pos.z-tileZ*STEP)/2;if(Math.abs(u)<49)ui.rect(W-291+u,H-122,2,100);if(Math.abs(v)<49)ui.rect(W-342,H-72+v,100,2);}
