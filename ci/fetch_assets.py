@@ -9,6 +9,7 @@ for name,slug in {
     "scooter":"electric-stand-up-scooter-f45e8d31",
     "sedan":"sedan-car-42109739",
     "human":"locomotion-collection-sam-3d-person-animated-dc23800f",
+    "woman":"locomotion-collection-maya-3d-person-animated-1499b2fd",
 }.items():
     url="https://www.innerscene.com/api/library/"+slug+"/download"
     b=get(url)
