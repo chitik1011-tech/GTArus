@@ -18,7 +18,7 @@ final class StreetPost {
  StreetPost(){
   extract=shader("void main(){vec3 c=texture2D(u_texture,uv).rgb; float l=max(max(c.r,c.g),c.b);float k=smoothstep(.72,1.0,l);gl_FragColor=vec4(c*k*.55,1.0);}");
   blur=shader("uniform vec2 u_dir; void main(){vec3 c=texture2D(u_texture,uv).rgb*.227027; c+=(texture2D(u_texture,uv+u_dir*1.384615).rgb+texture2D(u_texture,uv-u_dir*1.384615).rgb)*.316216;c+=(texture2D(u_texture,uv+u_dir*3.230769).rgb+texture2D(u_texture,uv-u_dir*3.230769).rgb)*.070270;gl_FragColor=vec4(c,1.0);}");
-  combine=shader("uniform sampler2D u_bloom;uniform vec2 u_pan;uniform float u_speed;uniform float u_glow;void main(){vec2 radial=(uv-vec2(.5,.52))*u_speed;vec2 v=radial+u_pan;vec3 c=vec3(0.0);for(int i=0;i<5;i++){float k=float(i)/4.0;c+=texture2D(u_texture,clamp(uv-v*k,.001,.999)).rgb;}c/=5.0;c+=texture2D(u_bloom,uv).rgb*u_glow;c=mix(c,c*c*(3.0-2.0*c),.10);vec2 d=(uv-.5)*vec2(1.05,.82);float vignette=1.0-.23*smoothstep(.23,.66,length(d));gl_FragColor=vec4(c*vignette,1.0);}");
+  combine=shader("uniform sampler2D u_bloom;uniform vec2 u_pan;uniform float u_speed;uniform float u_glow;uniform float u_day;void main(){vec2 radial=(uv-vec2(.5,.52))*u_speed;vec2 v=radial+u_pan;vec3 c=vec3(0.0);for(int i=0;i<5;i++){float k=float(i)/4.0;c+=texture2D(u_texture,clamp(uv-v*k,.001,.999)).rgb;}c/=5.0;c+=texture2D(u_bloom,uv).rgb*u_glow;c=pow(max(c,vec3(0.0)),vec3(mix(1.0,.73,u_day)));float lum=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(lum),c,mix(1.0,1.18,u_day));c=clamp(c,0.0,1.0);vec2 d=(uv-.5)*vec2(1.05,.82);float vignette=1.0-.055*smoothstep(.25,.68,length(d));gl_FragColor=vec4(c*vignette,1.0);}");
  }
  FrameBuffer buffer(int w,int h,boolean depth){FrameBuffer b=new FrameBuffer(Pixmap.Format.RGBA8888,w,h,depth);b.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);return b;}
  void begin(float scale){
@@ -31,12 +31,12 @@ final class StreetPost {
   if(p==blur)p.setUniformf("u_dir",dx,dy);
   batch.draw(source,0,0,target.getWidth(),target.getHeight(),0,0,1,1);batch.end();target.end();
  }
- void end(float speed,float panX,float panY,boolean bloom){
+ void end(float speed,float panX,float panY,boolean bloom,boolean daytime){
   fbo.end();Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);Gdx.gl.glDepthMask(true);batch.disableBlending();
   if(bloom){pass(bright,fbo.getColorBufferTexture(),extract,0,0);pass(temp,bright.getColorBufferTexture(),blur,1.5f/bright.getWidth(),0);pass(bright,temp.getColorBufferTexture(),blur,0,1.5f/bright.getHeight());}
   batch.setProjectionMatrix(projection.setToOrtho2D(0,0,Gdx.graphics.getBackBufferWidth(),Gdx.graphics.getBackBufferHeight()));batch.setShader(combine);batch.begin();
   bright.getColorBufferTexture().bind(1);Gdx.gl.glActiveTexture(GL20.GL_TEXTURE0);
-  combine.setUniformi("u_bloom",1);combine.setUniformf("u_glow",bloom?.38f:0);combine.setUniformf("u_speed",speed);combine.setUniformf("u_pan",panX,panY);
+  combine.setUniformi("u_bloom",1);combine.setUniformf("u_glow",bloom?.16f:0);combine.setUniformf("u_day",daytime?1f:0f);combine.setUniformf("u_speed",speed);combine.setUniformf("u_pan",panX,panY);
   batch.draw(fbo.getColorBufferTexture(),0,0,Gdx.graphics.getBackBufferWidth(),Gdx.graphics.getBackBufferHeight(),0,0,1,1);
   batch.end();batch.enableBlending();
  }
