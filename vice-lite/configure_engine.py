@@ -18,3 +18,13 @@ assets.mkdir(parents=True,exist_ok=True)
 if (root/"LICENSE.md").exists():shutil.copy2(root/"LICENSE.md",assets/"reVC-LICENSE.md")
 (assets/"GTArus-credits.txt").write_text("Engine base: reVC contributors and codepdbh/revc-android-port-evolved\nhttps://github.com/codepdbh/revc-android-port-evolved\nOriginal game assets are not included. Supply your own classic PC Vice City data.")
 print("Configured independent ARM64 engine APK.")
+
+# The pinned librw revision lacks the optional dynamic-resolution API used by this fork.
+# Keep the original native resolution; report unsupported scale changes honestly.
+p=root/"src/fakerw/fake.cpp"
+s=p.read_text()
+if "Engine::getRenderScale()" in s:
+    s=s.replace("return Engine::getRenderScale();","return 100;")
+    s=s.replace("return Engine::setRenderScale(percent);","return percent == 100;")
+    p.write_text(s)
+    print("librw compatibility: fixed native render scale (100%)")
