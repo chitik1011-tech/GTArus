@@ -109,7 +109,7 @@ public final class StreetGame extends ApplicationAdapter {
   cam=new PerspectiveCamera(72,Gdx.graphics.getWidth(),Gdx.graphics.getHeight());cam.near=.12f;cam.far=190;
   env=new Environment();env.set(new ColorAttribute(ColorAttribute.AmbientLight,.66f,.69f,.75f,1));env.add(sunlight=new DirectionalLight().set(.9f,.85f,.72f,-.45f,-1,-.35f));
   env.set(new ColorAttribute(ColorAttribute.Fog,.63f,.78f,.88f,1));
-  world();person(player,"f0ad43");cigarette=new ModelInstance(model("box","f5e9d2"));marker=new ModelInstance(model("cyl","f5c64c"));shadow=new ModelInstance(model("sphere","384a3e"));restore();
+  Gdx.app.log("GTArus","Creating city");world();Gdx.app.log("GTArus","City created");person(player,"f0ad43");cigarette=new ModelInstance(model("box","f5e9d2"));marker=new ModelInstance(model("cyl","f5c64c"));shadow=new ModelInstance(model("sphere","384a3e"));restore();
   Gdx.input.setInputProcessor(new InputAdapter(){
    @Override public boolean touchDown(int sx,int sy,int pointer,int button){
     float x=ux(sx),y=uy(sy);
@@ -316,6 +316,7 @@ public final class StreetGame extends ApplicationAdapter {
   cam.up.set(Vector3.Y);cam.lookAt(pos.x+MathUtils.sinDeg(a)*5,first?y+pitch*.08f+lift():1.25f+pitch*.05f,pos.z+MathUtils.cosDeg(a)*5);
   cam.fieldOfView=fx>0?72+MathUtils.sin(elapsed*5)*11:72;cam.update();
  }
+ int renderedFrames=0;
  @Override public void render(){
   float dt=Math.min(.05f,Gdx.graphics.getDeltaTime());update(dt);camera(dt);
   Gdx.gl.glViewport(0,0,Gdx.graphics.getBackBufferWidth(),Gdx.graphics.getBackBufferHeight());
@@ -338,7 +339,7 @@ public final class StreetGame extends ApplicationAdapter {
    renderer.render(cigarette,env);
   }
   for(Puff p:puffs){float s=.09f+p.t*.21f;p.inst.transform.setToTranslation(p.x,p.y,p.z).scale(s,s,s);renderer.render(p.inst,env);}
-  renderer.end();drawHud();
+  renderer.end();drawHud();if(++renderedFrames==30)Gdx.app.log("GTArus","FIRST_30_FRAMES_OK");
  }
  void panel(float x,float y,float w,float h){ui.setColor(.055f,.08f,.11f,.76f);ui.rect(x,y,w,h);}
  void button(float y){panel(W-164,y,148,55);ui.setColor(.2f,.8f,.7f,.85f);ui.rect(W-164,y,3,55);}
