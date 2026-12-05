@@ -94,7 +94,7 @@ static bool textures(){
  std::vector<unsigned char>b;if(!asset("coastal/coastal.txd",b))return false;
  RwMemory mem;mem.start=b.data();mem.length=(RwUInt32)b.size();
  RwStream*s=RwStreamOpen(rwSTREAMMEMORY,rwSTREAMREAD,&mem);if(!s)return false;
- if(RwStreamFindChunk(s,rwID_TEXDICTIONARY,nullptr,nullptr))dict=RwTexDictionaryStreamRead(s);
+ if(RwStreamFindChunk(s,rwID_TEXDICTIONARY,nullptr,nullptr))dict=rw::TexDictionary::streamRead(s);
  RwStreamClose(s,nullptr);
  if(!dict)return false;
  rw::TexDictionary::setCurrent(dict);return dict->count()>=10;
