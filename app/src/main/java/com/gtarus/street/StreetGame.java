@@ -330,8 +330,8 @@ public final class StreetGame extends ApplicationAdapter {
  }
  void advanceWalker(Walker w,float dt){
   StreetMap.Road r=w.route;if(r==null){if(w.waitTurn<=0)spawnWalker(w);else w.waitTurn-=dt;return;}
-  if(w.waitTurn>0){w.waitTurn-=dt;return;}
-  w.panic=Math.max(0,w.panic-dt);w.prevX=w.x;w.prevZ=w.z;w.prevHeading=w.heading;
+  w.prevX=w.x;w.prevZ=w.z;w.prevHeading=w.heading;if(w.waitTurn>0){w.waitTurn-=dt;return;}
+  w.panic=Math.max(0,w.panic-dt);
   if(mounted!=null&&mounted.speed>4&&Vector2.dst2(w.x,w.z,pos.x,pos.z)<25&&w.panic<=0){float ahead=(pos.x-w.x)*r.dx+(pos.z-w.z)*r.dz;w.routeForward=ahead<0;w.panic=2.5f;}
   float speed=w.walkSpeed*(w.panic>0&&!w.elderly?1.8f:1),dir=w.routeForward?1:-1,t=w.routeT+dir*speed*dt;
   if(t<0||t>r.len){
@@ -464,7 +464,7 @@ public final class StreetGame extends ApplicationAdapter {
    if(mounted==v){pos.set(v.x,0,v.z);facing=v.heading;if(priorSpeed<2&&v.speed>=2)Gdx.app.log("GTArus","FORWARD_SPEED_OK");if(wheelie&&manualLift>38&&joyY<-.92f){balanceTime+=dt;if(balanceTime>2.6f)wipeout(v,"lost balance");}else balanceTime=Math.max(0,balanceTime-dt*2);}
    if(mounted==v&&look<0&&lookCooldown<=0){float err=((v.heading-yaw+540)%360+360)%360-180;yaw+=err*Math.min(1,dt*6.5f);}
   }
-  if(aiTick&&tiles.size<64)streamCity();
+  if(aiTick)streamCity();
   if(aiTick)for(int i=0;i<vehicles.size;i++){
    Vehicle v=vehicles.get(i);
    if(city!=null&&v!=mounted){if(v.traffic){if(Vector2.dst2(pos.x,pos.z,v.x,v.z)>210*210){if(v.stuck<0)v.stuck+=aiDt;else spawnVehicle(v);}else advanceVehicle(v,aiDt);}else if(v!=fallenScooter&&Vector2.dst2(pos.x,pos.z,v.x,v.z)>220*220)spawnVehicle(v);continue;}
