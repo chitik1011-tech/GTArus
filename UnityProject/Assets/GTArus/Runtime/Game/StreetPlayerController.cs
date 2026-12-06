@@ -30,7 +30,9 @@ namespace GTArus.Game
         float yaw, pitch, fallTimer, saveTimer, messageTimer, pedalPhase;
         string message = "Explore Arzamas";
         int joystickTouch = -1, lookTouch = -1, gasTouch = -1, brakeTouch = -1, runTouch = -1;
-        bool jumpPressed, ridePressed, sprintHeld;
+        bool jumpPressed, ridePressed, sprintHeld, interactPressed, punchPressed;
+        public event Action InteractRequested;
+        public event Action PunchRequested;
         bool interiorMode;
         StreetSaveData save;
         StreetRagdoll ragdoll;
@@ -89,6 +91,8 @@ namespace GTArus.Game
             if (saveTimer >= 20f) { saveTimer = 0f; SaveProgress(); }
 
             if (ridePressed) { ridePressed = false; ToggleVehicle(); }
+            if (interactPressed) { interactPressed = false; InteractRequested?.Invoke(); }
+            if (punchPressed) { punchPressed = false; PunchRequested?.Invoke(); }
             if (mounted != null)
             {
                 if (lookTouch < 0)
@@ -203,6 +207,8 @@ namespace GTArus.Game
                 sprintHeld = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
                 if (keyboard.spaceKey.wasPressedThisFrame) jumpPressed = true;
                 if (keyboard.eKey.wasPressedThisFrame) ridePressed = true;
+                if (keyboard.fKey.wasPressedThisFrame) interactPressed = true;
+                if (keyboard.qKey.wasPressedThisFrame) punchPressed = true;
             }
 
             foreach (Touch touch in Touch.activeTouches)
@@ -212,6 +218,10 @@ namespace GTArus.Game
                 {
                     if (p.x < Screen.width * .42f && p.y < Screen.height * .48f && joystickTouch < 0)
                         joystickTouch = touch.touchId;
+                    else if (p.x > Screen.width - 210f && p.y >= 230f && p.y < 330f)
+                        interactPressed = true;
+                    else if (p.x > Screen.width - 210f && p.y >= 330f && p.y < 430f)
+                        punchPressed = true;
                     else if (p.x > Screen.width - 210f && p.y < 230f)
                     {
                         if (p.y < 105f && p.x > Screen.width - 115f) ridePressed = true;
