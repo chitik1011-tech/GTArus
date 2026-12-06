@@ -85,6 +85,8 @@ namespace GTArus.Game
 
             if (fallTimer > 0f)
             {
+                jumpPressed = false;
+                ridePressed = false;
                 fallTimer = Mathf.Max(0f, fallTimer - dt);
                 ragdoll?.Step(dt);
                 if (fallTimer == 0f)
