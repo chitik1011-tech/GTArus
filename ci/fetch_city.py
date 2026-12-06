@@ -129,6 +129,20 @@ for wid,(ids,t) in sorted(ways.items()):
     elif a>35 and (t.get("leisure") in ("park","garden","pitch","playground","recreation_ground") or t.get("landuse") in ("grass","forest","meadow","recreation_ground","village_green","orchard") or t.get("natural") in ("wood","grassland","scrub")):
         green.append({"p":p,"k":t.get("leisure",t.get("landuse",t.get("natural","park")))})
     elif a>35 and (t.get("natural")=="water" or t.get("waterway")=="riverbank"):water.append({"p":p,"k":"water"})
+# Build a denser high-rise waterfront district on both banks using real OSM building footprints.
+# Heights are raised only for existing mapped multi-unit/commercial buildings near the river.
+if water:
+    water_centers=[]
+    for item in water:
+        poly=item["p"]
+        water_centers.append((sum(p[0] for p in poly)/len(poly),sum(p[1] for p in poly)/len(poly)))
+    for b in buildings:
+        if b["k"] not in ("panel","apartments","commercial","office","retail","industrial"):continue
+        cx=sum(p[0] for p in b["p"])/len(b["p"]);cz=sum(p[1] for p in b["p"])/len(b["p"])
+        if min(math.hypot(cx-x,cz-z) for x,z in water_centers)<210:
+            seed=abs(int(cx*17+cz*31))
+            b["h"]=max(b["h"],26+(seed%7)*4)
+            if b["k"]=="apartments":b["k"]="panel"
 assert len(buildings)>350 and len(roads)>350,(len(buildings),len(roads))
 out=pathlib.Path("app/src/main/assets/street");out.mkdir(parents=True,exist_ok=True)
 url="https://www.openstreetmap.org/#map=15/55.391/43.818"
