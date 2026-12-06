@@ -219,6 +219,7 @@ namespace GTArus.Map
                 AddBuilding(tile.BuildingStyles[style % tile.BuildingStyles.Length], house);
                 AddWindows(tile.Windows, house, style);
                 if (style % 3 != 0) AddBalconies(tile.Balconies, house, style);
+                AddRoofDetails(tile.Balconies, house, style);
             }
 
             foreach (StreetMapData.Area area in map.GreenAreas)
@@ -395,6 +396,38 @@ namespace GTArus.Map
                     tangent, outward, .07f, .50f, .07f);
                 AddOrientedBox(mesh, rail + tangent * (width * .48f) - Vector3.up * .25f,
                     tangent, outward, .07f, .50f, .07f);
+            }
+        }
+
+        static void AddRoofDetails(MeshBuffer mesh, StreetMapData.Building house, int style)
+        {
+            float top = Mathf.Max(2.5f, house.Height);
+            float width = Mathf.Max(1.5f, house.MaxX - house.MinX);
+            float depth = Mathf.Max(1.5f, house.MaxZ - house.MinZ);
+            Vector3 centre = new Vector3((house.MinX + house.MaxX) * .5f, top, (house.MinZ + house.MaxZ) * .5f);
+            if (style % 3 == 0)
+            {
+                AddOrientedBox(mesh, centre + Vector3.up * .42f, Vector3.right, Vector3.forward,
+                    Mathf.Min(2.4f, width * .42f), Mathf.Min(1.8f, depth * .42f), .84f);
+            }
+            else if (style % 3 == 1)
+            {
+                float railHeight = .28f;
+                AddOrientedBox(mesh, centre + new Vector3(0f, .14f, depth * .5f - .08f),
+                    Vector3.right, Vector3.forward, width, .16f, railHeight);
+                AddOrientedBox(mesh, centre + new Vector3(0f, .14f, -depth * .5f + .08f),
+                    Vector3.right, Vector3.forward, width, .16f, railHeight);
+                AddOrientedBox(mesh, centre + new Vector3(width * .5f - .08f, .14f, 0f),
+                    Vector3.forward, Vector3.right, depth, .16f, railHeight);
+                AddOrientedBox(mesh, centre + new Vector3(-width * .5f + .08f, .14f, 0f),
+                    Vector3.forward, Vector3.right, depth, .16f, railHeight);
+            }
+            else
+            {
+                AddOrientedBox(mesh, centre + new Vector3(-.48f, .27f, .35f),
+                    Vector3.right, Vector3.forward, .72f, .62f, .54f);
+                AddOrientedBox(mesh, centre + new Vector3(.48f, .27f, -.35f),
+                    Vector3.right, Vector3.forward, .72f, .62f, .54f);
             }
         }
 
