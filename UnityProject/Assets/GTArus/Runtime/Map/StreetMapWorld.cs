@@ -58,15 +58,28 @@ namespace GTArus.Map
             public readonly MeshBuffer Ground = new MeshBuffer();
             public readonly MeshBuffer Roads = new MeshBuffer();
             public readonly MeshBuffer Sidewalks = new MeshBuffer();
-            public readonly MeshBuffer Buildings = new MeshBuffer();
+            public readonly MeshBuffer[] BuildingStyles = CreateBuffers(5);
+            public readonly MeshBuffer Windows = new MeshBuffer();
+            public readonly MeshBuffer Balconies = new MeshBuffer();
             public readonly MeshBuffer Green = new MeshBuffer();
             public readonly MeshBuffer Water = new MeshBuffer();
-            public Mesh GroundMesh, RoadMesh, SidewalkMesh, BuildingMesh, GreenMesh, WaterMesh;
+            public Mesh GroundMesh, RoadMesh, SidewalkMesh, WindowsMesh, BalconiesMesh, GreenMesh, WaterMesh;
+            public readonly Mesh[] BuildingStyleMeshes = new Mesh[5];
+
+            static MeshBuffer[] CreateBuffers(int count)
+            {
+                var buffers = new MeshBuffer[count];
+                for (int i = 0; i < count; i++) buffers[i] = new MeshBuffer();
+                return buffers;
+            }
         }
 
         readonly Dictionary<Vector2Int, Tile> tiles = new Dictionary<Vector2Int, Tile>();
         readonly Dictionary<Vector2Int, GameObject> liveTiles = new Dictionary<Vector2Int, GameObject>();
         readonly List<Mesh> ownedMeshes = new List<Mesh>();
+        readonly List<Material> ownedMaterials = new List<Material>();
+        readonly Material[] facadeMaterials = new Material[5];
+        Material windowMaterial, balconyMaterial;
         Vector2Int lastFocusTile = new Vector2Int(int.MinValue, int.MinValue);
 
         void Start()
@@ -119,12 +132,39 @@ namespace GTArus.Map
             foreach (Mesh mesh in ownedMeshes)
                 if (mesh != null) Destroy(mesh);
             ownedMeshes.Clear();
+            foreach (Material material in ownedMaterials)
+                if (material != null) Destroy(material);
+            ownedMaterials.Clear();
         }
 
         void ValidateMaterials()
         {
             if (asphalt == null || pavement == null || building == null || grass == null || water == null)
                 throw new InvalidOperationException("Assign all five GTArus URP city materials before loading the map.");
+
+            Color[] palette =
+            {
+                new Color(.67f, .65f, .60f), new Color(.76f, .69f, .57f),
+                new Color(.55f, .36f, .29f), new Color(.48f, .58f, .64f),
+                new Color(.72f, .72f, .68f)
+            };
+            for (int i = 0; i < palette.Length; i++)
+            {
+                Material material = new Material(building) { name = "GTArus_Facade_" + i, color = palette[i] };
+                if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", palette[i]);
+                facadeMaterials[i] = material;
+                ownedMaterials.Add(material);
+            }
+            windowMaterial = MakeDetailMaterial("GTArus_Window_Glass", new Color(.055f, .12f, .17f));
+            balconyMaterial = MakeDetailMaterial("GTArus_Balcony_Trim", new Color(.30f, .29f, .27f));
+        }
+
+        Material MakeDetailMaterial(string materialName, Color tint)
+        {
+            Material material = new Material(building) { name = materialName, color = tint };
+            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", tint);
+            ownedMaterials.Add(material);
+            return material;
         }
 
         IEnumerator LoadArzamas()
@@ -174,7 +214,11 @@ namespace GTArus.Map
             {
                 float x = (house.MinX + house.MaxX) * .5f;
                 float z = (house.MinZ + house.MaxZ) * .5f;
-                AddBuilding(GetTile(x, z).Buildings, house);
+                Tile tile = GetTile(x, z);
+                int style = GetBuildingStyle(house);
+                AddBuilding(tile.BuildingStyles[style % tile.BuildingStyles.Length], house);
+                AddWindows(tile.Windows, house, style);
+                if (style % 3 != 0) AddBalconies(tile.Balconies, house, style);
             }
 
             foreach (StreetMapData.Area area in map.GreenAreas)
@@ -259,6 +303,117 @@ namespace GTArus.Map
 
             // Roof faces use the same source footprint, with no rectangular substitution.
             AddRoof(mesh, p, top);
+        }
+
+        static int GetBuildingStyle(StreetMapData.Building house)
+        {
+            unchecked
+            {
+                int hash = 23;
+                hash = hash * 31 + Mathf.RoundToInt((house.MinX + house.MaxX) * 1.7f);
+                hash = hash * 31 + Mathf.RoundToInt((house.MinZ + house.MaxZ) * 1.9f);
+                hash = hash * 31 + Mathf.RoundToInt(house.Height * 3f);
+                hash = hash * 31 + house.Footprint.Length;
+                return (hash & 0x7fffffff) % 15;
+            }
+        }
+
+        static void AddWindows(MeshBuffer mesh, StreetMapData.Building house, int style)
+        {
+            Vector2[] polygon = house.Footprint;
+            if (polygon == null || polygon.Length < 3) return;
+            float signedArea = 0f;
+            for (int i = 0; i < polygon.Length; i++)
+            {
+                Vector2 a = polygon[i], b = polygon[(i + 1) % polygon.Length];
+                signedArea += a.x * b.y - b.x * a.y;
+            }
+            bool ccw = signedArea > 0f;
+            int floors = Mathf.Clamp(Mathf.FloorToInt(house.Height / 3.05f), 1, 18);
+            float windowWidth = style % 4 == 0 ? .92f : style % 4 == 1 ? .72f : .82f;
+            float windowHeight = style % 3 == 0 ? 1.05f : 1.28f;
+            float spacing = style % 3 == 1 ? 2.35f : 2.75f;
+
+            for (int edgeIndex = 0; edgeIndex < polygon.Length; edgeIndex++)
+            {
+                Vector2 a = polygon[edgeIndex], b = polygon[(edgeIndex + 1) % polygon.Length];
+                Vector2 edge = b - a;
+                float length = edge.magnitude;
+                if (length < 2.2f) continue;
+                Vector3 tangent = new Vector3(edge.x, 0f, edge.y).normalized;
+                Vector2 outward2 = ccw ? new Vector2(edge.y, -edge.x) : new Vector2(-edge.y, edge.x);
+                outward2.Normalize();
+                Vector3 outward = new Vector3(outward2.x, 0f, outward2.y);
+                int count = Mathf.Clamp(Mathf.FloorToInt(length / spacing), 1, 8);
+                for (int floor = 0; floor < floors; floor++)
+                {
+                    float y = .02f + floor * 3.05f + 1.45f;
+                    if (y + windowHeight * .5f > house.Height - .25f) continue;
+                    for (int window = 0; window < count; window++)
+                    {
+                        float t = (window + 1f) / (count + 1f);
+                        Vector2 point = Vector2.Lerp(a, b, t);
+                        Vector3 centre = new Vector3(point.x, y, point.y) + outward * .035f;
+                        AddFacadeQuad(mesh, centre, tangent, windowWidth, windowHeight);
+                    }
+                }
+            }
+        }
+
+        static void AddFacadeQuad(MeshBuffer mesh, Vector3 centre, Vector3 tangent, float width, float height)
+        {
+            Vector3 right = tangent * (width * .5f);
+            Vector3 up = Vector3.up * (height * .5f);
+            Vector3 a = centre - right - up, b = centre + right - up;
+            Vector3 c = centre + right + up, d = centre - right + up;
+            mesh.Triangle(a, c, b); mesh.Triangle(a, d, c);
+            mesh.Triangle(a, b, c); mesh.Triangle(a, c, d);
+        }
+
+        static void AddBalconies(MeshBuffer mesh, StreetMapData.Building house, int style)
+        {
+            Vector2[] p = house.Footprint;
+            if (p == null || p.Length < 3) return;
+            int floors = Mathf.Clamp(Mathf.FloorToInt(house.Height / 3.05f), 1, 18);
+            if (floors < 2) return;
+            Vector2 a = p[0], b = p[1];
+            Vector2 edge = b - a;
+            if (edge.sqrMagnitude < 4f) return;
+            Vector3 tangent = new Vector3(edge.x, 0f, edge.y).normalized;
+            Vector3 outward = new Vector3(tangent.z, 0f, -tangent.x);
+            if (style % 2 == 0) outward = -outward;
+            Vector2 centre2 = (a + b) * .5f;
+            float width = Mathf.Min(1.9f, edge.magnitude * .45f);
+            int step = style % 4 == 1 ? 2 : 3;
+            for (int floor = 1; floor < floors; floor += step)
+            {
+                Vector3 centre = new Vector3(centre2.x, floor * 3.05f + .58f, centre2.y) + outward * .42f;
+                AddOrientedBox(mesh, centre, tangent, outward, width, .82f, .12f);
+                Vector3 rail = centre + Vector3.up * .52f + outward * .34f;
+                AddOrientedBox(mesh, rail, tangent, outward, width, .08f, .07f);
+                AddOrientedBox(mesh, rail - tangent * (width * .48f) - Vector3.up * .25f,
+                    tangent, outward, .07f, .50f, .07f);
+                AddOrientedBox(mesh, rail + tangent * (width * .48f) - Vector3.up * .25f,
+                    tangent, outward, .07f, .50f, .07f);
+            }
+        }
+
+        static void AddOrientedBox(MeshBuffer mesh, Vector3 centre, Vector3 rightAxis,
+            Vector3 forwardAxis, float width, float depth, float height)
+        {
+            Vector3 r = rightAxis.normalized * (width * .5f);
+            Vector3 f = forwardAxis.normalized * (depth * .5f);
+            Vector3 u = Vector3.up * (height * .5f);
+            Vector3 p000 = centre - r - f - u, p100 = centre + r - f - u;
+            Vector3 p110 = centre + r + f - u, p010 = centre - r + f - u;
+            Vector3 p001 = centre - r - f + u, p101 = centre + r - f + u;
+            Vector3 p111 = centre + r + f + u, p011 = centre - r + f + u;
+            mesh.Triangle(p000,p110,p100); mesh.Triangle(p000,p010,p110);
+            mesh.Triangle(p001,p101,p111); mesh.Triangle(p001,p111,p011);
+            mesh.Triangle(p000,p100,p101); mesh.Triangle(p000,p101,p001);
+            mesh.Triangle(p100,p110,p111); mesh.Triangle(p100,p111,p101);
+            mesh.Triangle(p110,p010,p011); mesh.Triangle(p110,p011,p111);
+            mesh.Triangle(p010,p000,p001); mesh.Triangle(p010,p001,p011);
         }
 
         // Separate helper avoids allocating roof vertices into the building wall loop.
@@ -370,7 +525,11 @@ namespace GTArus.Map
             AddMesh(root.transform, "Ground", tile.Ground, ref tile.GroundMesh, grass, true);
             AddMesh(root.transform, "Roads", tile.Roads, ref tile.RoadMesh, asphalt, true);
             AddMesh(root.transform, "Sidewalks", tile.Sidewalks, ref tile.SidewalkMesh, pavement, true);
-            AddMesh(root.transform, "Buildings", tile.Buildings, ref tile.BuildingMesh, building, true);
+            for (int style = 0; style < tile.BuildingStyles.Length; style++)
+                AddMesh(root.transform, "Buildings_Style_" + style, tile.BuildingStyles[style],
+                    ref tile.BuildingStyleMeshes[style], facadeMaterials[style], true);
+            AddMesh(root.transform, "Building_Windows", tile.Windows, ref tile.WindowsMesh, windowMaterial, false);
+            AddMesh(root.transform, "Building_Balconies", tile.Balconies, ref tile.BalconiesMesh, balconyMaterial, false);
             AddMesh(root.transform, "Green", tile.Green, ref tile.GreenMesh, grass, false);
             AddMesh(root.transform, "Water", tile.Water, ref tile.WaterMesh, water, false);
             return root;
