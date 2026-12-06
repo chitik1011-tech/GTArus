@@ -373,7 +373,7 @@ namespace GTArus.Game
             Vector2 centre = panel.center;
             float angle = yaw * Mathf.Deg2Rad;
             float sn = Mathf.Sin(angle), cs = Mathf.Cos(angle);
-            foreach (StreetMapData.Road road in map.DriveRoads)
+            foreach (StreetMapData.Road road in map.NearbyDriveRoads(transform.position.x, transform.position.z, 150f))
             {
                 Vector3 midpoint = (road.Start + road.End) * .5f;
                 float dx = midpoint.x - transform.position.x;
