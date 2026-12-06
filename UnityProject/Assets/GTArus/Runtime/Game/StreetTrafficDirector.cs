@@ -30,10 +30,14 @@ namespace GTArus.Game
             public bool Forward;
             public Renderer[] Renderers;
             public Animator Animator;
+            public CapsuleCollider Collider;
+            public StreetRagdoll Ragdoll;
+            public float FallTimer;
         }
 
         readonly List<CarAgent> cars = new List<CarAgent>(34);
         readonly List<WalkerAgent> walkers = new List<WalkerAgent>(100);
+        readonly Dictionary<StreetActor, WalkerAgent> walkerByActor = new Dictionary<StreetActor, WalkerAgent>(100);
         StreetMapData map;
         StreetAssetCatalog assets;
         Transform player;
@@ -83,16 +87,23 @@ namespace GTArus.Game
                                    new Color(.35f,.48f,.31f), new Color(.68f,.40f,.50f) };
                 actor.SetClothingTint(shirts[i % shirts.Length], shirts[(i + 2) % shirts.Length]);
                 actor.PlayBestClip("walk", "walking", "locomotion");
+                CapsuleCollider pedestrianCollider = instance.GetComponent<CapsuleCollider>();
+                if (pedestrianCollider == null) pedestrianCollider = instance.AddComponent<CapsuleCollider>();
+                pedestrianCollider.height = 1.72f;
+                pedestrianCollider.radius = .29f;
+                pedestrianCollider.center = new Vector3(0f, .86f, 0f);
                 var agent = new WalkerAgent
                 {
                     Root = instance,
                     Actor = actor,
                     Renderers = instance.GetComponentsInChildren<Renderer>(true),
                     Animator = actor.Animator,
+                    Collider = pedestrianCollider,
                     Speed = i % 7 == 0 ? .65f + (float)random.NextDouble() * .22f :
                                          1.04f + (float)random.NextDouble() * .48f
                 };
                 walkers.Add(agent);
+                walkerByActor[actor] = agent;
                 SpawnWalker(agent, true);
             }
             Debug.Log($"GTArus AI ready: {cars.Count} original-model traffic cars, {walkers.Count} skinned pedestrians.");
@@ -102,6 +113,7 @@ namespace GTArus.Game
         {
             if (map == null || player == null) return;
             tick += Time.deltaTime;
+            UpdateRagdolls(Mathf.Min(Time.deltaTime, .05f));
             if (tick >= 1f / 10f)
             {
                 float dt = Mathf.Min(tick, .2f);
@@ -149,6 +161,10 @@ namespace GTArus.Game
 
         void SpawnWalker(WalkerAgent agent, bool initial)
         {
+            if (agent.Ragdoll != null) agent.Ragdoll.Restore();
+            agent.Ragdoll = null;
+            agent.FallTimer = 0f;
+            if (agent.Collider != null) agent.Collider.enabled = true;
             agent.Root.SetActive(true);
             for (int attempt = 0; attempt < 70; attempt++)
             {
@@ -279,6 +295,7 @@ namespace GTArus.Game
         {
             foreach (WalkerAgent walker in walkers)
             {
+                if (walker.FallTimer > 0f) continue;
                 if (walker.Road == null) { SpawnWalker(walker, false); continue; }
                 if ((walker.Root.transform.position - player.position).sqrMagnitude > 145f * 145f)
                 {
@@ -305,6 +322,42 @@ namespace GTArus.Game
                     walker.Root.transform.SetPositionAndRotation(p, Quaternion.Euler(0f, heading, 0f));
                 }
                 else walker.Forward = !walker.Forward;
+            }
+        }
+
+        public bool TryHitWalker(StreetActor actor, Vector3 impulse)
+        {
+            if (actor == null || impulse.magnitude < 1.2f ||
+                !walkerByActor.TryGetValue(actor, out WalkerAgent walker) || walker.FallTimer > 0f)
+                return false;
+            walker.FallTimer = 3f;
+            if (walker.Collider != null) walker.Collider.enabled = false;
+            if (!StreetRagdoll.TryCreate(actor, map, impulse, .65f, out walker.Ragdoll))
+                actor.PlayBestClip("fall", "hit", "stumble");
+            return true;
+        }
+
+        void UpdateRagdolls(float dt)
+        {
+            foreach (WalkerAgent walker in walkers)
+            {
+                if (walker.FallTimer <= 0f) continue;
+                walker.FallTimer = Mathf.Max(0f, walker.FallTimer - dt);
+                walker.Ragdoll?.Step(dt);
+                if (walker.FallTimer > 0f) continue;
+                Vector3 recovery = walker.Ragdoll != null
+                    ? walker.Ragdoll.Center : walker.Root.transform.position;
+                walker.Ragdoll?.Restore();
+                walker.Ragdoll = null;
+                walker.Root.transform.position = new Vector3(recovery.x, 0f, recovery.z);
+                if (walker.Collider != null) walker.Collider.enabled = true;
+                walker.Road = map.FindNearestRoad(recovery.x, recovery.z, false, 10f);
+                if (walker.Road == null) { SpawnWalker(walker, false); continue; }
+                walker.Distance = Mathf.Clamp((recovery.x - walker.Road.X) * walker.Road.Dx +
+                    (recovery.z - walker.Road.Z) * walker.Road.Dz, 0f, walker.Road.Length);
+                walker.Forward = true;
+                walker.Wait = .4f;
+                walker.Actor.PlayBestClip("walk", "walking", "locomotion");
             }
         }
 
