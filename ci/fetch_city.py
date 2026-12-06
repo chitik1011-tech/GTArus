@@ -95,6 +95,24 @@ for wid,(ids,t) in sorted(ways.items()):
                     p=[round(a[j]+(b[j]-a[j])*k/steps,2) for j in (0,1)]
                     q=[round(a[j]+(b[j]-a[j])*(k+1)/steps,2) for j in (0,1)]
                     roads.append(p+q+[width,int(drive),kind,t.get("surface","")])
+    # Turn mapped river/canal centerlines into real water polygons and add drivable embankment roads.
+    if t.get("waterway") in ("river","canal"):
+        half=max(7.0,min(22.0,number(t.get("width"),14.0))*.5)
+        for a,b in zip(pts,pts[1:]):
+            seg=clip_segment(a,b)
+            if not seg:continue
+            a,b=seg;dx=b[0]-a[0];dz=b[1]-a[1];length=math.hypot(dx,dz)
+            if length<3:continue
+            nx=-dz/length*half;nz=dx/length*half
+            poly=clip_polygon([[a[0]+nx,a[1]+nz],[b[0]+nx,b[1]+nz],[b[0]-nx,b[1]-nz],[a[0]-nx,a[1]-nz]])
+            if len(poly)>=3:water.append({"p":poly,"k":"river"})
+            # Promenade/embankment lanes, one on each bank; existing bridges remain from OSM.
+            for side in (-1,1):
+                off=side*(half+7.5);ax=a[0]-dz/length*off;az=a[1]+dx/length*off;bx=b[0]-dz/length*off;bz=b[1]+dx/length*off
+                for q in range(max(1,math.ceil(length/24))):
+                    f0=q/max(1,math.ceil(length/24));f1=(q+1)/max(1,math.ceil(length/24))
+                    x0=ax+(bx-ax)*f0;z0=az+(bz-az)*f0;x1=ax+(bx-ax)*f1;z1=az+(bz-az)*f1
+                    roads.append([[round(x0,2),round(z0,2)],[round(x1,2),round(z1,2)][0],round(x1,2),round(z1,2),5.5,1,"embankment","asphalt"])
     if ids[0]!=ids[-1]:continue
     p=clip_polygon(pts[:-1])
     if len(p)<3:continue
