@@ -344,6 +344,7 @@ public final class StreetGame extends ApplicationAdapter {
   }
  }
  void talkValera(){
+  if(indoors()){say("Exit house first");return;}
   if(valera==null){say("Valera unavailable");return;}
   if(distance(valeraX,valeraZ)>36){say("Find Valera / yellow minimap dot");return;}
   if(valeraActive&&valeraStage==1&&mounted!=null&&mounted.delivery){
@@ -654,7 +655,7 @@ public final class StreetGame extends ApplicationAdapter {
    }else{avatar.pose(Vector2.len(moveX,moveZ)>.10f?"walk":"idle",paused?0:frameDt*MathUtils.clamp(Vector2.len(moveX,moveZ)/1.25f,.40f,1f),false);assets.human.place(avatar.model,pos.x,fallTime>0?fallLift+.20f:lift(),pos.z,first?yaw:facing,fallTime>0?Math.min(84,fallTime*110):0,fallTime>0?fallSpin*20:0);if(punchTime>0)avatar.punchPose(punchTime,punchHand);}
    if(smoke)avatar.smokeArm(smokeGesture);else if(beerTime>0)avatar.drinkArm(beerGesture);else if(effectTime>0)avatar.effectArm(effectGesture);
 
-   if(extras!=null){if(life==null||life.phoneTime<=0)extras.drawHeld();if(!indoors())extras.drawCourier();}if(life!=null)life.drawPhone();if(boostProp!=null&&boostTime>27.5f&&effectTime>0){Vector3 hand=avatar.gripAnchor();boostProp.transform.setToTranslation(hand).scale(.035f,.12f,.035f);opaque.add(boostProp);}if(!first||fallTime<=0){opaque.add(avatar.model);casters.add(avatar.model);}
+   if(extras!=null){if(life==null||(life.phoneTime<=0&&life.foodTime<=0))extras.drawHeld();if(!indoors())extras.drawCourier();}if(life!=null){life.drawFood();if(life.foodTime<=0)life.drawPhone();}if(boostProp!=null&&boostTime>27.5f&&effectTime>0){Vector3 hand=avatar.gripAnchor();boostProp.transform.setToTranslation(hand).scale(.035f,.12f,.035f);opaque.add(boostProp);}if(!first||fallTime<=0){opaque.add(avatar.model);casters.add(avatar.model);}
   }
   if(beerTime>0&&(mounted==null||mounted.scooter)&&fallTime<=0){
    Vector3 hand=avatar.gripAnchor(),axis=new Vector3(0,1,0);
