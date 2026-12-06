@@ -32,6 +32,7 @@ namespace GTArus.Game
         bool jumpPressed, ridePressed, sprintHeld;
         StreetSaveData save;
         StreetRagdoll ragdoll;
+        Texture2D whitePixel;
 
         public StreetActor Actor => actor;
         public StreetVehicleController MountedVehicle => mounted;
@@ -52,6 +53,10 @@ namespace GTArus.Game
             save = StreetSaveData.Load();
             EnhancedTouchSupport.Enable();
             if (actor == null) actor = GetComponentInChildren<StreetActor>(true);
+            whitePixel = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+            whitePixel.hideFlags = HideFlags.HideAndDontSave;
+            whitePixel.SetPixel(0, 0, Color.white);
+            whitePixel.Apply(false, true);
         }
 
         public void Initialize(StreetMapWorld world, StreetMapData data, Vector3 spawn)
@@ -341,7 +346,62 @@ namespace GTArus.Game
         void OnDestroy()
         {
             if (mounted != null) mounted.ScooterTrickLanded -= OnScooterTrickLanded;
+            if (whitePixel != null) Destroy(whitePixel);
         }
+
+        void DrawMapLine(Vector2 a, Vector2 b, float thickness, Color color)
+        {
+            Vector2 delta = b - a;
+            float length = delta.magnitude;
+            if (length < .5f) return;
+            Vector2 centre = (a + b) * .5f;
+            Matrix4x4 old = GUI.matrix;
+            GUIUtility.RotateAroundPivot(Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, centre);
+            GUI.color = color;
+            GUI.DrawTexture(new Rect(centre.x - length * .5f, centre.y - thickness * .5f,
+                length, thickness), whitePixel);
+            GUI.matrix = old;
+        }
+
+        void DrawMinimap()
+        {
+            if (map == null || whitePixel == null) return;
+            const float size = 136f, scale = .48f;
+            Rect panel = new Rect(14f, Screen.height - size - 18f, size, size);
+            GUI.color = new Color(.025f, .035f, .045f, .82f);
+            GUI.Box(panel, GUIContent.none);
+            Vector2 centre = panel.center;
+            float angle = yaw * Mathf.Deg2Rad;
+            float sn = Mathf.Sin(angle), cs = Mathf.Cos(angle);
+            foreach (StreetMapData.Road road in map.DriveRoads)
+            {
+                Vector3 midpoint = (road.Start + road.End) * .5f;
+                float dx = midpoint.x - transform.position.x;
+                float dz = midpoint.z - transform.position.z;
+                if (dx * dx + dz * dz > 150f * 150f) continue;
+                Vector3 a = road.Start, b = road.End;
+                Vector2 pa = ProjectMapPoint(a.x, a.z, centre, sn, cs, scale);
+                Vector2 pb = ProjectMapPoint(b.x, b.z, centre, sn, cs, scale);
+                if (Vector2.Distance(pa, centre) > size * .82f &&
+                    Vector2.Distance(pb, centre) > size * .82f) continue;
+                DrawMapLine(pa, pb, road.Width < 4.2f ? 1.1f : 1.8f,
+                    road.Bridge ? new Color(.72f,.66f,.49f,.95f) : new Color(.58f,.63f,.66f,.9f));
+            }
+            Vector2 forward = new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle));
+            DrawMapLine(centre, centre + forward * 12f, 3f, new Color(.95f,.72f,.24f,1f));
+            GUI.color = Color.white;
+            GUI.Box(new Rect(centre.x - 3.5f, centre.y - 3.5f, 7f, 7f), GUIContent.none);
+            GUI.Label(new Rect(panel.x + 6f, panel.y + 4f, 70f, 18f), "АРЗАМАС");
+        }
+
+        static Vector2 ProjectMapPoint(float x, float z, Vector2 centre, float sin, float cos, float scale)
+        {
+            float dx = x - centreWorldX, dz = z - centreWorldZ;
+            return centre + new Vector2((dx * cos - dz * sin) * scale,
+                                        -(dx * sin + dz * cos) * scale);
+        }
+
+        static float centreWorldX, centreWorldZ;
 
         void OnGUI()
         {
@@ -351,6 +411,8 @@ namespace GTArus.Game
             GUI.color = Color.white;
             GUI.Label(new Rect(28, 22, 225, 24), $"₽ {save.Money}     Сигареты: {save.Cigarettes}");
             GUI.Label(new Rect(28, 49, 225, 24), $"Задание {save.Mission + 1}/4   Доставки: {save.Deliveries}");
+            if (mounted != null)
+                GUI.Label(new Rect(28, 73, 225, 22), $"{mounted.Kind}   {mounted.Speed * 3.6f:0} км/ч");
             if (messageTimer > 0f)
             {
                 GUI.color = new Color(.02f, .02f, .02f, .8f);
@@ -358,6 +420,9 @@ namespace GTArus.Game
                 GUI.color = Color.white;
                 GUI.Label(new Rect(Screen.width * .31f, 34, Screen.width * .38f, 24), message);
             }
+            centreWorldX = transform.position.x;
+            centreWorldZ = transform.position.z;
+            DrawMinimap();
             if (Application.isMobilePlatform)
             {
                 GUI.color = new Color(.05f, .07f, .09f, .42f);
