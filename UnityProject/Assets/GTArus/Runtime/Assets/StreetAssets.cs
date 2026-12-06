@@ -107,6 +107,7 @@ namespace GTArus.Assets
         Vector3 pelvisRest;
         float rideCrouch, pedalPhase;
         int proceduralPose;
+        bool legacyPlaybackDisabled;
 
         public Animator Animator => animator != null ? animator : animator = GetComponentInChildren<Animator>(true);
 
@@ -173,8 +174,9 @@ namespace GTArus.Assets
                 if (renderer != null && renderer.enabled != visible) renderer.enabled = visible;
             Animator target = Animator;
             if (target != null) target.enabled = visible;
-            foreach (Animation legacy in GetComponentsInChildren<Animation>(true))
-                if (legacy.enabled != visible) legacy.enabled = visible;
+            if (!legacyPlaybackDisabled)
+                foreach (Animation legacy in GetComponentsInChildren<Animation>(true))
+                    if (legacy.enabled != visible) legacy.enabled = visible;
         }
 
         public void SetRidePose(Transform vehicle, float crouch)
@@ -298,12 +300,17 @@ namespace GTArus.Assets
             if (selected.name == currentImportedClip &&
                 (animationGraph.IsValid() || (legacyAnimation != null && legacyAnimation.IsPlaying(selected.name))))
                 return true;
-            if (Animator == null)
+            if (Animator == null && legacyAnimation != null && legacyAnimation[selected.name] != null)
             {
-                if (legacyAnimation == null || legacyAnimation[selected.name] == null) return false;
                 legacyAnimation.Play(selected.name);
                 currentImportedClip = selected.name;
                 return true;
+            }
+            if (Animator == null)
+            {
+                animator = gameObject.AddComponent<Animator>();
+                legacyPlaybackDisabled = legacyAnimation != null;
+                if (legacyPlaybackDisabled) legacyAnimation.enabled = false;
             }
 
             if (animationGraph.IsValid()) animationGraph.Destroy();
@@ -323,7 +330,7 @@ namespace GTArus.Assets
         {
             if (animationGraph.IsValid()) animationGraph.Destroy();
             currentImportedClip = null;
-            if (legacyAnimation != null) legacyAnimation.Stop();
+            if (legacyAnimation != null && !legacyPlaybackDisabled) legacyAnimation.Stop();
         }
 
         void OnDisable() => StopImportedClip();
@@ -357,8 +364,19 @@ namespace GTArus.Assets
         {
             if (clips == null || clips.Length == 0) return;
             importedClips = clips;
-            if (Animator == null && GetComponentInChildren<Animation>(true) == null)
-                animator = gameObject.AddComponent<Animator>();
+            if (Animator == null)
+            {
+                bool hasLegacyState = false;
+                if (legacyAnimation != null)
+                    foreach (AnimationClip clip in clips)
+                        if (clip != null && legacyAnimation[clip.name] != null) { hasLegacyState = true; break; }
+                if (!hasLegacyState)
+                {
+                    animator = gameObject.AddComponent<Animator>();
+                    legacyPlaybackDisabled = legacyAnimation != null;
+                    if (legacyPlaybackDisabled) legacyAnimation.enabled = false;
+                }
+            }
         }
 
         public void SetClothingTint(Color top, Color bottom)
