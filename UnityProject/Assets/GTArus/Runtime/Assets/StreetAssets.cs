@@ -196,7 +196,7 @@ namespace GTArus.Assets
         {
             Animator target = Animator;
             if (target == null || target.runtimeAnimatorController == null) return false;
-            int hash = Animator.StringToHash(stateName);
+            int hash = UnityEngine.Animator.StringToHash(stateName);
             if (!target.HasState(layer, hash)) return false;
             target.CrossFadeInFixedTime(hash, Mathf.Max(0f, crossFadeSeconds), layer);
             return true;
