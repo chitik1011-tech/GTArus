@@ -152,5 +152,25 @@ namespace GTArus.Game.Tests
             }
             finally { Object.DestroyImmediate(car); }
         }
+
+        [Test]
+        public void MissionDirectorRequiresCorrectObjectiveConditions()
+        {
+            Vector3 target = new Vector3(24f, 0f, 24f);
+            Assert.IsTrue(StreetMissionDirector.IsObjectiveComplete(0, target, target, false, 0));
+            Assert.IsFalse(StreetMissionDirector.IsObjectiveComplete(0,
+                target + Vector3.forward * 10.1f, target, false, 0));
+
+            Assert.IsFalse(StreetMissionDirector.IsObjectiveComplete(1, target, target, false, 2));
+            Assert.IsTrue(StreetMissionDirector.IsObjectiveComplete(1, target, target, false, 3));
+
+            Assert.IsFalse(StreetMissionDirector.IsObjectiveComplete(2, target, target, false, 3));
+            Assert.IsTrue(StreetMissionDirector.IsObjectiveComplete(2, target, target, true, 0));
+            Assert.IsFalse(StreetMissionDirector.IsObjectiveComplete(2,
+                target + Vector3.forward * 12.1f, target, true, 0));
+
+            Assert.IsTrue(StreetMissionDirector.IsObjectiveComplete(3, target, target, false, 0));
+            Assert.IsFalse(StreetMissionDirector.IsObjectiveComplete(4, target, target, true, 99));
+        }
     }
 }
