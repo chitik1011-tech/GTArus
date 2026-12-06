@@ -63,14 +63,14 @@ jobs:
           path: app/src/main/assets/street
           key: gtarus-original-assets-v2-${{ runner.os }}-${{ hashFiles('ci/fetch_assets.py', 'ci/fetch_city.py', 'ci/fetch_city_models.py', 'ci/prepare_first_person.py', 'ci/split_skin_palettes.py') }}-${{ github.run_id }}
 
-      - name: Require Unity license for EditMode tests
+      - name: Require Unity Personal license for EditMode tests
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
           if [ -z "$UNITY_LICENSE" ] && { [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; }; then
-            echo "::error::Unity license missing. Add UNITY_LICENSE or UNITY_EMAIL and UNITY_PASSWORD in repository Actions secrets."
+            echo "::error::Unity Personal license missing. Run the 'Unity Personal activation file' workflow, convert the ALF to a ULF using the documented GameCI flow, then add UNITY_LICENSE, UNITY_EMAIL and UNITY_PASSWORD as Actions secrets. Personal activation through the legacy portal is not guaranteed by Unity."
             exit 1
           fi
 
@@ -124,14 +124,14 @@ jobs:
           path: app/src/main/assets/street
           key: gtarus-original-assets-v2-${{ runner.os }}-${{ hashFiles('ci/fetch_assets.py', 'ci/fetch_city.py', 'ci/fetch_city_models.py', 'ci/prepare_first_person.py', 'ci/split_skin_palettes.py') }}-${{ github.run_id }}
 
-      - name: Require Unity license for Android build
+      - name: Require Unity Personal license for Android build
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
           if [ -z "$UNITY_LICENSE" ] && { [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; }; then
-            echo "::error::Unity license missing. Add UNITY_LICENSE or UNITY_EMAIL and UNITY_PASSWORD in repository Actions secrets."
+            echo "::error::Unity Personal license missing. Run the 'Unity Personal activation file' workflow, convert the ALF to a ULF using the documented GameCI flow, then add UNITY_LICENSE, UNITY_EMAIL and UNITY_PASSWORD as Actions secrets. Personal activation through the legacy portal is not guaranteed by Unity."
             exit 1
           fi
 
