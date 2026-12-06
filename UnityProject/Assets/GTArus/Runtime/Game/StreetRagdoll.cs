@@ -52,7 +52,6 @@ namespace GTArus.Game
             for (int i = 0; i < legacyAnimations.Length; i++)
             {
                 legacyWasEnabled[i] = legacyAnimations[i].enabled;
-                legacyAnimations[i].enabled = false;
             }
             for (int i = 0; i < Names.Length; i++)
             {
@@ -68,6 +67,8 @@ namespace GTArus.Game
             }
             for (int i = 0; i < braces.Length; i++)
                 braces[i] = Vector3.Distance(points[Braces[i, 0]], points[Braces[i, 1]]);
+            for (int i = 0; i < legacyAnimations.Length; i++)
+                legacyAnimations[i].enabled = false;
             if (animator != null) animator.enabled = false;
             float modelSpin = spin * .32f;
             for (int i = 0; i < points.Length; i++)
