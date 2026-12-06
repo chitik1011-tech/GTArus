@@ -28,6 +28,7 @@ namespace GTArus.Game
         public bool IsPlayerControlled => playerControlled;
         public float Speed => speed;
         public float MaximumSpeed => maximumSpeed;
+        public float WheelieAngle => wheelieAngle;
         public float Heading => transform.eulerAngles.y;
 
         public void SetMap(StreetMapData city) => map = city;
@@ -178,7 +179,8 @@ namespace GTArus.Game
             if (player == null) return;
             Vector3 impulse = collision.relativeVelocity;
             StreetActor pedestrian = collision.collider.GetComponentInParent<StreetActor>();
-            if (pedestrian != null && impulse.magnitude > 1.8f)
+            bool hitPedestrian = pedestrian != null;
+            if (hitPedestrian && impulse.magnitude > 1.8f)
             {
                 StreetTrafficDirector traffic = FindFirstObjectByType<StreetTrafficDirector>();
                 if (traffic != null) traffic.TryHitWalker(pedestrian, transform.forward * Mathf.Min(3.2f, impulse.magnitude * .48f));
@@ -187,7 +189,9 @@ namespace GTArus.Game
             StreetVehicleController hitVehicle = collision.collider.GetComponentInParent<StreetVehicleController>();
             if (playerControlled)
             {
-                if (scooter && impulse.magnitude > 5f) player.ApplyVehicleImpact(this, impulse);
+                if (scooter && impulse.magnitude > 5f &&
+                    (!hitPedestrian || (speed > 4.1f && wheelieAngle > 28f)))
+                    player.ApplyVehicleImpact(this, impulse);
             }
             else if (hitPlayer && impulse.magnitude > 5f)
             {
