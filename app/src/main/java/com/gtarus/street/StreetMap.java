@@ -104,7 +104,7 @@ final class StreetMap {
  void tile(StreetGame g,int ix,int iz){
   float x=ix*STEP,z=iz*STEP;g.box("687b58",x+24,-.24f,z+24,48,.4f,48);for(int a=0;a<6;a++)for(int b=0;b<6;b++){float tx=x+4+a*8,tz=z+4+b*8;if(inWater(tx,tz))g.box("476d82",tx,-.027f,tz,8,.05f,8);else if(!inGreen(tx,tz)&&!blocked(tx,tz,1)&&onCarriageway(tx,tz,3.8f))g.box("90989a",tx,-.032f,tz,8,.035f,8);}for(int a=0;a<4;a++)for(int b=0;b<4;b++){float tx=x+6+a*12,tz=z+6+b*12;if(inGreen(tx,tz)&&!blocked(tx,tz,1.8f)&&!onCarriageway(tx,tz,2)&&g.rng.nextFloat()<.56f)g.tree(tx,tz,false);}
   Array<Road> rr=roadTiles.get(key(ix,iz));if(rr!=null)for(int i=0;i<rr.size;i++){Road r=rr.get(i);float cx=(r.x+r.u)/2,cz=(r.z+r.v)/2,h=r.heading();
-   g.roadStrip(r.drive?(r.surface.equals("unpaved")||r.surface.equals("dirt")||r.surface.equals("ground")?"897961":"373d43"):"a4a4a0",cx,.025f,cz,r.w,r.len+.25f,h);
+   g.roadStrip(r.drive?(r.surface.equals("unpaved")||r.surface.equals("dirt")||r.surface.equals("ground")?"897961":"373d43"):"a4a4a0",cx,.025f,cz,r.w,r.len+.25f,h);if(r.drive&&inWater(cx,cz))g.mapBridge(r);
    if(r.drive){
     g.roadStrip("a4a4a0",cx,.007f,cz,r.w+1.8f,r.len+.3f,h);
     if(r.w>=5){for(int side=-1;side<=1;side+=2){float t=r.len*.5f,offset=side*(r.w/2+.18f);g.roadStrip("d2cfc3",r.px(t,offset),.075f,r.pz(t,offset),.16f,r.len+.12f,h);}}
