@@ -21,7 +21,8 @@ namespace GTArus.Editor
         public static void ConfigureAndroid()
         {
             const BuildTargetGroup group = BuildTargetGroup.Android;
-            EditorUserBuildSettings.SwitchActiveBuildTarget(group, BuildTarget.Android);
+            // The CI builder selects Android before invoking the build; do not switch
+            // platforms from a preprocess callback.
             PlayerSettings.SetApplicationIdentifier(group, "com.gtarus.street");
             PlayerSettings.SetScriptingBackend(group, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetApiCompatibilityLevel(group, ApiCompatibilityLevel.NET_Standard);
