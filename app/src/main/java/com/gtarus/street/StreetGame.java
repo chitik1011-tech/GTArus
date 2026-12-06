@@ -93,7 +93,7 @@ public final class StreetGame extends ApplicationAdapter {
   float x,z,heading,speed,lane; int type=0; float maxSpeed=8.5f; StreetMap.Road route; float routeT; boolean routeForward; float routeSide; float topple,stuck,prevX,prevZ,prevHeading; boolean scooter,traffic,delivery; StreetExtras.Bike bike; float pedalPhase; Array<ModelInstance> body=new Array<>(); StreetAssets.VehicleMesh detailed;
   Vehicle(float x,float z,float heading,boolean scooter,boolean traffic,String paint){
    this.x=prevX=x;this.z=prevZ=z;this.heading=prevHeading=heading;this.scooter=scooter;this.traffic=traffic;lane=x;
-   detailed=new StreetAssets.VehicleMesh(scooter?assets.scooter:assets.car,paint);maxSpeed=scooter?4.5f:8.5f;
+   detailed=new StreetAssets.VehicleMesh(scooter?assets.scooter:assets.car,paint);maxSpeed=scooter?9.5f:18.0f;
   }
   void draw(float lift,float tilt){
    if(bike!=null){bike.draw(x,lift,z,heading,tilt,this==mounted?rideLean:topple);return;}
@@ -307,8 +307,8 @@ public final class StreetGame extends ApplicationAdapter {
  void realWorld(){
   StreetMap.Road r=city.spawn;float t=city.spawnT,side=city.spawnSide;
   vehicles.add(new Vehicle(r.px(t+2,side),r.pz(t+2,side),r.heading(),true,false,"f4c52a"));
-  for(int i=0;i<26;i++){Vehicle v=new Vehicle(0,0,0,false,true,new String[]{"ad5145","c6c8c4","3d6282","776b55","242c35","789182"}[i%6]);spawnVehicle(v);vehicles.add(v);}
-  for(int i=0;i<76;i++){Walker w=new Walker(0,0,new String[]{"5290bc","d09b57","6b8c5b","ad6680"}[i%4]);spawnWalker(w);walkers.add(w);}
+  for(int i=0;i<34;i++){Vehicle v=new Vehicle(0,0,0,false,true,new String[]{"ad5145","c6c8c4","3d6282","776b55","242c35","789182"}[i%6]);spawnVehicle(v);vehicles.add(v);}
+  for(int i=0;i<100;i++){Walker w=new Walker(0,0,new String[]{"5290bc","d09b57","6b8c5b","ad6680"}[i%4]);spawnWalker(w);walkers.add(w);}
  }
  void initValera(){
   if(city==null)return;
@@ -517,6 +517,10 @@ public final class StreetGame extends ApplicationAdapter {
   }
   return false;
  }
+ boolean vehicleBlocksPlayer(float x,float z){
+  for(Vehicle v:vehicles){float radius=v.scooter?.52f:1.18f;float reach=radius+.35f;if(Vector2.dst2(x,z,v.x,v.z)<reach*reach)return true;}
+  return false;
+ }
  void ride(){
   if(indoors()){say("Exit house first");return;}
   if(!grounded||fallTime>0)return;
@@ -561,13 +565,13 @@ public final class StreetGame extends ApplicationAdapter {
    if(input>.05f&&wobble>0){float a=MathUtils.sin(elapsed*3.1f)*wobble*.72f;float cx=MathUtils.cos(a),sx=MathUtils.sin(a),tx=dx;dx=tx*cx-dz*sx;dz=tx*sx+dz*cx;speed*=.75f;}
    moveX=Arcade.approach(moveX,dx*speed,dt*4);moveZ=Arcade.approach(moveZ,dz*speed,dt*4);
    float actual=Vector2.len(moveX,moveZ);if(actual>1.25f){moveX*=1.25f/actual;moveZ*=1.25f/actual;}
-   if(!blocked(pos.x+moveX*dt,pos.z,.35f))pos.x+=moveX*dt;else moveX=0;
-   if(!blocked(pos.x,pos.z+moveZ*dt,.35f))pos.z+=moveZ*dt;else moveZ=0;
+   if(!blocked(pos.x+moveX*dt,pos.z,.35f)&&!vehicleBlocksPlayer(pos.x+moveX*dt,pos.z))pos.x+=moveX*dt;else moveX=0;
+   if(!blocked(pos.x,pos.z+moveZ*dt,.35f)&&!vehicleBlocksPlayer(pos.x,pos.z+moveZ*dt))pos.z+=moveZ*dt;else moveZ=0;
   }else{
    Vehicle v=mounted;float max=v.maxSpeed;v.pedalPhase+=Math.abs(v.speed)*dt*1.6f;
    rideLean=MathUtils.lerp(rideLean,v.scooter?joyX*Math.min(22,Math.abs(v.speed)*2.1f):0,Math.min(1,dt*8));
    float throttle=gasPointer>=0?1:0;float braking=brakePointer>=0?1:0;float priorSpeed=v.speed;
-   float target=braking>0?0:throttle*max;v.speed=Arcade.approach(Math.max(0,v.speed),target,dt*(braking>0?6:throttle>0?2.1f:1.1f));
+   float target=braking>0?0:throttle*max;v.speed=Arcade.approach(Math.max(0,v.speed),target,dt*(braking>0?8:throttle>0?4.2f:1.6f));
    float oldManual=manualLift;boolean wheelie=v.scooter&&grounded&&v.speed>.75f&&joyY<-.48f;manualLift=Arcade.approach(manualLift,wheelie?MathUtils.lerp(23,43,Arcade.clamp((-joyY-.48f)/.52f,0,1)):0,dt*(wheelie?70:100));if(manualLift>16&&wheelie)manualSeconds+=dt;else if(manualSeconds>0){if(manualSeconds>.5f){int pts=(int)(manualSeconds*120);score+=pts;say("WHEELIE +"+pts);Gdx.app.log("GTArus","WHEELIE_LANDED "+pts);}manualSeconds=0;}if(oldManual<=16&&manualLift>16)Gdx.app.log("GTArus","WHEELIE_ACTIVE");
    v.heading-=joyX*dt*(v.scooter?(manualLift>15?38:65):43)*Arcade.clamp(Math.abs(v.speed)/2,.18f,1)*(v.speed<0?-1:1);
    v.prevX=v.x;v.prevZ=v.z;float nx=v.x+MathUtils.sinDeg(v.heading)*v.speed*dt,nz=v.z+MathUtils.cosDeg(v.heading)*v.speed*dt;
@@ -650,7 +654,7 @@ public final class StreetGame extends ApplicationAdapter {
   }
   if(playerRag!=null&&fallTime>0){avatar.firstPerson(false);playerRag.apply();if(!first)opaque.add(avatar.model);casters.add(avatar.model);}
   else if(mounted==null||mounted.scooter){
-   avatar.firstPerson(first,kickTime>0,first&&mounted==null&&extras!=null&&extras.weapon!=0);
+   avatar.firstPerson(first,first||kickTime>0,first&&mounted==null&&extras!=null&&extras.weapon!=0);
    if(mounted!=null){
     if(mounted.type==0)avatar.ridePose(paused?0:frameDt,grounded?manualLift/43f:.7f,false,0);else avatar.bikePose(paused?0:frameDt,mounted.type,mounted.pedalPhase);
     if(kickTime>0)avatar.kickPose(1-kickTime/.52f,kickSide);
@@ -668,10 +672,11 @@ public final class StreetGame extends ApplicationAdapter {
    float t=beerGesture*beerGesture*(3-2*beerGesture);
    if(towards.len2()>.0001f)axis.lerp(towards.nor(),t).nor();
    // All bottle components share the actual animated hand grip.
-   placeCig(beerBody,hand.cpy().mulAdd(axis,-.035f),axis,.066f,.17f);
-   placeCig(beerLabel,hand.cpy().mulAdd(axis,-.025f),axis,.068f,.085f);
-   placeCig(beerNeck,hand.cpy().mulAdd(axis,.083f),axis,.030f,.075f);
-   opaque.add(beerBody);opaque.add(beerLabel);opaque.add(beerNeck);
+   placeCig(beerBody,hand.cpy().mulAdd(axis,.085f),axis,.052f,.145f);
+   placeCig(beerLabel,hand.cpy().mulAdd(axis,.095f),axis,.053f,.060f);
+   placeCig(beerNeck,hand.cpy().mulAdd(axis,.177f),axis,.024f,.055f);
+   placeCig(beerCap,hand.cpy().mulAdd(axis,.225f),axis,.026f,.018f);
+   opaque.add(beerBody);opaque.add(beerLabel);opaque.add(beerNeck);opaque.add(beerCap);
   }
   if(smoke&&fallTime<=0&&(mounted==null||mounted.scooter)){
    cigHand.set(avatar.propAnchor());
