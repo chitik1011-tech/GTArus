@@ -125,9 +125,12 @@ namespace GTArus.Assets
 
         public void SetAnimationSpeed(float speed)
         {
-            if (Animator != null) Animator.speed = Mathf.Max(0f, speed);
             if (animationGraph.IsValid() && animationGraph.GetRootPlayableCount() > 0)
+            {
+                if (Animator != null) Animator.speed = 1f;
                 animationGraph.GetRootPlayable(0).SetSpeed(Mathf.Max(0f, speed));
+            }
+            else if (Animator != null) Animator.speed = Mathf.Max(0f, speed);
             foreach (Animation legacy in GetComponentsInChildren<Animation>(true))
             {
                 if (legacy.clip == null) continue;
