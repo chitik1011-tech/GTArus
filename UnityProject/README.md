@@ -8,6 +8,9 @@ This directory is the parallel Unity 6 LTS + URP implementation. The existing An
 - URP 17.3.0, Input System 1.14.2, Newtonsoft JSON 3.2.2, glTFast 6.14.1.
 - `GTArus.Map`: parses the original `city.json` schema (road tuple arrays; building/green/water polygon objects), retains local metre coordinates, indexes roads/buildings/areas, queries water/green zones, tests building collision and selects a spawn road.
 - `GTArus.Assets`: explicit catalog for the original GLB character, vehicle and prop IDs, plus an actor adapter for imported Animator states and first-person mesh visibility.
+- `GTArus.Save`: first-run Android bridge reads the existing `street-sandbox-v2` SharedPreferences file and carries over player progress, Valera progression, settings, debt and all `StreetLife` inventory counters. The legacy file is retained.
+- Editor setup tools configure the original Android application ID, IL2CPP ARM64, Vulkan + GLES3, min API 26, target API 35, and generate a URP mobile profile (95 m shadows, two cascades, 2048 main shadow map, 2x MSAA, HDR disabled).
+- `ci/stage_unity_content.py` stages the exact output of the existing asset and Arzamas OSM download pipeline into Unity; it fails rather than staging an empty map or missing required GLBs.
 - Editor tests cover map parsing, collision queries, water/green membership, spawn selection and malformed input.
 
 ## Original content pipeline
