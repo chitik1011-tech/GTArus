@@ -94,6 +94,19 @@ namespace GTArus.Assets
         PlayableGraph animationGraph;
         string currentImportedClip;
         Animation legacyAnimation;
+        readonly Transform[] skeleton = new Transform[20];
+        readonly Quaternion[] restBoneRotations = new Quaternion[20];
+        static readonly string[] BoneNames =
+        {
+            "pelvis","spine_01","spine_02","spine_03","neck_01","head",
+            "clavicle_l","upperarm_l","lowerarm_l","hand_l",
+            "clavicle_r","upperarm_r","lowerarm_r","hand_r",
+            "thigh_l","calf_l","foot_l","thigh_r","calf_r","foot_r"
+        };
+        Transform poseVehicle;
+        Vector3 pelvisRest;
+        float rideCrouch, pedalPhase;
+        int proceduralPose;
 
         public Animator Animator => animator != null ? animator : animator = GetComponentInChildren<Animator>(true);
 
@@ -102,6 +115,7 @@ namespace GTArus.Assets
             if (renderers == null || renderers.Length == 0)
                 renderers = GetComponentsInChildren<Renderer>(true);
             legacyAnimation = GetComponentInChildren<Animation>(true);
+            CacheSkeleton();
             if (importedClips == null || importedClips.Length == 0)
             {
                 var clips = new System.Collections.Generic.List<AnimationClip>();
@@ -129,6 +143,125 @@ namespace GTArus.Assets
             foreach (AnimationClip clip in importedClips)
                 if (clip != null) return PlayImportedClip(clip.name);
             return false;
+        }
+
+        void CacheSkeleton()
+        {
+            for (int i = 0; i < BoneNames.Length; i++)
+            {
+                skeleton[i] = FindBone(transform, BoneNames[i]);
+                if (skeleton[i] != null) restBoneRotations[i] = skeleton[i].localRotation;
+            }
+            if (skeleton[0] != null) pelvisRest = skeleton[0].localPosition;
+        }
+
+        static Transform FindBone(Transform root, string name)
+        {
+            if (string.Equals(root.name, name, StringComparison.OrdinalIgnoreCase)) return root;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform found = FindBone(root.GetChild(i), name);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        public void SetVisible(bool visible)
+        {
+            if (renderers == null || renderers.Length == 0) Awake();
+            foreach (Renderer renderer in renderers)
+                if (renderer != null) renderer.enabled = visible;
+        }
+
+        public void SetRidePose(Transform vehicle, float crouch)
+        {
+            if (vehicle == null) return;
+            if (proceduralPose != 1) PlayBestClip("idle", "stand");
+            proceduralPose = 1;
+            poseVehicle = vehicle;
+            rideCrouch = Mathf.Clamp01(crouch);
+        }
+
+        public void SetBikePose(Transform vehicle, int type, float phase)
+        {
+            if (vehicle == null) return;
+            if (proceduralPose != 2) PlayBestClip("idle", "stand");
+            proceduralPose = 2;
+            poseVehicle = vehicle;
+            pedalPhase = phase;
+            rideCrouch = type;
+        }
+
+        public void ClearProceduralPose()
+        {
+            if (proceduralPose == 0) return;
+            proceduralPose = 0;
+            poseVehicle = null;
+            if (skeleton[0] != null) skeleton[0].localPosition = pelvisRest;
+            for (int i = 0; i < skeleton.Length; i++)
+                if (skeleton[i] != null) skeleton[i].localRotation = restBoneRotations[i];
+        }
+
+        void LateUpdate()
+        {
+            if (proceduralPose == 0 || poseVehicle == null) return;
+            if (skeleton[0] != null)
+                skeleton[0].localPosition = pelvisRest + Vector3.down *
+                    (proceduralPose == 1 ? .08f + rideCrouch * .12f : .18f);
+            if (proceduralPose == 1)
+            {
+                Vector3 leftGrip = poseVehicle.TransformPoint(new Vector3(.35f, .86f, .17f));
+                Vector3 rightGrip = poseVehicle.TransformPoint(new Vector3(-.35f, .86f, .17f));
+                Limb(7, 8, 9, leftGrip, transform.TransformPoint(new Vector3(.35f,.86f,.17f)));
+                Limb(11, 12, 13, rightGrip, transform.TransformPoint(new Vector3(-.35f,.86f,.17f)));
+                Limb(14, 15, 16, poseVehicle.TransformPoint(new Vector3(.045f,.10f,.12f)),
+                    transform.TransformPoint(new Vector3(.13f,.46f,.40f)));
+                Limb(17, 18, 19, poseVehicle.TransformPoint(new Vector3(-.045f,.10f,-.17f)),
+                    transform.TransformPoint(new Vector3(-.13f,.46f,.20f)));
+            }
+            else
+            {
+                Limb(7, 8, 9, poseVehicle.TransformPoint(new Vector3(.25f,1.02f,.56f)),
+                    transform.TransformPoint(new Vector3(.38f,.9f,.24f)));
+                Limb(11, 12, 13, poseVehicle.TransformPoint(new Vector3(-.25f,1.02f,.56f)),
+                    transform.TransformPoint(new Vector3(-.38f,.9f,.24f)));
+                float type = rideCrouch;
+                float py = type == 1 ? .36f + .13f * Mathf.Sin(pedalPhase) : .34f;
+                float pz = type == 1 ? .10f + .13f * Mathf.Cos(pedalPhase) : .02f;
+                Limb(14, 15, 16, poseVehicle.TransformPoint(new Vector3(.15f,py,pz)),
+                    transform.TransformPoint(new Vector3(.22f,.62f,.35f)));
+                Limb(17, 18, 19, poseVehicle.TransformPoint(new Vector3(-.15f,
+                    type == 1 ? .72f-py : py, type == 1 ? .20f-pz : pz)),
+                    transform.TransformPoint(new Vector3(-.22f,.62f,.35f)));
+            }
+        }
+
+        void Limb(int upper, int lower, int end, Vector3 target, Vector3 hint)
+        {
+            Transform a = skeleton[upper], b = skeleton[lower], c = skeleton[end];
+            if (a == null || b == null || c == null) return;
+            Vector3 p = a.position, middle = b.position, tip = c.position;
+            float l1 = Vector3.Distance(p, middle), l2 = Vector3.Distance(middle, tip);
+            if (l1 < .01f || l2 < .01f) return;
+            Vector3 axis = target - p;
+            float d = Mathf.Clamp(axis.magnitude, Mathf.Abs(l1-l2)+.002f, l1+l2-.002f);
+            if (axis.sqrMagnitude < 1e-8f) return;
+            axis.Normalize();
+            Vector3 bend = Vector3.ProjectOnPlane(hint-p, axis);
+            if (bend.sqrMagnitude < 1e-6f) bend = Vector3.forward;
+            bend.Normalize();
+            float along = (l1*l1-l2*l2+d*d)/(2f*d);
+            Vector3 elbow = p + axis*along + bend*Mathf.Sqrt(Mathf.Max(0f,l1*l1-along*along));
+            Aim(a,b,elbow);
+            Aim(b,c,p+axis*d);
+        }
+
+        static void Aim(Transform parent, Transform child, Vector3 target)
+        {
+            Vector3 from = child.position-parent.position;
+            Vector3 to = target-parent.position;
+            if (from.sqrMagnitude < 1e-8f || to.sqrMagnitude < 1e-8f) return;
+            parent.rotation = Quaternion.FromToRotation(from,to) * parent.rotation;
         }
 
         public void SetAnimationSpeed(float speed)
