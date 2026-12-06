@@ -250,7 +250,6 @@ namespace GTArus.Game
             float best = 2.2f * 2.2f;
             foreach (StreetVehicleController vehicle in vehicles)
             {
-                if (vehicle.IsTraffic) continue;
                 float distance = (vehicle.transform.position - transform.position).sqrMagnitude;
                 if (distance < best) { best = distance; nearest = vehicle; }
             }
