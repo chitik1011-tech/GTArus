@@ -73,6 +73,28 @@ final class StreetAssets {
   final Quaternion q=new Quaternion(),pq=new Quaternion(),delta=new Quaternion(); final Vector3 a=new Vector3(),b=new Vector3(),c=new Vector3();
   void tint(float r,float g,float b){for(Material m:model.materials)if(m.id!=null&&(m.id.contains("original top")||m.id.contains("original bottom"))){boolean top=m.id.contains("top");m.set(ColorAttribute.createDiffuse(top?r:.22f,top?g:.26f,top?b:.32f,1));}}
   void older(){tint(.46f,.40f,.48f);for(Material m:model.materials){String id=m.id==null?"":m.id.toLowerCase(Locale.ROOT);if(id.contains("hair")){m.set(ColorAttribute.createDiffuse(.68f,.69f,.70f,1));}}}
+  void skinTone(float tint){
+   for(Material m:model.materials){String id=m.id==null?"":m.id.toLowerCase(Locale.ROOT);
+    if(id.endsWith(".body")||id.endsWith(".low-poly")){ColorAttribute d=(ColorAttribute)m.get(ColorAttribute.Diffuse);Color c=d==null?Color.WHITE.cpy():d.color.cpy();c.mul(tint,tint*.91f,tint*.83f,1);m.set(ColorAttribute.createDiffuse(c));}
+   }
+  }
+  Vector3 riderLocal(float x,float y,float z){return new Vector3(x,y,z).scl(1/asset.scale).add(asset.center.x,asset.bounds.min.y,asset.center.z);}
+  void bikePose(float dt,int type,float phase){
+   pose("idle",dt,false);
+   Node pelvis=model.getNode("pelvis",true);
+   if(pelvis!=null){pelvis.localTransform.getTranslation(a);b.set(0,-.18f,0);if(pelvis.getParent()!=null){pelvis.getParent().globalTransform.getRotation(pq,true).conjugate();b.rot(new Matrix4().set(pq));}a.add(b);pelvis.localTransform.setTranslation(a);pelvis.isAnimated=true;manualPose=true;model.calculateTransforms();}
+   limb("upperarm_l","lowerarm_l","hand_l",riderLocal(.25f,1.02f,.56f),new Vector3(.38f,.9f,.24f));
+   limb("upperarm_r","lowerarm_r","hand_r",riderLocal(-.25f,1.02f,.56f),new Vector3(-.38f,.9f,.24f));
+   float py=type==1?.36f+.13f*MathUtils.sin(phase):.34f,pz=type==1?.10f+.13f*MathUtils.cos(phase):.02f;
+   limb("thigh_l","calf_l","foot_l",riderLocal(.15f,py,pz),new Vector3(.22f,.62f,.35f));
+   limb("thigh_r","calf_r","foot_r",riderLocal(-.15f,type==1?.72f-py:py,type==1?.20f-pz:pz),new Vector3(-.22f,.62f,.35f));
+  }
+  void weaponPose(int kind,float attack){
+   float t=MathUtils.clamp(attack*3,0,1);
+   Vector3 target=kind==1?new Vector3(-.12f,1.37f,.56f-.06f*t):new Vector3(-.28f,1.12f,.33f+.18f*t);
+   limb("upperarm_r","lowerarm_r","hand_r",target,new Vector3(-.36f,1.04f,.25f));
+   aim("hand_r","middle_01_r",joint("hand_r").add(0,.01f,.14f));
+  }
   void punchPose(float time,int hand){float t=1-time/.46f,extension=MathUtils.sin(MathUtils.PI*t);Vector3 right=new Vector3(-.25f,1.27f,.34f),left=new Vector3(.25f,1.27f,.34f);if(hand==0)right.lerp(new Vector3(-.09f,1.42f,.72f),extension);else left.lerp(new Vector3(.09f,1.42f,.72f),extension);limb("upperarm_r","lowerarm_r","hand_r",right,new Vector3(-.39f,1.05f,.24f));limb("upperarm_l","lowerarm_l","hand_l",left,new Vector3(.39f,1.05f,.24f));}
   void pose(String name,float dt,boolean freeze){
    if(manualPose){for(Node n:model.nodes)resetNode(n);model.calculateTransforms();manualPose=false;}
