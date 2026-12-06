@@ -6,6 +6,11 @@ on:
     paths:
       - "UnityProject/**"
       - "ci/stage_unity_content.py"
+      - "ci/fetch_assets.py"
+      - "ci/fetch_city.py"
+      - "ci/fetch_city_models.py"
+      - "ci/prepare_first_person.py"
+      - "ci/split_skin_palettes.py"
       - ".github/workflows/unity-migration.yml"
   pull_request:
     paths:
@@ -24,6 +29,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Restore validated original game assets
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/assets/street
+          key: gtarus-original-assets-v2-${{ runner.os }}-${{ hashFiles('ci/fetch_assets.py', 'ci/fetch_city.py', 'ci/prepare_first_person.py', 'ci/split_skin_palettes.py') }}
 
       - name: Fetch original game content
         run: |
@@ -55,6 +66,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Restore validated original game assets
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/assets/street
+          key: gtarus-original-assets-v2-${{ runner.os }}-${{ hashFiles('ci/fetch_assets.py', 'ci/fetch_city.py', 'ci/prepare_first_person.py', 'ci/split_skin_palettes.py') }}
 
       - name: Fetch and stage original GTArus content
         run: |
