@@ -13,5 +13,15 @@ namespace GTArus.Game.Tests
   [Test] public void WantedStarsAreBounded(){Assert.AreEqual(2,StreetPoliceDirector.AddWantedStars(0,2));Assert.AreEqual(5,StreetPoliceDirector.AddWantedStars(4,3));Assert.AreEqual(0,StreetPoliceDirector.AddWantedStars(0,-1));}
   [Test] public void InteriorDistanceUsesFootprintEdges(){Vector2[] p={new Vector2(0,0),new Vector2(10,0),new Vector2(10,10),new Vector2(0,10)};Assert.AreEqual(1,StreetInteriorSystem.DistanceToFootprintSquared(5,-1,p),.0001f);Assert.AreEqual(0,StreetInteriorSystem.DistanceToFootprintSquared(5,5,p),.0001f);}
   [Test] public void DayNightWindowIsStable(){Assert.IsTrue(StreetDayNightCycle.IsNightHour(2));Assert.IsFalse(StreetDayNightCycle.IsNightHour(12));Assert.IsTrue(StreetDayNightCycle.IsNightHour(21));Assert.IsFalse(StreetDayNightCycle.IsNightHour(18));}
+  [Test] public void ValeraQuestGoalsMatchLegacyFourStageProgression()
+  {
+   Assert.AreEqual(3,StreetValeraDirector.GoalForStage(0));
+   Assert.AreEqual(2,StreetValeraDirector.GoalForStage(1));
+   Assert.AreEqual(3,StreetValeraDirector.GoalForStage(2));
+   Assert.AreEqual(20,StreetValeraDirector.GoalForStage(3));
+   Assert.AreEqual(0,StreetValeraDirector.GoalForStage(4));
+   Assert.AreEqual(0,StreetValeraDirector.GoalForStage(-1));
+  }
+
  }
 }
