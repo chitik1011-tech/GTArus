@@ -116,6 +116,10 @@ namespace GTArus.Assets
                     if (clip != null && clip.name.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) >= 0)
                         return PlayImportedClip(clip.name);
             }
+            // The original libGDX actor falls back to the first animation when a named
+            // locomotion state is absent. Keep that behavior for differently named GLB clips.
+            foreach (AnimationClip clip in importedClips)
+                if (clip != null) return PlayImportedClip(clip.name);
             return false;
         }
 
