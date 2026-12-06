@@ -48,6 +48,10 @@ for name,slug in {
     "bicycle":"city-bicycle-58a2a324",
     "pitbike":"electric-enduro-motorcycle-with-headlight-1e06e209",
     "phone":"open-foldable-phone-c6ae60e7",
+    "knife":"paring-knife-67c4a87f",
+    "soda":"drink-can-330-ml-c5bff6cd",
+    "sofa":"lowline-low-three-seat-sofa-4bb27e8c",
+    "table":"cove-122-walnut-coffee-table-54d12f31",
 }.items():
     try:
         b=get("https://www.innerscene.com/api/library/"+slug+"/download")
@@ -66,3 +70,13 @@ for name,slug in {
     except Exception as exc:
         print("EXTRA_ASSET_UNAVAILABLE",name,exc,flush=True)
 (out/"extra-credits.txt").write_text("CC0: Innerscene City bicycle, Electric enduro motorcycle with headlight, Open foldable phone. https://www.innerscene.com/tools/library")
+
+# CC0 game-only mesh from Quaternius, not a functional weapon design.
+try:
+    b=get("https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/weapons/q-guns50-pistol-1.glb")
+    assert b[:4]==b"glTF" and len(b)==struct.unpack_from("<I",b,8)[0]
+    (out/"pistol.glb").write_bytes(b)
+    print("EXTRA_ASSET_OK pistol",len(b),flush=True)
+except Exception as exc:
+    print("EXTRA_ASSET_UNAVAILABLE pistol",exc,flush=True)
+with (out/"extra-credits.txt").open("a") as f:f.write("\nCC0: Innerscene paring knife, 330ml drink can, Lowline sofa, COVE 122 table; Quaternius 50 lowpoly guns (Touhid-HZ/shooter-asset-library).")
