@@ -19,7 +19,7 @@ final class StreetExtras {
  boolean barReady,restaurantReady,menu;
  int weapon,ammo=24,order,completed;
  float attack,flash;
- StreetGame.Vehicle spawned;
+ StreetGame.Vehicle spawned; ModelInstance courierBox,courierStripe;
  static final String[] ITEMS={"SCOOTER","BICYCLE","PIT BIKE","FISTS","PISTOL","KNIFE","COURIER","CLOSE"};
  StreetExtras(StreetGame game){g=game;}
  boolean findPoint(Vector2 out,float x,float z,float min,float max){
@@ -52,10 +52,10 @@ final class StreetExtras {
    add(scenery,"box","e8c02b",restaurant.x,.7f,restaurant.y,1.15f,1.4f,.64f);
    add(scenery,"box","faf2dd",restaurant.x,1.44f,restaurant.y,1.28f,.12f,.72f);
   }
-  completed=g.prefs.getInteger("courier-completed",0);
+  courierBox=new ModelInstance(g.model("box","f2cb22"));courierStripe=new ModelInstance(g.model("box","3a3b37"));completed=g.prefs.getInteger("courier-completed",0);
  }
  String weaponName(){return weapon==0?"FISTS":weapon==1?"PISTOL "+ammo:"KNIFE";}
- String orderText(){return order==0?"":order==1?"COURIER: collect order":"COURIER: deliver order";}
+ String orderText(){return order==0?"":order==1?"COURIER: ride to orange marker":"COURIER: deliver to green marker";}
  void choose(int i){
   menu=false;
   if(i<3){spawn(i);return;}
@@ -78,7 +78,7 @@ final class StreetExtras {
  }
  void update(float dt){
   attack=Math.max(0,attack-dt);flash=Math.max(0,flash-dt);
-  if(order==1&&g.distance(restaurant.x,restaurant.y)<16){
+  if(order==1&&g.mounted!=null&&g.mounted.scooter&&g.distance(restaurant.x,restaurant.y)<16){
    if(findPoint(destination,restaurant.x,restaurant.y,65,155)){
     order=2;g.say("Order collected / follow green marker");Gdx.app.log("GTArus","COURIER_PICKUP");
    }else{order=0;g.say("No delivery route");}
@@ -115,6 +115,7 @@ final class StreetExtras {
   for(ModelInstance p:scenery){Vector3 v=p.transform.getTranslation(new Vector3());if(g.distance(v.x,v.z)<100*100)g.opaque.add(p);}
   for(int i=0;i<guests.size;i++){Vector2 p=guestPos.get(i);if(g.distance(p.x,p.y)>65*65)continue;StreetAssets.Actor a=guests.get(i);a.pose("idle",g.paused?0:g.frameDt,false);a.asset.place(a.model,p.x,0,p.y,MathUtils.atan2(bar.x-p.x,bar.y-p.y)*MathUtils.radiansToDegrees,0,0);g.opaque.add(a.model);g.casters.add(a.model);}
  }
+ void drawCourier(){if(order!=2||g.fallTime>0||g.first&&g.mounted==null)return;float h=g.mounted!=null?g.mounted.heading:g.facing;Vector3 p=new Vector3(g.pos.x,g.mounted!=null?g.mounted.type==0?1.15f:.99f:1.28f,g.pos.z).mulAdd(new Vector3(MathUtils.sinDeg(h),0,MathUtils.cosDeg(h)),-.36f);courierBox.transform.setToTranslation(p).rotate(Vector3.Y,h).scale(.43f,.43f,.35f);courierStripe.transform.setToTranslation(p.cpy().mulAdd(new Vector3(MathUtils.sinDeg(h),0,MathUtils.cosDeg(h)),-.18f)).rotate(Vector3.Y,h).scale(.38f,.06f,.018f);g.opaque.add(courierBox);g.opaque.add(courierStripe);}
  void drawHeld(){
   if(weapon==0||g.mounted!=null||g.fallTime>0||g.smoke||g.beerTime>0||g.effectTime>0)return;
   g.avatar.weaponPose(weapon,attack);
