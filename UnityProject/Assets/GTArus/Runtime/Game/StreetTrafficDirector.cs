@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using GTArus.Assets;
@@ -55,6 +56,11 @@ namespace GTArus.Game
             if (map == null || assets == null || player == null)
                 throw new System.ArgumentException("Traffic requires the original Arzamas map, asset catalogue and player.");
 
+            StartCoroutine(SpawnOriginalPopulation());
+        }
+
+        IEnumerator SpawnOriginalPopulation()
+        {
             GameObject sedan = assets.Require("sedan");
             for (int i = 0; i < 34; i++)
             {
@@ -72,17 +78,19 @@ namespace GTArus.Game
                 };
                 cars.Add(agent);
                 SpawnCar(agent, true);
+                if ((i + 1) % 4 == 0) yield return null;
             }
 
             for (int i = 0; i < 100; i++)
             {
-                GameObject prefab = (i % 7 == 0 ? assets.Get("woman") : assets.Require("human"));
+                bool womanActor = i % 7 == 0;
+                GameObject prefab = womanActor ? assets.Get("woman") : assets.Require("human");
                 if (prefab == null) prefab = assets.Require("human");
                 GameObject instance = Instantiate(prefab, Vector3.zero, Quaternion.identity, transform);
                 instance.name = "Arzamas_Pedestrian_" + i;
                 StreetActor actor = instance.GetComponent<StreetActor>();
                 if (actor == null) actor = instance.AddComponent<StreetActor>();
-                actor.SetImportedClips(assets.GetActorAnimations(i % 7 == 0));
+                actor.SetImportedClips(assets.GetActorAnimations(womanActor));
                 Color[] shirts = { new Color(.32f,.56f,.78f), new Color(.80f,.58f,.32f),
                                    new Color(.35f,.48f,.31f), new Color(.68f,.40f,.50f) };
                 actor.SetClothingTint(shirts[i % shirts.Length], shirts[(i + 2) % shirts.Length]);
@@ -99,12 +107,13 @@ namespace GTArus.Game
                     Renderers = instance.GetComponentsInChildren<Renderer>(true),
                     Animator = actor.Animator,
                     Collider = pedestrianCollider,
-                    Speed = i % 7 == 0 ? .65f + (float)random.NextDouble() * .22f :
-                                         1.04f + (float)random.NextDouble() * .48f
+                    Speed = womanActor ? .65f + (float)random.NextDouble() * .22f :
+                                          1.04f + (float)random.NextDouble() * .48f
                 };
                 walkers.Add(agent);
                 walkerByActor[actor] = agent;
                 SpawnWalker(agent, true);
+                if ((i + 1) % 8 == 0) yield return null;
             }
             Debug.Log($"GTArus AI ready: {cars.Count} original-model traffic cars, {walkers.Count} skinned pedestrians.");
         }
