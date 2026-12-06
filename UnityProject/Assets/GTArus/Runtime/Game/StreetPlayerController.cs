@@ -218,9 +218,11 @@ namespace GTArus.Game
                 {
                     if (p.x < Screen.width * .42f && p.y < Screen.height * .48f && joystickTouch < 0)
                         joystickTouch = touch.touchId;
-                    else if (p.x > Screen.width - 210f && p.y >= 230f && p.y < 330f)
+                    else if (p.x > Screen.width - 210f &&
+                             p.y > Screen.height - 330f && p.y <= Screen.height - 230f)
                         interactPressed = true;
-                    else if (p.x > Screen.width - 210f && p.y >= 330f && p.y < 430f)
+                    else if (p.x > Screen.width - 210f &&
+                             p.y > Screen.height - 430f && p.y <= Screen.height - 330f)
                         punchPressed = true;
                     else if (p.x > Screen.width - 210f && p.y < 230f)
                     {
