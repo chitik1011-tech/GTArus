@@ -62,6 +62,9 @@ namespace GTArus.Game
             player = root.AddComponent<StreetPlayerController>();
             player.Initialize(mapWorld, data, spawn);
 
+            StreetMissionDirector missions = gameObject.AddComponent<StreetMissionDirector>();
+            missions.Initialize(player, data, spawn);
+
             GameObject cameraObject = new GameObject("GTArus_MainCamera");
             cameraObject.tag = "MainCamera";
             Camera camera = cameraObject.AddComponent<Camera>();
