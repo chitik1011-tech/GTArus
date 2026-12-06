@@ -33,6 +33,21 @@ tap 900 25
 sleep 1
 adb logcat -d -s GTArus:I | grep 'CAMERA_MODE false'
 adb exec-out screencap -p > third-person.png
+# Check the independently animated held objects before movement tests.
+tap 900 95
+sleep 3
+adb logcat -d -s GTArus:I | grep 'SMOKE_MODE true'
+adb exec-out screencap -p > smoking.png
+tap 900 150
+sleep 3
+adb logcat -d -s GTArus:I | grep DRINK_START
+adb exec-out screencap -p > drinking.png
+tap 630 25
+sleep 1
+adb exec-out screencap -p > menu.png
+tap 370 245
+sleep 1
+adb shell pidof com.gtarus.street
 tap 900 400
 sleep 1
 adb logcat -d -s GTArus:I | grep 'RIDE_OK true'
