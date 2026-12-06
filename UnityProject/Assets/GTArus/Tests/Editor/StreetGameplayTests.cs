@@ -70,6 +70,52 @@ namespace GTArus.Game.Tests
         }
 
         [Test]
+        public void OriginalNamedSkeletonCanRagdollAndRestore()
+        {
+            GameObject root = new GameObject("human-ragdoll-test");
+            try
+            {
+                Transform pelvis = Bone(root.transform, "pelvis", Vector3.zero);
+                Transform spine1 = Bone(pelvis, "spine_01", new Vector3(0f,.16f,0f));
+                Transform spine2 = Bone(spine1, "spine_02", new Vector3(0f,.16f,0f));
+                Transform spine3 = Bone(spine2, "spine_03", new Vector3(0f,.16f,0f));
+                Transform neck = Bone(spine3, "neck_01", new Vector3(0f,.12f,0f));
+                Bone(neck, "head", new Vector3(0f,.14f,0f));
+                Transform clavicleL = Bone(spine3, "clavicle_l", new Vector3(.10f,.06f,0f));
+                Transform upperL = Bone(clavicleL, "upperarm_l", new Vector3(.14f,0f,0f));
+                Transform lowerL = Bone(upperL, "lowerarm_l", new Vector3(.20f,0f,0f));
+                Bone(lowerL, "hand_l", new Vector3(.18f,0f,0f));
+                Transform clavicleR = Bone(spine3, "clavicle_r", new Vector3(-.10f,.06f,0f));
+                Transform upperR = Bone(clavicleR, "upperarm_r", new Vector3(-.14f,0f,0f));
+                Transform lowerR = Bone(upperR, "lowerarm_r", new Vector3(-.20f,0f,0f));
+                Bone(lowerR, "hand_r", new Vector3(-.18f,0f,0f));
+                Transform thighL = Bone(pelvis, "thigh_l", new Vector3(.10f,-.08f,0f));
+                Transform calfL = Bone(thighL, "calf_l", new Vector3(0f,-.30f,0f));
+                Bone(calfL, "foot_l", new Vector3(0f,-.28f,.06f));
+                Transform thighR = Bone(pelvis, "thigh_r", new Vector3(-.10f,-.08f,0f));
+                Transform calfR = Bone(thighR, "calf_r", new Vector3(0f,-.30f,0f));
+                Bone(calfR, "foot_r", new Vector3(0f,-.28f,.06f));
+
+                StreetActor actor = root.AddComponent<StreetActor>();
+                Vector3 pelvisBefore = pelvis.localPosition;
+                Assert.IsTrue(StreetRagdoll.TryCreate(actor, null, new Vector3(2f,3f,1f),
+                    .7f, out StreetRagdoll ragdoll));
+                ragdoll.Step(1f / 60f);
+                ragdoll.Restore();
+                Assert.AreEqual(pelvisBefore, pelvis.localPosition);
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        static Transform Bone(Transform parent, string name, Vector3 localPosition)
+        {
+            var bone = new GameObject(name).transform;
+            bone.SetParent(parent, false);
+            bone.localPosition = localPosition;
+            return bone;
+        }
+
+        [Test]
         public void TrafficVehicleSwitchesToKinematicRouteSimulation()
         {
             GameObject car = new GameObject("traffic-test");
