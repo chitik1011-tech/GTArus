@@ -12,7 +12,9 @@ final class StreetMap {
  static final float STEP=48;
  static final class Road {
   float x,z,u,v,w,len,dx,dz; boolean drive; String kind="",surface="";
-  Road(JsonValue a){x=a.getFloat(0);z=a.getFloat(1);u=a.getFloat(2);v=a.getFloat(3);w=a.getFloat(4);drive=a.getInt(5)==1;kind=a.size>6?a.getString(6):"";surface=a.size>7?a.getString(7):"";len=Vector2.dst(x,z,u,v);dx=(u-x)/len;dz=(v-z)/len;}
+  Road(JsonValue a){x=a.getFloat(0);z=a.getFloat(1);u=a.getFloat(2);v=a.getFloat(3);w=a.getFloat(4);drive=a.getInt(5)==1;kind=a.size>6?a.getString(6):"";surface=a.size>7?a.getString(7):"";len=Vector2.dst(x,z,u,v);dx=(u-x)/len;dz=(v-z)/len;
+   // OSM carriageways are often 2-3x wider than the streets in the game. Compress the width above 6.5 m so the city reads as tighter streets.
+   if(drive&&w>6.5f)w=6.5f+(w-6.5f)*.35f;}
   Road(float x,float z,float u,float v,float width){this.x=x;this.z=z;this.u=u;this.v=v;this.w=width;drive=false;kind="sidewalk";len=Vector2.dst(x,z,u,v);dx=(u-x)/len;dz=(v-z)/len;}
   float px(float t,float side){return x+dx*t+dz*side;}
   float pz(float t,float side){return z+dz*t-dx*side;}
@@ -118,15 +120,15 @@ final class StreetMap {
   for(int a=0;a<4;a++)for(int b=0;b<4;b++){
    float tx=x+5+a*12+g.rng.nextFloat()*4,tz=z+5+b*12+g.rng.nextFloat()*4;
    if(inWater(tx,tz)||blocked(tx,tz,2.1f)||onCarriageway(tx,tz,3.8f))continue;
-   if(g.rng.nextFloat()<.24f){g.tree(tx,tz,g.rng.nextFloat()<.2f);}
-   else if(g.rng.nextFloat()<.35f){for(int k=0;k<3;k++)g.part(g.pieces,"sphere",k==1?"70924e":"557a3c",tx+(k-1)*.52f,.45f,tz,.92f,.9f,.85f);}
+   if(g.rng.nextFloat()<.34f){g.tree(tx,tz,g.rng.nextFloat()<.2f);}
+   else if(g.rng.nextFloat()<.45f){for(int k=0;k<3;k++)g.part(g.pieces,"sphere",k==1?"70924e":"557a3c",tx+(k-1)*.52f,.45f,tz,.92f,.9f,.85f);}
    if(inGreen(tx,tz)&&g.rng.nextFloat()<.12f){g.box("745742",tx,.55f,tz,1.8f,.12f,.45f);g.box("745742",tx,.9f,tz+.2f,1.8f,.35f,.08f);g.box("495052",tx-.65f,.26f,tz,.09f,.52f,.35f);g.box("495052",tx+.65f,.26f,tz,.09f,.52f,.35f);}
   }
   Array<Building> bb=buildingTiles.get(key(ix,iz));if(bb!=null)for(int i=0;i<bb.size;i++)g.mapBuilding(bb.get(i));
   if(rr!=null)for(int i=0;i<rr.size;i++){Road r=rr.get(i);if(!r.drive||r.len<15||r.w<6)continue;float t=r.len*.5f,side=r.w/2+1.9f;float tx=r.px(t,side),tz=r.pz(t,side);if(!blocked(tx,tz,.9f)&&Math.abs(tx)<997&&Math.abs(tz)<997){
     if(g.rng.nextFloat()<.40f)g.tree(tx,tz,false);
     else {g.box("4b5559",tx,2.35f,tz,.13f,4.7f,.13f);g.box("72797b",tx,4.72f,tz,.60f,.10f,.25f);g.box("d7d4be",tx,4.64f,tz,.36f,.07f,.15f);}
-    if(g.rng.nextFloat()<.26f){float bx=r.px(t+2,side),bz=r.pz(t+2,side);if(!blocked(bx,bz,.35f)){g.box("494e4f",bx,.34f,bz,.30f,.68f,.30f);g.box("263032",bx,.70f,bz,.34f,.07f,.34f);}}
+    if(g.rng.nextFloat()<.40f){float bx=r.px(t+2,side),bz=r.pz(t+2,side);if(!blocked(bx,bz,.35f)){g.box("494e4f",bx,.34f,bz,.30f,.68f,.30f);g.box("263032",bx,.70f,bz,.34f,.07f,.34f);}}
    }}
  }
 
