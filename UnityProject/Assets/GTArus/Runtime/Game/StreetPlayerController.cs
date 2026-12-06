@@ -28,7 +28,7 @@ namespace GTArus.Game
         Vector2 moveInput;
         float yaw, pitch, fallTimer, saveTimer, messageTimer;
         string message = "Explore Arzamas";
-        int joystickTouch = -1, lookTouch = -1, gasTouch = -1, brakeTouch = -1;
+        int joystickTouch = -1, lookTouch = -1, gasTouch = -1, brakeTouch = -1, runTouch = -1;
         bool jumpPressed, ridePressed, sprintHeld;
         StreetSaveData save;
         StreetRagdoll ragdoll;
@@ -186,8 +186,8 @@ namespace GTArus.Game
                     }
                     else if (p.x > Screen.width * .43f && lookTouch < 0)
                         lookTouch = touch.touchId;
-                    else if (p.x < Screen.width * .55f && p.y > Screen.height * .45f)
-                        sprintHeld = true;
+                    else if (p.x < Screen.width * .55f && p.y > Screen.height * .45f && runTouch < 0)
+                        runTouch = touch.touchId;
                 }
                 if (touch.touchId == joystickTouch)
                 {
@@ -196,6 +196,7 @@ namespace GTArus.Game
                     if (moveInput.magnitude < .13f) moveInput = Vector2.zero;
                     else moveInput = moveInput.normalized * ((moveInput.magnitude - .13f) / .87f);
                 }
+                if (touch.touchId == runTouch) sprintHeld = true;
                 if (touch.touchId == lookTouch && touch.phase == UnityEngine.InputSystem.TouchPhase.Moved)
                 {
                     yaw -= touch.delta.x * .20f;
@@ -208,6 +209,7 @@ namespace GTArus.Game
                     if (touch.touchId == lookTouch) lookTouch = -1;
                     if (touch.touchId == gasTouch) gasTouch = -1;
                     if (touch.touchId == brakeTouch) brakeTouch = -1;
+                    if (touch.touchId == runTouch) runTouch = -1;
                 }
             }
             if (mounted != null)
