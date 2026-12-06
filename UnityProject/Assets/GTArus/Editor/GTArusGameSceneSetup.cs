@@ -30,6 +30,7 @@ namespace GTArus.Editor
             GTArusAndroidBuildSettings.ConfigureAndroid();
             AssetDatabase.Refresh();
 
+            EnsureFolder("Assets/Resources");
             StreetAssetCatalog catalog = CreateOriginalAssetCatalog();
             Material asphalt = CreateMaterial("Asphalt", new Color(.105f, .115f, .12f), .78f);
             Material pavement = CreateMaterial("Pavement", new Color(.43f, .44f, .42f), .42f);
