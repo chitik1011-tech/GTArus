@@ -63,6 +63,7 @@ final class StreetExtras {
   if(i==6){if(order==0){if(!restaurantReady){g.say("Courier station unavailable");return;}order=1;g.say("Courier: orange marker");}else{g.say(orderText());}}
  }
  void spawn(int type){
+  if(type==1&&g.assets.bicycle==null||type==2&&g.assets.pitbike==null){g.say("Model unavailable");return;}
   if(g.fallTime>0||g.mounted!=null){g.say("Dismount before spawning");return;}
   float x=0,z=0;boolean found=false;
   for(int i=0;i<24;i++){float a=g.yaw+i*45,dist=2.2f+(i/8)*.9f;x=g.pos.x+MathUtils.sinDeg(a)*dist;z=g.pos.z+MathUtils.cosDeg(a)*dist;
@@ -124,28 +125,8 @@ final class StreetExtras {
   for(int i=0;i<props.size;i++){ModelInstance m=props.get(i);m.transform.set(base).mul(propLocal.get(i));g.opaque.add(m);}
  }
  static final class Bike {
-  final Array<ModelInstance> parts=new Array<>();final Array<Matrix4> local=new Array<>();
-  final StreetGame g; final int type;
-  Bike(StreetGame game,int t){g=game;type=t;boolean moto=t==2;float axle=moto?.68f:.59f,rad=moto?.36f:.33f,seat=moto?.87f:.91f;String paint=moto?"d65b45":"42a7ae";
-   for(int side:new int[]{-1,1}){
-    float z=side*axle;part("cyl","25282b",0,rad,z,rad*2,moto?.15f:.07f,rad*2,90);part("cyl","a9afb5",0,rad,z,rad*1.52f,moto?.16f:.08f,rad*1.52f,90);
-    part("cyl","41464c",0,rad,z,.13f,.19f,.13f,90);
-   }
-   Vector3 rear=new Vector3(0,rad,-axle),front=new Vector3(0,rad,axle),bottom=new Vector3(0,.35f,-.04f),top=new Vector3(0,seat-.10f,-.16f),steer=new Vector3(0,.84f,.40f);
-   rod(rear,bottom,paint,moto?.085f:.045f);rod(rear,top,paint,.045f);rod(top,bottom,paint,.047f);rod(top,steer,paint,.05f);rod(bottom,steer,paint,.055f);
-   for(int side:new int[]{-1,1})rod(new Vector3(side*.07f,front.y,front.z),new Vector3(side*.07f,.88f,.40f),"aeb5bc",.037f);
-   part("box","25282b",0,seat,-.17f,moto?.23f:.16f,.085f,moto?.47f:.28f,0);
-   rod(new Vector3(0,.84f,.40f),new Vector3(0,1.02f,.46f),"555c64",.04f);rod(new Vector3(-.25f,1.02f,.46f),new Vector3(.25f,1.02f,.46f),"292c30",.035f);
-   if(moto){part("box","555c62",0,.48f,-.03f,.25f,.28f,.32f,0);part("box",paint,0,.76f,.06f,.23f,.23f,.38f,0);part("box",paint,0,.78f,.66f,.22f,.065f,.45f,0);}
-   else{rod(new Vector3(-.18f,.36f,-.04f),new Vector3(.18f,.36f,-.04f),"757c80",.03f);}
-  }
-  void part(String kind,String color,float x,float y,float z,float w,float h,float d,float rz){
-   ModelInstance m=new ModelInstance(g.model(kind,color));parts.add(m);local.add(new Matrix4().setToTranslation(x,y,z).rotate(Vector3.Z,rz).scale(w,h,d));
-  }
-  void rod(Vector3 a,Vector3 b,String color,float width){Vector3 dir=b.cpy().sub(a);float len=dir.len();ModelInstance m=new ModelInstance(g.model("cyl",color));parts.add(m);local.add(new Matrix4().setToTranslation(a.cpy().lerp(b,.5f)).rotate(new Quaternion().setFromCross(Vector3.Y,dir.nor())).scale(width,len,width));}
-  void draw(float x,float y,float z,float heading,float pitch,float roll){
-   Matrix4 base=new Matrix4().setToTranslation(x,y,z).rotate(Vector3.Y,heading).rotate(Vector3.X,pitch).rotate(Vector3.Z,roll);
-   for(int i=0;i<parts.size;i++){ModelInstance m=parts.get(i);m.transform.set(base).mul(local.get(i));g.opaque.add(m);if(g.distance(x,z)<48*48)g.casters.add(m);}
-  }
+  final StreetGame g;final StreetAssets.Asset asset;final StreetAssets.VehicleMesh mesh;
+  Bike(StreetGame game,int t){g=game;asset=t==1?g.assets.bicycle:g.assets.pitbike;mesh=new StreetAssets.VehicleMesh(asset,"ffffff");}
+  void draw(float x,float y,float z,float heading,float pitch,float roll){asset.matrix(mesh.transform,x,y,z,heading,pitch,roll);g.opaque.add(mesh);if(g.distance(x,z)<48*48)g.casters.add(mesh);}
  }
 }
