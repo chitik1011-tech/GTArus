@@ -90,8 +90,42 @@ final class StreetAssets {
    limb("upperarm_l","lowerarm_l","hand_l",l,new Vector3(.35f,.86f,.17f));if(smoking)smokeArm(gesture);else limb("upperarm_r","lowerarm_r","hand_r",r,new Vector3(-.35f,.86f,.17f));
    limb("thigh_l","calf_l","foot_l",new Vector3(.045f,.10f,.12f),new Vector3(.13f,.46f,.40f));limb("thigh_r","calf_r","foot_r",new Vector3(-.045f,.10f,-.17f),new Vector3(-.13f,.46f,.20f));
   }
-  void smokeArm(float gesture){Vector3 target=new Vector3(-.27f,1.21f,.45f).lerp(new Vector3(-.16f,1.37f,.37f),gesture);limb("upperarm_r","lowerarm_r","hand_r",target,new Vector3(-.42f,1.03f,.12f));aim("hand_r","middle_01_r",target.cpy().add(0,.10f,.04f));}
-  
+  // Face landmarks are expressed in the Sam head bone's local coordinates.
+  Vector3 facePoint(boolean nose){
+   Node head=model.getNode("head",true);
+   Vector3 local=nose?new Vector3(0,.015f,.094f):new Vector3(0,-.027f,.079f);
+   return head==null?new Vector3(0,nose?1.635f:1.59f,nose?.148f:.135f):local.mul(head.globalTransform);
+  }
+  Vector3 faceForward(){
+   Node head=model.getNode("head",true);
+   return head==null?new Vector3(0,0,1):new Vector3(0,-.0719f,.9423f).rot(head.globalTransform).nor();
+  }
+  Vector3 mouthWorld(){return facePoint(false).mul(model.transform);}
+  Vector3 forwardWorld(){return faceForward().rot(model.transform).nor();}
+  Vector3 gripLocal(){return joint("hand_r").lerp(joint("middle_01_r"),.35f);}
+  Vector3 fingerLocal(){return joint("index_02_r").lerp(joint("middle_02_r"),.5f);}
+  void faceGesture(int kind,float amount){
+   float t=MathUtils.clamp(amount,0,1);t=t*t*(3-2*t);
+   Vector3 f=faceForward(),face=facePoint(kind==2);
+   Vector3 rest=new Vector3(-.25f,1.15f,.40f);
+   Vector3 contact=face.cpy();
+   if(kind==0)contact.mulAdd(f,.024f);
+   else if(kind==1)contact.mulAdd(f,.07f).add(-.025f,-.115f,0);
+   else contact.mulAdd(f,.065f).add(-.035f,-.025f,0);
+   Vector3 desired=rest.lerp(contact,t);
+   // Solve the held object's grip point, not just the wrist position.
+   Vector3 hint=new Vector3(-.43f,1.03f,.20f);
+   for(int i=0;i<3;i++){
+    Vector3 wrist=joint("hand_r"),anchor=kind==0?fingerLocal():gripLocal();
+    limb("upperarm_r","lowerarm_r","hand_r",wrist.add(desired.cpy().sub(anchor)),hint);
+    Vector3 hand=joint("hand_r");
+    Vector3 direction=kind==1?new Vector3(0,.8f,.25f):kind==2?new Vector3(.35f,.85f,.12f):f.cpy().add(.12f,.18f,0);
+    aim("hand_r","middle_01_r",hand.add(direction.nor().scl(.13f)));
+   }
+  }
+  void smokeArm(float gesture){faceGesture(0,gesture);}
+  void drinkArm(float gesture){faceGesture(1,gesture);}
+
   void kickPose(float gesture,int side){
    float t=MathUtils.sin(MathUtils.PI*MathUtils.clamp(gesture,0,1));
    String suffix=side<0?"_r":"_l";
@@ -99,8 +133,8 @@ final class StreetAssets {
    Vector3 target=foot.cpy().add(side*.46f*t,.24f*t,.32f*t);
    limb("thigh"+suffix,"calf"+suffix,"foot"+suffix,target,hip.cpy().add(side*.42f,-.35f,.48f));
   }
-  Vector3 gripAnchor(){return joint("hand_r").lerp(joint("middle_01_r"),.35f).mul(model.transform);}
-  void effectArm(float gesture){Vector3 target=new Vector3(-.25f,1.14f,.37f).lerp(new Vector3(-.10f,1.48f,.32f),gesture);limb("upperarm_r","lowerarm_r","hand_r",target,new Vector3(-.40f,1.04f,.20f));aim("hand_r","middle_01_r",target.cpy().add(0,.085f,.035f));}
+  Vector3 gripAnchor(){return gripLocal().mul(model.transform);}
+  void effectArm(float gesture){faceGesture(2,gesture);}
   Vector3 propAnchor(){Node index=model.getNode("index_02_r",true),middle=model.getNode("middle_02_r",true);if(index!=null&&middle!=null)return cigaretteAnchor();return joint("hand_r").add(0,0,.045f).mul(model.transform);}
   Vector3 cigaretteAnchor(){Vector3 x=joint("index_02_r"),y=joint("middle_02_r");return x.lerp(y,.5f).mul(model.transform);}
   Vector3 cigaretteDirection(){if(model.getNode("index_03_r",true)==null||model.getNode("index_02_r",true)==null)return new Vector3(0,0,1).rot(model.transform).nor();return joint("index_03_r").sub(joint("index_02_r")).rot(model.transform).nor();}
