@@ -127,9 +127,11 @@ namespace GTArus.Map
                 if (obj == null) throw new FormatException("Invalid building record");
                 var building = new Building(obj);
                 map.Buildings.Add(building);
-                map.Add(map.buildingTiles,
-                    Key(Cell((building.MinX + building.MaxX) * .5f), Cell((building.MinZ + building.MaxZ) * .5f)),
-                    building);
+                // Index every occupied cell, not just the footprint centre: large blocks can
+                // span several 48 m tiles and must remain collidable from every approach.
+                for (int tx = Cell(building.MinX); tx <= Cell(building.MaxX); tx++)
+                    for (int tz = Cell(building.MinZ); tz <= Cell(building.MaxZ); tz++)
+                        map.Add(map.buildingTiles, Key(tx, tz), building);
             }
             map.LoadAreas(root["green"] as JArray, map.GreenAreas, map.greenTiles);
             map.LoadAreas(root["water"] as JArray, map.WaterAreas, map.waterTiles);
@@ -147,10 +149,8 @@ namespace GTArus.Map
             for (int tx = minX; tx <= maxX; tx++)
                 for (int tz = minZ; tz <= maxZ; tz++)
                 {
-                    if (collisionRoadTiles.TryGetValue(Key(tx, tz), out var roads))
-                        foreach (Road road in roads)
-                            if (DistanceToSegmentSquared(x, z, road) < Square(radius + road.Width * .5f))
-                                return true;
+                    // Road surfaces are queried separately by IsOnDriveway. Treating the
+                    // carriageway as a solid obstacle would reject every legal vehicle spawn.
                     if (buildingTiles.TryGetValue(Key(tx, tz), out var buildings))
                         foreach (Building building in buildings)
                             if (x + radius >= building.MinX && x - radius <= building.MaxX &&
