@@ -76,6 +76,7 @@ namespace GTArus.Game
                 instance.name = "Arzamas_Pedestrian_" + i;
                 StreetActor actor = instance.GetComponent<StreetActor>();
                 if (actor == null) actor = instance.AddComponent<StreetActor>();
+                actor.SetImportedClips(assets.GetActorAnimations(i % 7 == 0));
                 Color[] shirts = { new Color(.32f,.56f,.78f), new Color(.80f,.58f,.32f),
                                    new Color(.35f,.48f,.31f), new Color(.68f,.40f,.50f) };
                 actor.SetClothingTint(shirts[i % shirts.Length], shirts[(i + 2) % shirts.Length]);
