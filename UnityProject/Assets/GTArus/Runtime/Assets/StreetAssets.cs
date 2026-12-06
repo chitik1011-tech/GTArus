@@ -170,7 +170,11 @@ namespace GTArus.Assets
         {
             if (renderers == null || renderers.Length == 0) Awake();
             foreach (Renderer renderer in renderers)
-                if (renderer != null) renderer.enabled = visible;
+                if (renderer != null && renderer.enabled != visible) renderer.enabled = visible;
+            Animator target = Animator;
+            if (target != null) target.enabled = visible;
+            foreach (Animation legacy in GetComponentsInChildren<Animation>(true))
+                if (legacy.enabled != visible) legacy.enabled = visible;
         }
 
         public void SetRidePose(Transform vehicle, float crouch)
