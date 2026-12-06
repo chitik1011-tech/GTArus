@@ -1,0 +1,15 @@
+{
+  "name": "GTArus.Game.Tests",
+  "rootNamespace": "GTArus.Game.Tests",
+  "references": ["GTArus.Game", "GTArus.Map"],
+  "includePlatforms": ["Editor"],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": ["UNITY_INCLUDE_TESTS"],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": ["TestAssemblies"]
+}
