@@ -39,6 +39,7 @@ namespace GTArus.Game
         readonly float[] braces = new float[9];
         readonly Animator animator;
         readonly Animation[] legacyAnimations;
+        readonly bool[] legacyWasEnabled;
         bool restored;
 
         StreetRagdoll(StreetActor source, StreetMapData city, Vector3 impulse, float spin)
@@ -47,6 +48,12 @@ namespace GTArus.Game
             map = city;
             animator = source.Animator;
             legacyAnimations = source.GetComponentsInChildren<Animation>(true);
+            legacyWasEnabled = new bool[legacyAnimations.Length];
+            for (int i = 0; i < legacyAnimations.Length; i++)
+            {
+                legacyWasEnabled[i] = legacyAnimations[i].enabled;
+                legacyAnimations[i].enabled = false;
+            }
             for (int i = 0; i < Names.Length; i++)
             {
                 bones[i] = FindDeep(source.transform, Names[i]);
@@ -62,7 +69,6 @@ namespace GTArus.Game
             for (int i = 0; i < braces.Length; i++)
                 braces[i] = Vector3.Distance(points[Braces[i, 0]], points[Braces[i, 1]]);
             if (animator != null) animator.enabled = false;
-            foreach (Animation animation in legacyAnimations) animation.enabled = false;
             float modelSpin = spin * .32f;
             for (int i = 0; i < points.Length; i++)
             {
@@ -167,7 +173,8 @@ namespace GTArus.Game
                 bones[i].localScale = localScale[i];
             }
             if (animator != null) animator.enabled = true;
-            foreach (Animation animation in legacyAnimations) animation.enabled = true;
+            for (int i = 0; i < legacyAnimations.Length; i++)
+                if (legacyAnimations[i] != null) legacyAnimations[i].enabled = legacyWasEnabled[i];
         }
 
         static float Radius(int index)
