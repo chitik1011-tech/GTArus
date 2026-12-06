@@ -6,6 +6,7 @@ on:
     paths:
       - "UnityProject/**"
       - "ci/stage_unity_content.py"
+      - "ci/check_unity_source.py"
       - "ci/fetch_assets.py"
       - "ci/fetch_city.py"
       - "ci/fetch_city_models.py"
@@ -29,8 +30,19 @@ permissions:
   checks: write
 
 jobs:
+  static-analysis:
+    name: License-free Unity source validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install C# parser
+        run: python3 -m pip install --disable-pip-version-check tree-sitter==0.25.2 tree-sitter-c-sharp==0.23.1
+      - name: Validate C# syntax, Assembly Definitions and package references
+        run: python3 ci/check_unity_source.py
+
   unity-editmode:
     name: Unity 6 EditMode tests
+    needs: static-analysis
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
