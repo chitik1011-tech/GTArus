@@ -27,6 +27,7 @@ final class StreetMap {
  final HashMap<Long,Array<Road>> walkTiles=new HashMap<>();
  final String name;
  final HashMap<Long,Array<Building>> buildingTiles=new HashMap<>(), collisionTiles=new HashMap<>();
+ final HashMap<Long,Array<Road>> collisionRoadTiles=new HashMap<>();
  final Array<Road> roads=new Array<>(),driveRoads=new Array<>();
  final HashMap<Long,Array<Road>> junctions=new HashMap<>(),bridgeTiles=new HashMap<>();
  final Array<Road> walkRoads=new Array<>(); final HashMap<Long,Array<Road>> walkJunctions=new HashMap<>();
@@ -37,8 +38,10 @@ final class StreetMap {
  static <T> void add(HashMap<Long,Array<T>> map,long k,T v){Array<T> a=map.get(k);if(a==null){a=new Array<>();map.put(k,a);}a.add(v);}
  StreetMap(){
   JsonValue root=new JsonReader().parse(Gdx.files.internal("street/city.json"));name=root.getString("city","City");
-  for(JsonValue j:root.get("buildings")){Building b=new Building(j);add(buildingTiles,key(cell((b.minX+b.maxX)/2),cell((b.minZ+b.maxZ)/2)),b);for(int x=cell(b.minX-1);x<=cell(b.maxX+1);x++)for(int z=cell(b.minZ-1);z<=cell(b.maxZ+1);z++)add(collisionTiles,key(x,z),b);}
-  for(JsonValue j:root.get("roads")){Road r=new Road(j);if(r.len<.4f)continue;roads.add(r);add(roadTiles,key(cell((r.x+r.u)/2),cell((r.z+r.v)/2)),r);if(r.drive){driveRoads.add(r);add(junctions,point(r.x,r.z),r);add(junctions,point(r.u,r.v),r);if(r.bridge){for(int tx=cell(Math.min(r.x,r.u)-r.w*.5f);tx<=cell(Math.max(r.x,r.u)+r.w*.5f);tx++)for(int tz=cell(Math.min(r.z,r.v)-r.w*.5f);tz<=cell(Math.max(r.z,r.v)+r.w*.5f);tz++)add(bridgeTiles,key(tx,tz),r);}}else{addWalk(r);}}
+  Array<Building> pendingBuildings=new Array<>();for(JsonValue j:root.get("buildings"))pendingBuildings.add(new Building(j));
+  for(JsonValue j:root.get("roads")){Road r=new Road(j);if(r.len<.4f)continue;roads.add(r);add(roadTiles,key(cell((r.x+r.u)/2),cell((r.z+r.v)/2)),r);if(r.drive){driveRoads.add(r);add(junctions,point(r.x,r.z),r);add(junctions,point(r.u,r.v),r);for(int tx=cell(Math.min(r.x,r.u)-r.w*.5f-3);tx<=cell(Math.max(r.x,r.u)+r.w*.5f+3);tx++)for(int tz=cell(Math.min(r.z,r.v)-r.w*.5f-3);tz<=cell(Math.max(r.z,r.v)+r.w*.5f+3);tz++)add(collisionRoadTiles,key(tx,tz),r);if(r.bridge){for(int tx=cell(Math.min(r.x,r.u)-r.w*.5f);tx<=cell(Math.max(r.x,r.u)+r.w*.5f);tx++)for(int tz=cell(Math.min(r.z,r.v)-r.w*.5f);tz<=cell(Math.max(r.z,r.v)+r.w*.5f);tz++)add(bridgeTiles,key(tx,tz),r);}}else{addWalk(r);}}
+  // Reject footprints that overlap a carriageway/sidewalk corridor or another building.
+  for(Building b:pendingBuildings){if(intersectsRoad(b)||overlapsBuilding(b))continue;add(buildingTiles,key(cell((b.minX+b.maxX)/2),cell((b.minZ+b.maxZ)/2)),b);for(int x=cell(b.minX-1);x<=cell(b.maxX+1);x++)for(int z=cell(b.minZ-1);z<=cell(b.maxZ+1);z++)add(collisionTiles,key(x,z),b);}
   loadAreas(root.get("green"),greenTiles);loadAreas(root.get("water"),waterTiles);
   for(Road r:driveRoads)for(int side=-1;side<=1;side+=2){
    if(r.len<3.0f)continue;float offset=side*(r.w/2+1.15f),trim=Math.min(1.0f,r.len*.15f);
@@ -77,6 +80,13 @@ final class StreetMap {
    }if(inside)return true;
   }return false;
  }
+ static boolean pointInPolygon(float[] p,float x,float z){boolean inside=false;for(int i=0,j=p.length-2;i<p.length;j=i,i+=2){float ax=p[j],az=p[j+1],bx=p[i],bz=p[i+1];if((az>z)!=(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)inside=!inside;}return inside;}
+ static float pointSegmentDistance2(float x,float z,float ax,float az,float bx,float bz){float dx=bx-ax,dz=bz-az,den=dx*dx+dz*dz,t=den>0?MathUtils.clamp(((x-ax)*dx+(z-az)*dz)/den,0,1):0,px=ax+dx*t,pz=az+dz*t;return (x-px)*(x-px)+(z-pz)*(z-pz);}
+ static float orient(float ax,float az,float bx,float bz,float cx,float cz){return (bx-ax)*(cz-az)-(bz-az)*(cx-ax);}
+ static boolean segmentsCross(float ax,float az,float bx,float bz,float cx,float cz,float dx,float dz){float a=orient(ax,az,bx,bz,cx,cz),b=orient(ax,az,bx,bz,dx,dz),c=orient(cx,cz,dx,dz,ax,az),d=orient(cx,cz,dx,dz,bx,bz);return ((a<=0&&b>=0)||(a>=0&&b<=0))&&((c<=0&&d>=0)||(c>=0&&d<=0));}
+ static float segmentDistance2(float ax,float az,float bx,float bz,float cx,float cz,float dx,float dz){if(segmentsCross(ax,az,bx,bz,cx,cz,dx,dz))return 0;return Math.min(Math.min(pointSegmentDistance2(ax,az,cx,cz,dx,dz),pointSegmentDistance2(bx,bz,cx,cz,dx,dz)),Math.min(pointSegmentDistance2(cx,cz,ax,az,bx,bz),pointSegmentDistance2(dx,dz,ax,az,bx,bz)));}
+ boolean intersectsRoad(Building b){int minX=cell(b.minX-4),maxX=cell(b.maxX+4),minZ=cell(b.minZ-4),maxZ=cell(b.maxZ+4);IdentityHashMap<Road,Boolean> seen=new IdentityHashMap<>();for(int tx=minX;tx<=maxX;tx++)for(int tz=minZ;tz<=maxZ;tz++){Array<Road> list=collisionRoadTiles.get(key(tx,tz));if(list==null)continue;for(Road r:list){if(seen.put(r,Boolean.TRUE)!=null)continue;float margin=r.w*.5f+2.15f;if(b.maxX<Math.min(r.x,r.u)-margin||b.minX>Math.max(r.x,r.u)+margin||b.maxZ<Math.min(r.z,r.v)-margin||b.minZ>Math.max(r.z,r.v)+margin)continue;float limit=margin*margin;for(int i=0,j=b.p.length-2;i<b.p.length;j=i,i+=2){if(segmentDistance2(b.p[j],b.p[j+1],b.p[i],b.p[i+1],r.x,r.z,r.u,r.v)<=limit)return true;}if(pointInPolygon(b.p,r.x,r.z)||pointInPolygon(b.p,r.u,r.v))return true;}}return false;}
+ boolean overlapsBuilding(Building b){int minX=cell(b.minX),maxX=cell(b.maxX),minZ=cell(b.minZ),maxZ=cell(b.maxZ);IdentityHashMap<Building,Boolean> seen=new IdentityHashMap<>();for(int tx=minX;tx<=maxX;tx++)for(int tz=minZ;tz<=maxZ;tz++){Array<Building> list=collisionTiles.get(key(tx,tz));if(list==null)continue;for(Building other:list){if(seen.put(other,Boolean.TRUE)!=null)continue;if(b.maxX<=other.minX+.08f||b.minX>=other.maxX-.08f||b.maxZ<=other.minZ+.08f||b.minZ>=other.maxZ-.08f)continue;for(int i=0,j=b.p.length-2;i<b.p.length;j=i,i+=2)if(pointInPolygon(other.p,b.p[i],b.p[i+1]))return true;for(int i=0,j=other.p.length-2;i<other.p.length;j=i,i+=2)if(pointInPolygon(b.p,other.p[i],other.p[i+1]))return true;for(int i=0,j=b.p.length-2;i<b.p.length;j=i,i+=2)for(int k=0,l=other.p.length-2;k<other.p.length;l=k,k+=2)if(segmentsCross(b.p[j],b.p[j+1],b.p[i],b.p[i+1],other.p[l],other.p[l+1],other.p[k],other.p[k+1]))return true;}}return false;}
  Road nearby(Random rng,float x,float z,float radius){
   for(int i=0;i<80;i++){Road r=driveRoads.get(rng.nextInt(driveRoads.size));float dx=(r.x+r.u)/2-x,dz=(r.z+r.v)/2-z;if(dx*dx+dz*dz<radius*radius&&r.w>=4)return r;}
   Road best=spawn;float d=Float.MAX_VALUE;for(Road r:driveRoads){float dd=Vector2.dst2(x,z,r.x,r.z);if(dd<d){best=r;d=dd;}}return best;
