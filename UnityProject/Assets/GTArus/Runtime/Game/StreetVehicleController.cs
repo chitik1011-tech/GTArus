@@ -105,11 +105,12 @@ namespace GTArus.Game
             StreetPlayerController player = FindFirstObjectByType<StreetPlayerController>();
             if (player == null) return;
             Vector3 impulse = collision.relativeVelocity;
+            bool hitPlayer = collision.collider.GetComponentInParent<StreetPlayerController>() != null;
             if (playerControlled)
             {
                 if (impulse.magnitude > 5f) player.ApplyVehicleImpact(this, impulse);
             }
-            else if (impulse.magnitude > 5f)
+            else if (hitPlayer && impulse.magnitude > 5f)
             {
                 player.ApplyImpact(impulse);
             }
