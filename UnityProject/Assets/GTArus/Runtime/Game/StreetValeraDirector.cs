@@ -98,11 +98,14 @@ namespace GTArus.Game
             if (Stage == 3) SpawnTokens();
         }
 
+        List<StreetMapData.Road> QuestRoads()
+            => map.WalkRoads.Count > 0 ? map.WalkRoads : map.DriveRoads;
+
         void SpawnDeliveryScooters()
         {
             int required = Mathf.Max(0, 2 - Progress);
-            StreetMapData.Road[] roads = map.WalkRoads.ToArray();
-            if (roads.Length == 0) roads = map.DriveRoads.ToArray();
+            StreetMapData.Road[] roads = QuestRoads().ToArray();
+            if (roads.Length == 0) return;
             for (int i = 0; i < required; i++)
             {
                 bool placed = false;
@@ -131,15 +134,16 @@ namespace GTArus.Game
         void SpawnTokens()
         {
             ClearTokens();
-            if (map.WalkRoads.Count == 0) return;
+            List<StreetMapData.Road> roads = QuestRoads();
+            if (roads.Count == 0) return;
             int remaining = Mathf.Max(0, 20 - Progress);
             for (int i = 0; i < remaining; i++)
             {
                 bool placed = false;
                 for (int attempt = 0; attempt < 100 && !placed; attempt++)
                 {
-                    int index = (i * 97 + attempt * 31) % map.WalkRoads.Count;
-                    StreetMapData.Road road = map.WalkRoads[index];
+                    int index = (i * 97 + attempt * 31) % roads.Count;
+                    StreetMapData.Road road = roads[index];
                     float distance = Mathf.Repeat(i * 13.37f + attempt * 7.19f, Mathf.Max(1f, road.Length));
                     Vector3 point = road.Point(distance, 0f);
                     if (!map.IsWalkable(point.x, point.z) ||
