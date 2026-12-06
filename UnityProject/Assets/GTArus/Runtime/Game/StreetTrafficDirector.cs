@@ -17,6 +17,7 @@ namespace GTArus.Game
             public StreetMapData.Road Road;
             public float Distance, Side, Speed;
             public bool Forward;
+            public Renderer[] Renderers;
         }
 
         sealed class WalkerAgent
@@ -26,6 +27,8 @@ namespace GTArus.Game
             public StreetMapData.Road Road;
             public float Distance, Speed, Wait;
             public bool Forward;
+            public Renderer[] Renderers;
+            public Animator Animator;
         }
 
         readonly List<CarAgent> cars = new List<CarAgent>(34);
@@ -56,7 +59,11 @@ namespace GTArus.Game
                 if (controller == null) controller = instance.AddComponent<StreetVehicleController>();
                 controller.Initialize(false, true, 5.2f);
                 controller.SetTrafficKinematic(true);
-                var agent = new CarAgent { Vehicle = controller };
+                var agent = new CarAgent
+                {
+                    Vehicle = controller,
+                    Renderers = instance.GetComponentsInChildren<Renderer>(true)
+                };
                 cars.Add(agent);
                 SpawnCar(agent, true);
             }
@@ -77,6 +84,8 @@ namespace GTArus.Game
                 {
                     Root = instance,
                     Actor = actor,
+                    Renderers = instance.GetComponentsInChildren<Renderer>(true),
+                    Animator = actor.Animator,
                     Speed = i % 7 == 0 ? .65f + (float)random.NextDouble() * .22f :
                                          1.04f + (float)random.NextDouble() * .48f
                 };
@@ -249,17 +258,16 @@ namespace GTArus.Game
                 if (walker.Road == null) continue;
                 float distance = (walker.Root.transform.position - origin).sqrMagnitude;
                 bool visible = distance < 125f * 125f;
-                foreach (Renderer renderer in walker.Root.GetComponentsInChildren<Renderer>(true))
-                    if (renderer.enabled != visible) renderer.enabled = visible;
-                Animator animator = walker.Actor.Animator;
-                if (animator != null) animator.enabled = distance < 65f * 65f;
+                foreach (Renderer renderer in walker.Renderers)
+                    if (renderer != null && renderer.enabled != visible) renderer.enabled = visible;
+                if (walker.Animator != null) walker.Animator.enabled = distance < 65f * 65f;
             }
             foreach (CarAgent car in cars)
             {
                 if (car.Road == null) continue;
                 bool visible = (car.Vehicle.transform.position - origin).sqrMagnitude < 190f * 190f;
-                foreach (Renderer renderer in car.Vehicle.GetComponentsInChildren<Renderer>(true))
-                    if (renderer.enabled != visible) renderer.enabled = visible;
+                foreach (Renderer renderer in car.Renderers)
+                    if (renderer != null && renderer.enabled != visible) renderer.enabled = visible;
             }
         }
     }
