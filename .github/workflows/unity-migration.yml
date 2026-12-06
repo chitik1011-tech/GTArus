@@ -7,6 +7,7 @@ on:
       - "UnityProject/**"
       - "ci/stage_unity_content.py"
       - "ci/check_unity_source.py"
+      - "ci/UNITY_CLOUD_WORKSTATION.md"
       - "ci/fetch_assets.py"
       - "ci/fetch_city.py"
       - "ci/fetch_city_models.py"
