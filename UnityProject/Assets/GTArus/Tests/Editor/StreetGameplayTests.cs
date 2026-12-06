@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using UnityEngine;
+using GTArus.Map;
 
 namespace GTArus.Game.Tests
 {
@@ -67,6 +68,27 @@ namespace GTArus.Game.Tests
                 Assert.AreEqual(12.5f, controller.MaximumSpeed, .0001f);
             }
             finally { Object.DestroyImmediate(pitbike); }
+        }
+
+        [Test]
+        public void ArzamasRoadGraphFindsConnectedSegmentsForTrafficAndMinimap()
+        {
+            const string json = @"{
+              ""city"":""Arzamas"",
+              ""roads"":[[0,0,10,0,5,1],[10,0,20,0,5,1]],
+              ""buildings"":[],
+              ""green"":[],
+              ""water"":[]
+            }";
+            StreetMapData map = StreetMapData.Parse(json);
+            Assert.AreEqual(2, map.DriveRoads.Count);
+            Assert.AreEqual(2, new System.Collections.Generic.List<StreetMapData.Road>(
+                map.NearbyDriveRoads(5f, 0f, 12f)).Count);
+            bool nextForward;
+            StreetMapData.Road next = map.FindConnectedRoad(map.DriveRoads[0], true, true, out nextForward);
+            Assert.AreSame(map.DriveRoads[1], next);
+            Assert.IsTrue(nextForward);
+            Assert.Greater(map.WalkRoads.Count, 0);
         }
 
         [Test]
