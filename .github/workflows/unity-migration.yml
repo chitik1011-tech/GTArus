@@ -1,0 +1,177 @@
+name: Unity migration tests
+
+on:
+  push:
+    branches: [migration/unity6-urp]
+    paths:
+      - "UnityProject/**"
+      - "ci/stage_unity_content.py"
+      - "ci/check_unity_source.py"
+      - "ci/UNITY_CLOUD_WORKSTATION.md"
+      - "ci/fetch_assets.py"
+      - "ci/fetch_city.py"
+      - "ci/fetch_city_models.py"
+      - "ci/prepare_first_person.py"
+      - "ci/split_skin_palettes.py"
+      - ".github/workflows/unity-migration.yml"
+  pull_request:
+    paths:
+      - "UnityProject/**"
+      - "ci/stage_unity_content.py"
+      - "ci/check_unity_source.py"
+      - "ci/fetch_assets.py"
+      - "ci/fetch_city.py"
+      - "ci/fetch_city_models.py"
+      - "ci/prepare_first_person.py"
+      - "ci/split_skin_palettes.py"
+      - ".github/workflows/unity-migration.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  static-analysis:
+    name: License-free Unity source validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install C# parser
+        run: python3 -m pip install --disable-pip-version-check tree-sitter==0.25.2 tree-sitter-c-sharp==0.23.1
+      - name: Validate C# syntax, Assembly Definitions and package references
+        run: python3 ci/check_unity_source.py
+
+  unity-editmode:
+    name: Unity 6 EditMode tests
+    needs: static-analysis
+    runs-on: ubuntu-latest
+    outputs:
+      license_ready: ${{ steps.license.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore validated original game assets
+        uses: actions/cache/restore@v4
+        with:
+          path: app/src/main/assets/street
+          key: gtarus-original-assets-v2-${{ runner.os }}-${{ hashFiles('ci/fetch_assets.py', 'ci/fetch_city.py', 'ci/fetch_city_models.py', 'ci/prepare_first_person.py', 'ci/split_skin_palettes.py') }}-${{ github.run_id }}
+          restore-keys: |
+            gtarus-original-assets-v2-${{ runner.os }}-${{ hashFiles('ci/fetch_assets.py', 'ci/fetch_city.py', 'ci/fetch_city_models.py', 'ci/prepare_first_person.py', 'ci/split_skin_palettes.py') }}-
+
+      - name: Validate asset preparation scripts
+        run: python3 -m py_compile ci/fetch_assets.py ci/fetch_city.py ci/fetch_city_models.py ci/prepare_first_person.py ci/split_skin_palettes.py ci/stage_unity_content.py
+
+      - name: Fetch original game content
+        run: |
+          python3 ci/fetch_assets.py
+          python3 ci/prepare_first_person.py
+          python3 ci/split_skin_palettes.py
+          python3 ci/split_skin_palettes.py woman
+          python3 ci/fetch_city.py
+          python3 ci/fetch_city_models.py
+          python3 ci/stage_unity_content.py
+
+      - name: Save validated original assets for the APK job
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: app/src/main/assets/street
+          key: gtarus-original-assets-v2-${{ runner.os }}-${{ hashFiles('ci/fetch_assets.py', 'ci/fetch_city.py', 'ci/fetch_city_models.py', 'ci/prepare_first_person.py', 'ci/split_skin_palettes.py') }}-${{ github.run_id }}
+
+      - name: Check Unity Personal license availability
+        id: license
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -n "$UNITY_LICENSE" ] && [ -n "$UNITY_EMAIL" ] && [ -n "$UNITY_PASSWORD" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "Unity Personal credentials found; EditMode tests are enabled."
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Unity Personal credentials are not configured. License-free validation and asset staging completed; Unity tests and APK build will be skipped."
+          fi
+
+      - name: Run Unity EditMode tests
+        if: steps.license.outputs.ready == 'true'
+        uses: game-ci/unity-test-runner@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          projectPath: UnityProject
+          unityVersion: 6000.3.0f1
+          testMode: EditMode
+          artifactsPath: artifacts
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+          checkName: Unity 6 EditMode tests
+
+  unity-android-arm64:
+    name: Unity 6 Android ARM64 APK
+    needs: unity-editmode
+    if: needs.unity-editmode.outputs.license_ready == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore validated original game assets
+        uses: actions/cache/restore@v4
+        with:
+          path: app/src/main/assets/street
+          key: gtarus-original-assets-v2-${{ runner.os }}-${{ hashFiles('ci/fetch_assets.py', 'ci/fetch_city.py', 'ci/fetch_city_models.py', 'ci/prepare_first_person.py', 'ci/split_skin_palettes.py') }}-${{ github.run_id }}
+          restore-keys: |
+            gtarus-original-assets-v2-${{ runner.os }}-${{ hashFiles('ci/fetch_assets.py', 'ci/fetch_city.py', 'ci/fetch_city_models.py', 'ci/prepare_first_person.py', 'ci/split_skin_palettes.py') }}-
+
+      - name: Validate asset preparation scripts
+        run: python3 -m py_compile ci/fetch_assets.py ci/fetch_city.py ci/fetch_city_models.py ci/prepare_first_person.py ci/split_skin_palettes.py ci/stage_unity_content.py
+
+      - name: Fetch and stage original GTArus content
+        run: |
+          python3 ci/fetch_assets.py
+          python3 ci/prepare_first_person.py
+          python3 ci/split_skin_palettes.py
+          python3 ci/split_skin_palettes.py woman
+          python3 ci/fetch_city.py
+          python3 ci/fetch_city_models.py
+          python3 ci/stage_unity_content.py
+
+      - name: Save validated original assets
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: app/src/main/assets/street
+          key: gtarus-original-assets-v2-${{ runner.os }}-${{ hashFiles('ci/fetch_assets.py', 'ci/fetch_city.py', 'ci/fetch_city_models.py', 'ci/prepare_first_person.py', 'ci/split_skin_palettes.py') }}-${{ github.run_id }}
+
+      - name: Build playable Unity Android ARM64 APK
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          projectPath: UnityProject
+          unityVersion: 6000.3.0f1
+          targetPlatform: Android
+          buildMethod: GTArus.Editor.GTArusGameSceneSetup.BuildAndroid
+          androidAppBundle: false
+          buildName: GTArus
+
+      - name: Verify APK exists and is non-empty
+        shell: bash
+        run: |
+          test -s UnityProject/Build/GTArus-ARM64.apk
+          file UnityProject/Build/GTArus-ARM64.apk
+          sha256sum UnityProject/Build/GTArus-ARM64.apk
+
+      - name: Upload verified ARM64 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GTArus-Unity6-ARM64
+          path: UnityProject/Build/GTArus-ARM64.apk
+          if-no-files-found: error
+          retention-days: 14

@@ -2,7 +2,11 @@
 import copy,json,pathlib,struct,sys
 p=pathlib.Path("app/src/main/assets/street/"+(sys.argv[1] if len(sys.argv)>1 else "human")+".glb")
 b=p.read_bytes();size,=struct.unpack_from("<I",b,12)
-d=json.loads(b[20:20+size]);blob=bytearray(b[28+size:])
+d=json.loads(b[20:20+size])
+if d.get("asset",{}).get("extras",{}).get("gtarusMobileSkinPalettes"):
+    print("MOBILE_BONE_PALETTES_ALREADY_SPLIT",sys.argv[1] if len(sys.argv)>1 else "human")
+    raise SystemExit(0)
+blob=bytearray(b[28+size:])
 original_skins=copy.deepcopy(d["skins"]);d["skins"]=[]
 formats={5120:"b",5121:"B",5122:"h",5123:"H",5125:"I",5126:"f"}
 sizes={"SCALAR":1,"VEC2":2,"VEC3":3,"VEC4":4,"MAT4":16}
@@ -83,6 +87,7 @@ for ni,node in enumerate(nodes):
         n["mesh"]=mi;n["skin"]=si
 assert max(len(s["joints"]) for s in d["skins"])<=24
 while len(blob)%4:blob.append(0)
+d.setdefault("asset",{}).setdefault("extras",{})["gtarusMobileSkinPalettes"]=True
 d["buffers"][0]["byteLength"]=len(blob)
 j=json.dumps(d,separators=(",",":")).encode();j+=b" "*((-len(j))%4)
 p.write_bytes(struct.pack("<4sII",b"glTF",2,28+len(j)+len(blob))+struct.pack("<I4s",len(j),b"JSON")+j+struct.pack("<I4s",len(blob),b"BIN\0")+blob)
