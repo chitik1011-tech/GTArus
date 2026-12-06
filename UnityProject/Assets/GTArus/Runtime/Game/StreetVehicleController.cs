@@ -91,8 +91,8 @@ namespace GTArus.Game
             Quaternion rotation = Quaternion.Euler(0f, heading, 0f);
             if (body.isKinematic)
             {
-                body.MovePosition(position);
-                body.MoveRotation(rotation);
+                body.position = position;
+                body.rotation = rotation;
             }
             else
             {
