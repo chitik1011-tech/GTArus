@@ -36,6 +36,7 @@ namespace GTArus.Save
         public int Snacks;
         public int Sodas;
         public bool StarterVapeInitialized;
+        public int CourierCompleted;
 
         public static StreetSaveData Load()
         {
@@ -88,6 +89,7 @@ namespace GTArus.Save
             PlayerPrefs.SetInt(Prefix + "snacks", Snacks);
             PlayerPrefs.SetInt(Prefix + "sodas", Sodas);
             PlayerPrefs.SetInt(Prefix + "starterVapeInitialized", StarterVapeInitialized ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "courierCompleted", CourierCompleted);
         }
 
         static StreetSaveData LoadUnity()
@@ -116,7 +118,8 @@ namespace GTArus.Save
                 Tokens = PlayerPrefs.GetInt(Prefix + "tokens", 0),
                 Snacks = PlayerPrefs.GetInt(Prefix + "snacks", 0),
                 Sodas = PlayerPrefs.GetInt(Prefix + "sodas", 0),
-                StarterVapeInitialized = PlayerPrefs.GetInt(Prefix + "starterVapeInitialized", 0) != 0
+                StarterVapeInitialized = PlayerPrefs.GetInt(Prefix + "starterVapeInitialized", 0) != 0,
+                CourierCompleted = PlayerPrefs.GetInt(Prefix + "courierCompleted", 0)
             };
         }
     }
@@ -155,7 +158,8 @@ namespace GTArus.Save
                     Tokens = prefs.Call<int>("getInt", "tokens14", 0),
                     Snacks = prefs.Call<int>("getInt", "snacks14", 0),
                     Sodas = prefs.Call<int>("getInt", "sodas15", 0),
-                    StarterVapeInitialized = prefs.Call<bool>("getBoolean", "starter-vape16", false)
+                    StarterVapeInitialized = prefs.Call<bool>("getBoolean", "starter-vape16", false),
+                    CourierCompleted = prefs.Call<int>("getInt", "courier-completed", 0)
                 };
                 // Match StreetLife's one-time starter item migration exactly.
                 if (!data.StarterVapeInitialized)
