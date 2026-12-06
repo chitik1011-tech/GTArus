@@ -150,6 +150,52 @@ namespace GTArus.Map
             return map;
         }
 
+        public Road FindNearestRoad(float x, float z, bool driveOnly, float maxDistance)
+        {
+            float best = maxDistance * maxDistance;
+            Road selected = null;
+            List<Road> source = driveOnly ? DriveRoads : WalkRoads;
+            foreach (Road road in source)
+            {
+                float t = Mathf.Clamp((x - road.X) * road.Dx + (z - road.Z) * road.Dz, 0f, road.Length);
+                Vector3 point = road.Point(t, 0f);
+                float dx = point.x - x, dz = point.z - z, distance = dx * dx + dz * dz;
+                if (distance < best) { best = distance; selected = road; }
+            }
+            return selected;
+        }
+
+        public Road FindConnectedRoad(Road current, bool forward, bool driveOnly, out bool nextForward)
+        {
+            nextForward = !forward;
+            if (current == null) return null;
+            Vector2 endpoint = forward ? new Vector2(current.U, current.V) : new Vector2(current.X, current.Z);
+            List<Road> source = driveOnly ? DriveRoads : WalkRoads;
+            Road best = current;
+            float bestDistance = 1.6f * 1.6f;
+            bool bestForward = !forward;
+            foreach (Road candidate in source)
+            {
+                if (candidate == current) continue;
+                float sx = candidate.X - endpoint.x, sz = candidate.Z - endpoint.y;
+                float startDistance = sx * sx + sz * sz;
+                if (startDistance < bestDistance)
+                { bestDistance = startDistance; best = candidate; bestForward = true; }
+                float ex = candidate.U - endpoint.x, ez = candidate.V - endpoint.y;
+                float endDistance = ex * ex + ez * ez;
+                if (endDistance < bestDistance)
+                { bestDistance = endDistance; best = candidate; bestForward = false; }
+            }
+            nextForward = bestForward;
+            return best;
+        }
+
+        public Vector3 GetSpawnPosition(float lateralOffset = 0f)
+        {
+            if (SpawnRoad == null) return Vector3.zero;
+            return SpawnRoad.Point(SpawnDistance, SpawnSide + lateralOffset);
+        }
+
         public bool IsInWater(float x, float z) => IsInWater(x, z, 0f);
         public bool IsInWater(float x, float z, float radius) => AreaIntersectsCircle(waterTiles, x, z, radius);
         public bool IsInGreenArea(float x, float z) => ContainsAny(greenTiles, x, z);
