@@ -163,7 +163,7 @@ namespace GTArus.Editor
         public static void BuildAndroid()
         {
             CreatePlayableScene();
-            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
+            // game-ci selects Android before calling this method; avoid a target switch/domain reload here.
             EditorUserBuildSettings.buildAppBundle = false;
             Directory.CreateDirectory("Build");
             string[] scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
