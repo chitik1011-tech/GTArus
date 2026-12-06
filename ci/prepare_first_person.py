@@ -4,6 +4,9 @@ p=pathlib.Path("app/src/main/assets/street/human.glb")
 b=p.read_bytes()
 size,=struct.unpack_from("<I",b,12)
 d=json.loads(b[20:20+size])
+if d.get("asset",{}).get("extras",{}).get("gtarusFirstPersonPrepared"):
+    print("FIRST_PERSON_ALREADY_PREPARED")
+    raise SystemExit(0)
 blob=bytearray(b[28+size:])
 assert len(d["skins"])==1
 joints=d["skins"][0]["joints"]
@@ -55,6 +58,7 @@ for ni,node in enumerate(nodes):
                 if ni in scene.get("nodes",[]):scene["nodes"].append(idx)
 assert totals["FP_"]>500 and totals["FP_LEG_"]>100,totals
 while len(blob)%4:blob.append(0)
+d.setdefault("asset",{}).setdefault("extras",{})["gtarusFirstPersonPrepared"]=True
 d["buffers"][0]["byteLength"]=len(blob)
 j=json.dumps(d,separators=(",",":")).encode()
 j+=b" "*((-len(j))%4)
