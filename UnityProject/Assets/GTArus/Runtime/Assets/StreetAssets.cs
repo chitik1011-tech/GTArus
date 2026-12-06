@@ -1,0 +1,131 @@
+using System;
+using UnityEngine;
+
+namespace GTArus.Assets
+{
+    /// <summary>
+    /// Explicit catalogue for the original GTArus GLB content. Prefabs are populated
+    /// from the same GLB files fetched by ci/fetch_assets.py; missing content is an
+    /// error, never replaced with a generated cube or another vehicle.
+    /// </summary>
+    [CreateAssetMenu(menuName = "GTArus/Asset Catalog", fileName = "GTArusAssetCatalog")]
+    public sealed class StreetAssetCatalog : ScriptableObject
+    {
+        [Header("Original characters")]
+        public GameObject human;
+        public GameObject woman;
+
+        [Header("Original transport")]
+        public GameObject scooter;
+        public GameObject sedan;
+        public GameObject bicycle;
+        public GameObject pitbike;
+
+        [Header("Original props")]
+        public GameObject phone;
+        public GameObject pistol;
+        public GameObject knife;
+        public GameObject soda;
+        public GameObject sofa;
+        public GameObject table;
+        public GameObject towerA;
+        public GameObject towerB;
+        public GameObject suburbanHouse;
+        public GameObject riverBridge;
+
+        public GameObject Require(string assetId)
+        {
+            GameObject value = Get(assetId);
+            if (value == null)
+                throw new InvalidOperationException("Required original GTArus asset is not assigned: " + assetId);
+            return value;
+        }
+
+        public GameObject Get(string assetId)
+        {
+            switch ((assetId ?? string.Empty).ToLowerInvariant())
+            {
+                case "human": return human;
+                case "woman": return woman;
+                case "scooter": return scooter;
+                case "sedan": return sedan;
+                case "bicycle": return bicycle;
+                case "pitbike": return pitbike;
+                case "phone": return phone;
+                case "pistol": return pistol;
+                case "knife": return knife;
+                case "soda": return soda;
+                case "sofa": return sofa;
+                case "table": return table;
+                case "tower_a": return towerA;
+                case "tower_b": return towerB;
+                case "house_suburban": return suburbanHouse;
+                case "river_bridge": return riverBridge;
+                default: throw new ArgumentOutOfRangeException(nameof(assetId), assetId, "Unknown GTArus asset id");
+            }
+        }
+
+        public GameObject InstantiateRequired(string assetId, Vector3 position, Quaternion rotation, Transform parent = null)
+        {
+            GameObject prefab = Require(assetId);
+            return Instantiate(prefab, position, rotation, parent);
+        }
+    }
+
+    /// <summary>
+    /// Runtime animation and first-person visibility adapter for imported skinned GLB actors.
+    /// Animator state names are supplied by the imported controller; no synthetic clips are added.
+    /// </summary>
+    public sealed class StreetActor : MonoBehaviour
+    {
+        [SerializeField] Animator animator;
+        [SerializeField] Renderer[] renderers;
+
+        public Animator Animator => animator != null ? animator : animator = GetComponentInChildren<Animator>(true);
+
+        void Awake()
+        {
+            if (renderers == null || renderers.Length == 0)
+                renderers = GetComponentsInChildren<Renderer>(true);
+        }
+
+        public bool PlayState(string stateName, float crossFadeSeconds = .12f, int layer = 0)
+        {
+            Animator target = Animator;
+            if (target == null || target.runtimeAnimatorController == null) return false;
+            int hash = Animator.StringToHash(stateName);
+            if (!target.HasState(layer, hash)) return false;
+            target.CrossFadeInFixedTime(hash, Mathf.Max(0f, crossFadeSeconds), layer);
+            return true;
+        }
+
+        public void SetFirstPersonParts(bool enabled, bool showLegs = false, bool hideArms = false)
+        {
+            if (renderers == null) Awake();
+            foreach (Renderer renderer in renderers)
+            {
+                string id = renderer.name ?? string.Empty;
+                bool firstPerson = id.StartsWith("FP_", StringComparison.Ordinal);
+                bool leg = id.StartsWith("FP_LEG_", StringComparison.Ordinal);
+                bool phone = id.StartsWith("Phone", StringComparison.Ordinal);
+                renderer.enabled = !phone && (enabled == firstPerson) && (!leg || showLegs) &&
+                                   !(hideArms && firstPerson && !leg);
+            }
+        }
+
+        public void SetClothingTint(Color top, Color bottom)
+        {
+            if (renderers == null) Awake();
+            foreach (Renderer renderer in renderers)
+            {
+                foreach (Material material in renderer.sharedMaterials)
+                {
+                    if (material == null) continue;
+                    string id = material.name.ToLowerInvariant();
+                    if (id.Contains("original top")) material.SetColor("_BaseColor", top);
+                    else if (id.Contains("original bottom")) material.SetColor("_BaseColor", bottom);
+                }
+            }
+        }
+    }
+}
