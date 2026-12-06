@@ -1,8 +1,12 @@
 {
   "name": "GTArus.Editor",
   "rootNamespace": "GTArus.Editor",
-  "references": [],
-  "includePlatforms": ["Editor"],
+  "references": [
+    "Unity.RenderPipelines.Universal.Runtime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
   "overrideReferences": false,
