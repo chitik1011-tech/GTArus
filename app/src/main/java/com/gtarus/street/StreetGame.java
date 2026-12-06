@@ -483,6 +483,11 @@ public final class StreetGame extends ApplicationAdapter {
   StreetAssets.Asset asset=null;
   if(b.h>25)asset=((Math.abs((int)(b.minX*7+b.minZ*3))&1)==0?assets.towerA:assets.towerB);
   else if(b.h<6.5f&&(b.kind.equals("house")||b.kind.equals("detached")||b.kind.equals("residential")))asset=assets.house;
+  if(asset==assets.house&&city!=null){
+   float nearest=Float.MAX_VALUE,rx=cx,rz=cz;
+   for(StreetMap.Road road:city.driveRoads){float t=MathUtils.clamp((cx-road.x)*road.dx+(cz-road.z)*road.dz,0,road.len),x=road.px(t,0),z=road.pz(t,0),dist=Vector2.dst(cx,cz,x,z);if(dist<nearest){nearest=dist;rx=x;rz=z;}}
+   if(nearest>8&&nearest<22){float shift=Math.min(2.4f,nearest-7);cx+=(rx-cx)/nearest*shift;cz+=(rz-cz)/nearest*shift;}
+  }
   if(asset!=null){
    ModelInstance inst=asset.instance();asset.place(inst,cx,0,cz,0,0,0);
    float modelW=Math.max(.1f,asset.dim.x*asset.scale),modelD=Math.max(.1f,asset.dim.z*asset.scale);
