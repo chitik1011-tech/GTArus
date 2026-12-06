@@ -102,6 +102,8 @@ namespace GTArus.Game
 
         void SpawnCar(CarAgent agent, bool initial)
         {
+            agent.Vehicle.gameObject.SetActive(true);
+            if (map.DriveRoads.Count == 0) throw new System.InvalidOperationException("Arzamas map has no drivable roads.");
             for (int attempt = 0; attempt < 50; attempt++)
             {
                 StreetMapData.Road road = map.DriveRoads[random.Next(map.DriveRoads.Count)];
@@ -132,6 +134,7 @@ namespace GTArus.Game
 
         void SpawnWalker(WalkerAgent agent, bool initial)
         {
+            agent.Root.SetActive(true);
             for (int attempt = 0; attempt < 70; attempt++)
             {
                 if (map.WalkRoads.Count == 0) break;
