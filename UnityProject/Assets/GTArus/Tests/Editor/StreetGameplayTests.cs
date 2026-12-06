@@ -42,6 +42,34 @@ namespace GTArus.Game.Tests
         }
 
         [Test]
+        public void BicycleAndPitbikeUseSeparateMassAndDriveProfiles()
+        {
+            GameObject bicycle = new GameObject("bicycle-test");
+            try
+            {
+                bicycle.AddComponent<Rigidbody>();
+                StreetVehicleController controller = bicycle.AddComponent<StreetVehicleController>();
+                controller.Initialize(StreetVehicleKind.Bicycle, false, 6.5f);
+                Assert.AreEqual(StreetVehicleKind.Bicycle, controller.Kind);
+                Assert.AreEqual(18f, bicycle.GetComponent<Rigidbody>().mass, .001f);
+                Assert.AreEqual(6.5f, controller.MaximumSpeed, .0001f);
+            }
+            finally { Object.DestroyImmediate(bicycle); }
+
+            GameObject pitbike = new GameObject("pitbike-test");
+            try
+            {
+                pitbike.AddComponent<Rigidbody>();
+                StreetVehicleController controller = pitbike.AddComponent<StreetVehicleController>();
+                controller.Initialize(StreetVehicleKind.Pitbike, false, 12.5f);
+                Assert.IsTrue(controller.IsMotorcycle);
+                Assert.AreEqual(110f, pitbike.GetComponent<Rigidbody>().mass, .001f);
+                Assert.AreEqual(12.5f, controller.MaximumSpeed, .0001f);
+            }
+            finally { Object.DestroyImmediate(pitbike); }
+        }
+
+        [Test]
         public void TrafficVehicleSwitchesToKinematicRouteSimulation()
         {
             GameObject car = new GameObject("traffic-test");
