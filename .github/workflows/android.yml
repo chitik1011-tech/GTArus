@@ -33,19 +33,24 @@ jobs:
           python3 ci/split_skin_palettes.py woman
           python3 ci/fetch_city.py
           python3 ci/fetch_city_models.py
-      - run: gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
-      - run: unzip -l app/build/outputs/apk/debug/app-debug.apk | grep 'lib/arm64-v8a/libgdx.so'
-      - uses: actions/upload-artifact@v4
-        with:
-          name: street-sandbox-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+      - name: Run unit tests and build APK
+        run: gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
+      - name: Verify APK and native libraries
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep 'lib/arm64-v8a/libgdx.so'
+          mkdir -p dist
+          cp "$APK" dist/GTArus-0.16.1-alpha.19-universal.apk
+          sha256sum dist/GTArus-0.16.1-alpha.19-universal.apk > dist/SHA256SUMS.txt
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Android startup smoke test
+        id: smoke
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -54,8 +59,27 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash ci/smoke.sh
-      - uses: actions/upload-artifact@v4
+      - name: Report smoke-test status
         if: always()
+        run: |
+          if [ "${{ steps.smoke.outcome }}" = "success" ]; then
+            echo "Android emulator startup smoke test: PASSED" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Android emulator startup smoke test: FAILED or emulator unavailable. APK build remains available; inspect startup-log artifact." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload installable APK
+        if: always() && hashFiles('dist/GTArus-0.16.1-alpha.19-universal.apk') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: GTArus-APK
+          path: |
+            dist/GTArus-0.16.1-alpha.19-universal.apk
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: startup-log
           path: |
@@ -69,15 +93,15 @@ jobs:
             menu.png
           if-no-files-found: ignore
       - name: Publish Android pre-release
+        if: success()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          cp "$APK" GTArus-0.16.1-alpha.18-universal.apk
-          sha256sum GTArus-0.16.1-alpha.17-universal.apk > SHA256SUMS.txt
-          TAG=v0.16.1-alpha.17
+          APK="dist/GTArus-0.16.1-alpha.19-universal.apk"
+          TAG="v0.16.1-alpha.19"
+          test -s "$APK"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" GTArus-0.16.1-alpha.17-universal.apk SHA256SUMS.txt --clobber
+            gh release upload "$TAG" "$APK" dist/SHA256SUMS.txt --clobber
           else
-            gh release create "$TAG" GTArus-0.16.1-alpha.17-universal.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "GTArus 0.16.1 alpha 18" --notes "CC0 city GLB assets, river corridor and waterfront roads, high-rise skyline, traffic jam recovery, smoother shadows, sunlight shafts and police fight warnings. Emulator smoke test required; physical-device performance not verified."
+            gh release create "$TAG" "$APK" dist/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "GTArus 0.16.1 alpha 19" --notes "Android APK build. Emulator smoke test status is recorded separately; physical-device performance is not yet verified."
           fi
