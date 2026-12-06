@@ -78,7 +78,7 @@ namespace GTArus.Game
                 };
                 cars.Add(agent);
                 SpawnCar(agent, true);
-                if ((i + 1) % 4 == 0) yield return null;
+                if ((i + 1) % 2 == 0) yield return null;
             }
 
             for (int i = 0; i < 100; i++)
@@ -113,7 +113,7 @@ namespace GTArus.Game
                 walkers.Add(agent);
                 walkerByActor[actor] = agent;
                 SpawnWalker(agent, true);
-                if ((i + 1) % 8 == 0) yield return null;
+                if ((i + 1) % 4 == 0) yield return null;
             }
             Debug.Log($"GTArus AI ready: {cars.Count} original-model traffic cars, {walkers.Count} skinned pedestrians.");
         }
