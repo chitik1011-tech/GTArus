@@ -120,7 +120,11 @@ namespace GTArus.Assets
         {
             if (Animator != null) Animator.speed = Mathf.Max(0f, speed);
             foreach (Animation legacy in GetComponentsInChildren<Animation>(true))
-                legacy[legacy.clip != null ? legacy.clip.name : string.Empty]?.speed = speed;
+            {
+                if (legacy.clip == null) continue;
+                AnimationState state = legacy[legacy.clip.name];
+                if (state != null) state.speed = speed;
+            }
         }
 
         /// <summary>Plays a clip imported directly from the original animated GLB, without requiring a replacement controller.</summary>
