@@ -54,10 +54,14 @@ for name,slug in {"asphalt":"asphalt_01","pavement":"concrete_pavement_02","bric
 import io, zipfile
 for name,asset in {"facade_glass":"Facade020C","facade_stone":"Facade006","facade_residential":"Facade010"}.items():
     try:
+        target=out/(name+".jpg")
+        if target.exists() and target.read_bytes()[:2]==b"\\xff\\xd8":
+            print("TEXTURE_CACHE_HIT",name,target.stat().st_size,flush=True)
+            continue
         raw=get("https://ambientcg.com/get?file="+asset+"_1K-JPG.zip")
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
             fn=next(n for n in z.namelist() if n.lower().endswith("_color.jpg"))
-            (out/(name+".jpg")).write_bytes(z.read(fn))
+            target.write_bytes(z.read(fn))
             print(name,len(z.read(fn)),flush=True)
     except Exception as e:
         print("Facade texture fallback:",name,e,flush=True)
