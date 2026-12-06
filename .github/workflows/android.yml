@@ -72,11 +72,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
-          cp "$APK" GTArus-0.15.0-alpha.15-universal.apk
-          sha256sum GTArus-0.15.0-alpha.15-universal.apk > SHA256SUMS.txt
-          TAG=v0.15.0-alpha.15
+          cp "$APK" GTArus-0.16.0-alpha.16-universal.apk
+          sha256sum GTArus-0.16.0-alpha.16-universal.apk > SHA256SUMS.txt
+          TAG=v0.16.0-alpha.16
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" GTArus-0.15.0-alpha.15-universal.apk SHA256SUMS.txt --clobber
+            gh release upload "$TAG" GTArus-0.16.0-alpha.16-universal.apk SHA256SUMS.txt --clobber
           else
-            gh release create "$TAG" GTArus-0.15.0-alpha.15-universal.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "GTArus 0.15.0 alpha 15" --notes "Reduced vehicle speed, contact-based collisions, shared house interior, downloaded game prop meshes and snack/drink inventory. Emulator interaction smoke test passed; physical-device performance not verified."
+            gh release create "$TAG" GTArus-0.16.0-alpha.16-universal.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "GTArus 0.16.0 alpha 16" --notes "Daytime facade fix, real-sized held props, modal HUD separation, tighter contact, spit animation and starter cosmetic inventory item. Emulator interaction smoke test passed; physical-device performance not verified."
           fi
