@@ -65,6 +65,9 @@ namespace GTArus.Game
             StreetMissionDirector missions = gameObject.AddComponent<StreetMissionDirector>();
             missions.Initialize(player, data, spawn);
 
+            StreetValeraDirector valera = gameObject.AddComponent<StreetValeraDirector>();
+            valera.Initialize(player, data, assets);
+
             StreetPoliceDirector police = gameObject.AddComponent<StreetPoliceDirector>();
             police.Initialize(player, data, assets);
             StreetLifeSystem life = gameObject.AddComponent<StreetLifeSystem>();
