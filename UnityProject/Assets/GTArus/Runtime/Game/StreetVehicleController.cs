@@ -13,7 +13,7 @@ namespace GTArus.Game
         [SerializeField] float braking = 8f;
         Rigidbody body;
         float steer, throttle, brake, speed, leanInput, wheelieAngle, wheelieTime;
-        bool playerControlled, airborne, pendingScooterHop;
+        bool playerControlled, airborne, pendingScooterHop, hopHasLeftGround;
         public event Action<int> ScooterTrickLanded;
 
         public bool IsScooter => scooter;
@@ -62,6 +62,7 @@ namespace GTArus.Game
             body.AddForce(Vector3.up * (body.mass * 5.5f), ForceMode.Impulse);
             airborne = true;
             pendingScooterHop = true;
+            hopHasLeftGround = false;
             return true;
         }
 
@@ -72,7 +73,7 @@ namespace GTArus.Game
             steer = throttle = brake = leanInput = 0f;
             if (body == null) body = GetComponent<Rigidbody>();
             body.isKinematic = false;
-            if (!value) body.velocity = Vector3.zero;
+            if (!value) { body.velocity = Vector3.zero; wheelieAngle = wheelieTime = 0f; airborne = pendingScooterHop = hopHasLeftGround = false; }
         }
 
         void FixedUpdate()
@@ -102,11 +103,13 @@ namespace GTArus.Game
                 wheelieTime = 0f;
             }
             body.MoveRotation(Quaternion.Euler(-wheelieAngle, body.rotation.eulerAngles.y + yaw, 0f));
-            if (airborne && grounded)
+            if (pendingScooterHop && !grounded) hopHasLeftGround = true;
+            if (airborne && grounded && (!pendingScooterHop || hopHasLeftGround))
             {
                 airborne = false;
                 if (pendingScooterHop) ScooterTrickLanded?.Invoke(100);
                 pendingScooterHop = false;
+                hopHasLeftGround = false;
             }
             else if (!grounded) airborne = true;
             if (planar.sqrMagnitude < .04f && throttle <= 0f) body.velocity = new Vector3(0f, body.velocity.y, 0f);
