@@ -79,8 +79,6 @@ namespace GTArus.Game
             if (ridePressed) { ridePressed = false; ToggleVehicle(); }
             if (mounted != null)
             {
-                transform.position = mounted.transform.position;
-                transform.rotation = mounted.transform.rotation;
                 if (lookTouch < 0)
                     yaw = Mathf.LerpAngle(yaw, mounted.Heading, 1f - Mathf.Exp(-6.5f * dt));
                 if (jumpPressed) { mounted.TryHop(); jumpPressed = false; }
