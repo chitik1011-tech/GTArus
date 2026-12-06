@@ -12,7 +12,7 @@ final class StreetMap {
  static final float STEP=48;
  static final class Road {
   float x,z,u,v,w,len,dx,dz; boolean drive; String kind="",surface="";
-  Road(JsonValue a){x=a.getFloat(0);z=a.getFloat(1);u=a.getFloat(2);v=a.getFloat(3);w=a.getFloat(4);drive=a.getInt(5)==1;kind=a.size>6?a.getString(6):"";surface=a.size>7?a.getString(7):"";len=Vector2.dst(x,z,u,v);dx=(u-x)/len;dz=(v-z)/len;}
+  Road(JsonValue a){x=a.getFloat(0);z=a.getFloat(1);u=a.getFloat(2);v=a.getFloat(3);w=a.getFloat(4);drive=a.getInt(5)==1;if(drive)w=Math.max(3.0f,w*.82f);kind=a.size>6?a.getString(6):"";surface=a.size>7?a.getString(7):"";len=Vector2.dst(x,z,u,v);dx=(u-x)/len;dz=(v-z)/len;}
   Road(float x,float z,float u,float v,float width){this.x=x;this.z=z;this.u=u;this.v=v;this.w=width;drive=false;kind="sidewalk";len=Vector2.dst(x,z,u,v);dx=(u-x)/len;dz=(v-z)/len;}
   float px(float t,float side){return x+dx*t+dz*side;}
   float pz(float t,float side){return z+dz*t-dx*side;}
@@ -106,7 +106,7 @@ final class StreetMap {
   Array<Road> rr=roadTiles.get(key(ix,iz));if(rr!=null)for(int i=0;i<rr.size;i++){Road r=rr.get(i);float cx=(r.x+r.u)/2,cz=(r.z+r.v)/2,h=r.heading();
    g.roadStrip(r.drive?(r.surface.equals("unpaved")||r.surface.equals("dirt")||r.surface.equals("ground")?"897961":"373d43"):"a4a4a0",cx,.025f,cz,r.w,r.len+.25f,h);
    if(r.drive){
-    g.roadStrip("a4a4a0",cx,.007f,cz,r.w+2.6f,r.len+.3f,h);
+    g.roadStrip("a4a4a0",cx,.007f,cz,r.w+1.8f,r.len+.3f,h);
     if(r.w>=5){for(int side=-1;side<=1;side+=2){float t=r.len*.5f,offset=side*(r.w/2+.18f);g.roadStrip("d2cfc3",r.px(t,offset),.075f,r.pz(t,offset),.16f,r.len+.12f,h);}}
     if(r.w>=7.4f&&!r.kind.equals("service"))for(float t=2;t<r.len-1;t+=6)g.roadStrip("e9dbc1",r.px(t,0),.095f,r.pz(t,0),.10f,Math.min(2.6f,r.len-t),h);
     if(r.w>=7&&r.len>12&&junctions.get(point(r.u,r.v))!=null&&junctions.get(point(r.u,r.v)).size>=3){
