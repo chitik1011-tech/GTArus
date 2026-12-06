@@ -141,8 +141,10 @@ namespace GTArus.Assets
             else if (Animator != null) Animator.speed = Mathf.Max(0f, speed);
             foreach (Animation legacy in GetComponentsInChildren<Animation>(true))
             {
-                if (legacy.clip == null) continue;
-                AnimationState state = legacy[legacy.clip.name];
+                string clipName = !string.IsNullOrEmpty(currentImportedClip)
+                    ? currentImportedClip : legacy.clip != null ? legacy.clip.name : null;
+                if (string.IsNullOrEmpty(clipName)) continue;
+                AnimationState state = legacy[clipName];
                 if (state != null) state.speed = speed;
             }
         }
@@ -218,7 +220,8 @@ namespace GTArus.Assets
         {
             if (clips == null || clips.Length == 0) return;
             importedClips = clips;
-            if (Animator == null) animator = gameObject.AddComponent<Animator>();
+            if (Animator == null && GetComponentInChildren<Animation>(true) == null)
+                animator = gameObject.AddComponent<Animator>();
         }
 
         public void SetClothingTint(Color top, Color bottom)
