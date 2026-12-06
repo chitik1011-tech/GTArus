@@ -48,3 +48,49 @@ jobs:
           artifactsPath: artifacts
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           checkName: Unity 6 EditMode tests
+
+  unity-android-arm64:
+    name: Unity 6 Android ARM64 APK
+    needs: unity-editmode
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch and stage original GTArus content
+        run: |
+          python3 ci/fetch_assets.py
+          python3 ci/prepare_first_person.py
+          python3 ci/split_skin_palettes.py
+          python3 ci/split_skin_palettes.py woman
+          python3 ci/fetch_city.py
+          python3 ci/fetch_city_models.py
+          python3 ci/stage_unity_content.py
+
+      - name: Build playable Unity Android ARM64 APK
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: UnityProject
+          unityVersion: 6000.3.0f1
+          targetPlatform: Android
+          buildMethod: GTArus.Editor.GTArusGameSceneSetup.BuildAndroid
+          androidAppBundle: false
+          buildName: GTArus
+
+      - name: Verify APK exists and is non-empty
+        shell: bash
+        run: |
+          test -s UnityProject/Build/GTArus-ARM64.apk
+          file UnityProject/Build/GTArus-ARM64.apk
+          sha256sum UnityProject/Build/GTArus-ARM64.apk
+
+      - name: Upload verified ARM64 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GTArus-Unity6-ARM64
+          path: UnityProject/Build/GTArus-ARM64.apk
+          if-no-files-found: error
+          retention-days: 14
