@@ -38,7 +38,7 @@ A local Unity **Editor is not required** to activate the CI license. GameCI v4's
 2. Sign in with your Unity account.
 3. In Unity Hub, open **Preferences/Settings → Licenses → Add → Get a free Personal license** and complete activation.
 4. Confirm the file exists:
-   - Windows: `C:\\ProgramData\\Unity\\Unity_lic.ulf`
+   - Windows: `C:\ProgramData\Unity\Unity_lic.ulf`
    - macOS: `/Library/Application Support/Unity/Unity_lic.ulf`
    - Linux: `~/.local/share/unity3d/Unity/Unity_lic.ulf`
 5. Add the full contents of that `.ulf` file to repository Actions secret `UNITY_LICENSE`; add `UNITY_EMAIL` and `UNITY_PASSWORD` as secrets. Never commit the license file or send it in chat.
