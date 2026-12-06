@@ -177,6 +177,12 @@ namespace GTArus.Game
             StreetPlayerController player = FindFirstObjectByType<StreetPlayerController>();
             if (player == null) return;
             Vector3 impulse = collision.relativeVelocity;
+            StreetActor pedestrian = collision.collider.GetComponentInParent<StreetActor>();
+            if (pedestrian != null && impulse.magnitude > 1.8f)
+            {
+                StreetTrafficDirector traffic = FindFirstObjectByType<StreetTrafficDirector>();
+                if (traffic != null) traffic.TryHitWalker(pedestrian, transform.forward * Mathf.Min(3.2f, impulse.magnitude * .48f));
+            }
             bool hitPlayer = collision.collider.GetComponentInParent<StreetPlayerController>() != null;
             if (playerControlled)
             {
