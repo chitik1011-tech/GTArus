@@ -8,7 +8,11 @@ namespace GTArus.Map.Tests
         const string Fixture = @"{
           ""city"":""Arzamas"",
           ""roads"":[[0,0,40,0,8,1,""residential"",""asphalt"",0],[0,8,40,8,2,0,""footway"",""paving"",0]],
-          ""buildings"":[{""h"":8,""k"":""house"",""roof"":""gabled"",""material"":""brick"",""p"":[[10,12],[16,12],[16,18],[10,18]]}],
+          ""buildings"":[
+            {""h"":8,""k"":""house"",""roof"":""gabled"",""material"":""brick"",""p"":[[10,12],[16,12],[16,18],[10,18]]},
+            {""h"":6,""k"":""shop"",""p"":[[5,1],[8,1],[8,4],[5,4]]},
+            {""h"":9,""k"":""house"",""p"":[[15,15],[20,15],[20,20],[15,20]]}
+          ],
           ""green"":[{""k"":""park"",""p"":[[-5,-5],[5,-5],[5,5],[-5,5]]}],
           ""water"":[{""k"":""river"",""p"":[[50,0],[60,0],[60,10],[50,10]]}]
         }";
@@ -20,8 +24,9 @@ namespace GTArus.Map.Tests
             Assert.AreEqual("Arzamas", map.CityName);
             Assert.AreEqual(2, map.Roads.Count);
             Assert.AreEqual(1, map.DriveRoads.Count);
-            Assert.AreEqual(1, map.Buildings.Count);
+            Assert.AreEqual(1, map.Buildings.Count, "Road-overlapping and overlapping footprints must be rejected.");
             Assert.AreEqual("brick", map.Buildings[0].Material);
+            Assert.Greater(map.WalkRoads.Count, 0, "Safe generated sidewalks should remain available.");
             Assert.AreEqual("gabled", map.Buildings[0].Roof);
             Assert.AreEqual(1, map.GreenAreas.Count);
             Assert.AreEqual(1, map.WaterAreas.Count);
@@ -37,6 +42,7 @@ namespace GTArus.Map.Tests
             Assert.IsTrue(map.IsInGreenArea(0f, 0f));
             Assert.IsTrue(map.IsInWater(55f, 5f));
             Assert.IsFalse(map.IsInWater(0f, 0f));
+            Assert.IsTrue(map.IsWalkable(20f, 4.43f));
         }
 
         [Test]
