@@ -99,7 +99,9 @@ namespace GTArus.Game
                 (data.IsInWater(position.x, position.z, .55f) && !data.IsOnBridge(position.x, position.z, .55f)))
             {
                 position = data.SpawnRoad.Point(data.SpawnDistance + along, data.SpawnSide - side);
-                if (data.IsBlocked(position.x, position.z, .55f)) return;
+                if (data.IsBlocked(position.x, position.z, .55f) ||
+                    (data.IsInWater(position.x, position.z, .55f) &&
+                     !data.IsOnBridge(position.x, position.z, .55f))) return;
             }
             GameObject instance = Instantiate(prefab, position,
                 Quaternion.Euler(0f, data.SpawnRoad.Heading, 0f));
