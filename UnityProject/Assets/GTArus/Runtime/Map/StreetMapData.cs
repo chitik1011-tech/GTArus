@@ -150,6 +150,21 @@ namespace GTArus.Map
             return map;
         }
 
+        public IEnumerable<Road> NearbyDriveRoads(float x, float z, float radius)
+        {
+            int minX = Cell(x - radius - TileSize), maxX = Cell(x + radius + TileSize);
+            int minZ = Cell(z - radius - TileSize), maxZ = Cell(z + radius + TileSize);
+            var seen = new HashSet<Road>();
+            float limit = (radius + TileSize) * (radius + TileSize);
+            for (int tx = minX; tx <= maxX; tx++)
+                for (int tz = minZ; tz <= maxZ; tz++)
+                    if (roadTiles.TryGetValue(Key(tx, tz), out var roads))
+                        foreach (Road road in roads)
+                            if (road.Drive && seen.Add(road) &&
+                                DistanceToSegmentSquared(x, z, road) <= limit)
+                                yield return road;
+        }
+
         public Road FindNearestRoad(float x, float z, bool driveOnly, float maxDistance)
         {
             float best = maxDistance * maxDistance;
