@@ -12,11 +12,13 @@ namespace GTArus.Game
     [RequireComponent(typeof(CharacterController))]
     public sealed class StreetPlayerController : MonoBehaviour
     {
+        public const float OriginalWalkSpeed = 1.25f;
+        public const float OriginalJumpVelocity = 4.3f;
         [SerializeField] StreetActor actor;
         [SerializeField] StreetMapWorld mapWorld;
-        [SerializeField] float walkSpeed = 1.25f;
+        [SerializeField] float walkSpeed = OriginalWalkSpeed;
         [SerializeField] float runSpeed = 2.8f;
-        [SerializeField] float jumpVelocity = 4.3f;
+        [SerializeField] float jumpVelocity = OriginalJumpVelocity;
         [SerializeField] float gravity = 12f;
 
         CharacterController body;
