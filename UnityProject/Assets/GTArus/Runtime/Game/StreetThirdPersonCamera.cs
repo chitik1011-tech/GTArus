@@ -37,15 +37,14 @@ namespace GTArus.Game
             Vector3 direction = new Vector3(-Mathf.Sin(yaw) * Mathf.Cos(orbit),
                 Mathf.Sin(orbit), -Mathf.Cos(yaw) * Mathf.Cos(orbit));
             float safe = distance;
-            for (float d = .35f; d <= distance; d += .3f)
+            RaycastHit[] hits = Physics.SphereCastAll(focus, .22f, direction, distance,
+                ~0, QueryTriggerInteraction.Ignore);
+            foreach (RaycastHit hit in hits)
             {
-                Vector3 probe = focus + direction * d;
-                if (Physics.SphereCast(focus, .22f, direction, out RaycastHit hit, d,
-                    ~0, QueryTriggerInteraction.Ignore))
-                {
-                    safe = Mathf.Max(.35f, hit.distance - .28f);
-                    break;
-                }
+                if (hit.collider.transform.IsChildOf(target.transform)) continue;
+                StreetVehicleController vehicle = target.MountedVehicle;
+                if (vehicle != null && hit.collider.transform.IsChildOf(vehicle.transform)) continue;
+                safe = Mathf.Min(safe, Mathf.Max(.35f, hit.distance - .28f));
             }
             Vector3 desired = focus + direction * safe;
             if (snap || (transform.position - desired).sqrMagnitude > 100f)
