@@ -32,7 +32,8 @@ namespace GTArus.Game
             float yaw = target.Yaw * Mathf.Deg2Rad;
             float pitch = target.Pitch * Mathf.Deg2Rad;
             Vector3 focus = target.transform.position + Vector3.up * 1.5f;
-            float distance = target.MountedVehicle != null && !target.MountedVehicle.IsScooter ? carDistance : footDistance;
+            float distance = target.MountedVehicle != null &&
+                target.MountedVehicle.Kind == StreetVehicleKind.Car ? carDistance : footDistance;
             float orbit = Mathf.Clamp(.13f - pitch, -.34f, .85f);
             Vector3 direction = new Vector3(-Mathf.Sin(yaw) * Mathf.Cos(orbit),
                 Mathf.Sin(orbit), -Mathf.Cos(yaw) * Mathf.Cos(orbit));
