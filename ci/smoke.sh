@@ -33,6 +33,9 @@ tap 900 25
 sleep 1
 adb logcat -d -s GTArus:I | grep 'CAMERA_MODE false'
 adb exec-out screencap -p > third-person.png
+tap 425 399
+sleep 2
+adb logcat -d -s GTArus:I | grep SPIT_START
 # Check the independently animated held objects before movement tests.
 tap 900 95
 sleep 3
