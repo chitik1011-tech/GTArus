@@ -59,7 +59,7 @@ public final class StreetGame extends ApplicationAdapter {
  int combo=0, trickKind=-1;
  ModelInstance marker, shadow, moon;
  DirectionalLight sunlight;
- DirectionalShadowLight sunShadow; ModelBatch depthBatch; StreetPost post; boolean motionBlur=true; float lastYaw,lastPitch,manualSeconds; final Vector3 shadowCenter=new Vector3(); final Array<RenderableProvider> opaque=new Array<>(),casters=new Array<>();
+ DirectionalShadowLight sunShadow; ModelBatch depthBatch; StreetPost post; boolean motionBlur=true; float lastYaw,lastPitch,manualSeconds; final Vector3 shadowCenter=new Vector3(),sunScreen=new Vector3(); final Array<RenderableProvider> opaque=new Array<>(),casters=new Array<>();
  final Color sky=new Color();
  final String[] objectives={"Visit the skate park","Perform 3 scooter tricks","Drive to the gas station","Deliver to the warehouse"};
  float distance(float x,float z){return Vector2.dst2(pos.x,pos.z,x,z);}
@@ -113,7 +113,7 @@ public final class StreetGame extends ApplicationAdapter {
   String vs=DefaultShader.getDefaultVertexShader().replace("v_fog = min(fog, 1.0);","v_fog = 1.0-exp(-max(0.0,sqrt(dot(flen,flen))-65.0)*0.0045);");
   String fs=DefaultShader.getDefaultFragmentShader();
   int sa=fs.indexOf("float getShadowness"),sb=fs.indexOf("#endif //shadowMapFlag",sa);
-  if(sa>=0&&sb>sa)fs=fs.substring(0,sa)+"float getShadowness(vec2 offset){const vec4 bits=vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0);return step(v_shadowMapUv.z-0.0007,dot(texture2D(u_shadowTexture,v_shadowMapUv.xy+offset),bits));}\nfloat getShadow(){if(v_shadowMapUv.x<0.012||v_shadowMapUv.x>0.988||v_shadowMapUv.y<0.012||v_shadowMapUv.y>0.988)return 1.0;float light=0.0;for(int y=-1;y<=1;y++){for(int x=-1;x<=1;x++){light+=getShadowness(vec2(float(x),float(y))*u_shadowPCFOffset*0.85);}}return mix(0.20,1.0,light/9.0);}\n"+fs.substring(sb);
+  if(sa>=0&&sb>sa)fs=fs.substring(0,sa)+"float getShadowness(vec2 offset){const vec4 bits=vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0);return step(v_shadowMapUv.z-0.0007,dot(texture2D(u_shadowTexture,v_shadowMapUv.xy+offset),bits));}\nfloat getShadow(){if(v_shadowMapUv.x<0.012||v_shadowMapUv.x>0.988||v_shadowMapUv.y<0.012||v_shadowMapUv.y>0.988)return 1.0;float light=0.0;for(int y=-2;y<=2;y++){for(int x=-2;x<=2;x++){light+=getShadowness(vec2(float(x),float(y))*u_shadowPCFOffset*0.58);}}return mix(0.20,1.0,light/25.0);}\n"+fs.substring(sb);
   DefaultShader.Config shader=new DefaultShader.Config(vs,fs);shader.numBones=assets.maxBones();shader.numDirectionalLights=1;shader.numPointLights=0;shader.numSpotLights=0;renderer=new ModelBatch(new DefaultShaderProvider(shader));
   DepthShader.Config dc=new DepthShader.Config();dc.numBones=assets.maxBones();depthBatch=new ModelBatch(new DepthShaderProvider(dc));post=new StreetPost();ui=new ShapeRenderer();sprites=new SpriteBatch();font=new BitmapFont();font.getData().setScale(1.05f);
   cam=new PerspectiveCamera(72,Gdx.graphics.getWidth(),Gdx.graphics.getHeight());cam.near=.045f;cam.far=230;
@@ -706,7 +706,7 @@ public final class StreetGame extends ApplicationAdapter {
   post.begin(highQuality?.88f:.72f);
   Gdx.gl.glClearColor(sky.r,sky.g,sky.b,1);Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT|GL20.GL_DEPTH_BUFFER_BIT);
   renderer.begin(cam);for(RenderableProvider r:opaque)renderer.render(r,env);renderer.end();
-  {float pan=((yaw-lastYaw+540)%360+360)%360-180;post.end(motionBlur&&mounted!=null?Math.min(.022f,Math.abs(mounted.speed)*.0015f):0,motionBlur?Arcade.clamp(pan*.0015f,-.018f,.018f):0,motionBlur?Arcade.clamp((pitch-lastPitch)*.0015f,-.018f,.018f):0,highQuality,!night,Math.max(Math.min(1.2f,partyTime/3),boostTime>0?1.65f:0),smokeDizzy,elapsed);}lastYaw=yaw;lastPitch=pitch;
+  {float pan=((yaw-lastYaw+540)%360+360)%360-180;sunScreen.set(pos).mulAdd(sunlight.direction,-100).add(0,45,0);if(cam.direction.dot(sunScreen.cpy().sub(cam.position))>0){cam.project(sunScreen);sunScreen.x/=Gdx.graphics.getBackBufferWidth();sunScreen.y/=Gdx.graphics.getBackBufferHeight();}else sunScreen.set(-2,-2,0);post.end(motionBlur&&mounted!=null?Math.min(.022f,Math.abs(mounted.speed)*.0015f):0,motionBlur?Arcade.clamp(pan*.0015f,-.018f,.018f):0,motionBlur?Arcade.clamp((pitch-lastPitch)*.0015f,-.018f,.018f):0,highQuality,!night,Math.max(Math.min(1.2f,partyTime/3),boostTime>0?1.65f:0),smokeDizzy,elapsed,sunScreen.x,sunScreen.y);}lastYaw=yaw;lastPitch=pitch;
   drawHud();if(++renderedFrames==30)Gdx.app.log("GTArus","FIRST_30_FRAMES_OK");
  }
  Model makeBeerLabel(){
