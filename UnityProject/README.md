@@ -1,0 +1,21 @@
+# GTArus Unity migration
+
+This directory is the parallel Unity 6 LTS + URP implementation. The existing Android/libGDX app remains intact until each replacement subsystem is implemented and validated.
+
+## Current migration slice
+
+- Unity editor baseline: 6000.3.0f1.
+- URP 17.3.0, Input System 1.14.2, Newtonsoft JSON 3.2.2, glTFast 6.14.1.
+- `GTArus.Map`: parses the original `city.json` schema (road tuple arrays; building/green/water polygon objects), retains local metre coordinates, indexes roads/buildings/areas, queries water/green zones, tests building collision and selects a spawn road.
+- `GTArus.Assets`: explicit catalog for the original GLB character, vehicle and prop IDs, plus an actor adapter for imported Animator states and first-person mesh visibility.
+- Editor tests cover map parsing, collision queries, water/green membership, spawn selection and malformed input.
+
+## Original content pipeline
+
+The existing Android build downloads the original GLB files and the Arzamas OSM export during CI. The Unity pipeline must consume those same generated files; it must not regenerate an unrelated map or silently substitute missing models. The source pipeline currently lives in `ci/fetch_assets.py`, `ci/prepare_first_person.py`, `ci/split_skin_palettes.py`, `ci/fetch_city.py` and `ci/fetch_city_models.py`.
+
+## Not yet migrated / not yet validated
+
+The current slice is not a playable Unity game. The map renderer/mesh builder, full road/sidewalk generation and obstacle filtering, GLB import/prefab assignment, vehicle and pedestrian controllers, traffic graph/AI, player input and movement, missions, inventory/economy, interiors, ragdoll, post-processing, lighting profile, and legacy save bridge remain to be ported.
+
+Unity Editor compilation and EditMode tests have not yet been run in this environment. No Unity APK has been produced. Do not treat this branch as a completed migration.
