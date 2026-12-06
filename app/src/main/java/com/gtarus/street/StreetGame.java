@@ -478,7 +478,25 @@ public final class StreetGame extends ApplicationAdapter {
   for(int n=0;n<facadeNames.length;n++){String name=facadeNames[n];Texture tex=facade;if(Gdx.files.internal("street/"+name+".jpg").exists()){String k="map_"+name;tex=groundTextures.get(k);if(tex==null){tex=new Texture(Gdx.files.internal("street/"+name+".jpg"),true);tex.setFilter(Texture.TextureFilter.MipMapLinearLinear,Texture.TextureFilter.Linear);tex.setWrap(Texture.TextureWrap.Repeat,Texture.TextureWrap.Repeat);groundTextures.put(k,tex);textures.add(tex);}}facadeTextures[n]=tex;}
  }
  int facadeStyle(StreetMap.Building b){if(b.kind.equals("house")||b.kind.equals("garage")||b.h<5.5f)return 3;int style=b.kind.contains("panel")?0:b.kind.contains("stalinka")?1:b.h>25?2:Math.floorMod((int)b.minX+(int)b.minZ,3);return style;}
- void mapBuilding(StreetMap.Building b){tileBuildings.add(b);}
+ void mapBuilding(StreetMap.Building b){
+  float cx=(b.minX+b.maxX)*.5f,cz=(b.minZ+b.maxZ)*.5f,w=Math.max(2,b.maxX-b.minX),d=Math.max(2,b.maxZ-b.minZ);
+  StreetAssets.Asset asset=null;
+  if(b.h>25)asset=((Math.abs((int)(b.minX*7+b.minZ*3))&1)==0?assets.towerA:assets.towerB);
+  else if(b.h<6.5f&&(b.kind.equals("house")||b.kind.equals("detached")||b.kind.equals("residential")))asset=assets.house;
+  if(asset!=null){
+   ModelInstance inst=asset.instance();asset.place(inst,cx,0,cz,0,0,0);
+   float modelW=Math.max(.1f,asset.dim.x*asset.scale),modelD=Math.max(.1f,asset.dim.z*asset.scale);
+   float fit=Math.min(1f,Math.min(w/modelW,d/modelD));inst.transform.scl(fit,1,fit);pieces.add(inst);return;
+  }
+  tileBuildings.add(b);
+ }
+ void mapBridge(StreetMap.Road r){
+  if(assets.bridge==null)return;
+  ModelInstance inst=assets.bridge.instance();assets.bridge.place(inst,(r.x+r.u)*.5f,0,(r.z+r.v)*.5f,r.heading(),0,0);
+  float sx=Math.max(.7f,r.w/Math.max(.1f,assets.bridge.dim.x*assets.bridge.scale));
+  float sz=Math.max(1f,r.len/Math.max(.1f,assets.bridge.dim.z*assets.bridge.scale));
+  inst.transform.scl(sx,1,sz);pieces.add(inst);
+ }
  void finishMapGeometry(){
   if(tileBuildings.size==0)return;
   long attr=ATTR|VertexAttributes.Usage.ColorUnpacked;
