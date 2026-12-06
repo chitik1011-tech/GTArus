@@ -6,8 +6,8 @@ android {
   applicationId 'com.gtarus.street'
   minSdk 26
   targetSdk 34
-  versionCode 18
-  versionName '0.16.1-alpha.16-fix'
+  versionCode 19
+  versionName '0.16.2-alpha.16-hotfix'
   ndk { abiFilters 'arm64-v8a', 'x86_64' }
  }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

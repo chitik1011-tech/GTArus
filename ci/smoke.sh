@@ -26,6 +26,10 @@ adb logcat -d -s GTArus:I | grep 'CITY_OSM_OK Arzamas'
 adb exec-out screencap -p > first-person.png
 read W H < <(python3 -c 'import struct; b=open("first-person.png","rb").read(24); print(*struct.unpack(">II",b[16:24]))')
 tap(){ adb shell input tap "$(($1*W/960))" "$(($2*H/440))"; }
+# Dismiss Android's one-time immersive-mode confirmation if it appears.
+tap 770 230
+sleep 1
+adb exec-out screencap -p > first-person.png
 tap 40 25
 sleep 1
 adb logcat -d -s GTArus:I | grep HUD_MODE
@@ -50,6 +54,8 @@ sleep 1
 adb exec-out screencap -p > menu.png
 tap 370 245
 sleep 1
+# This point selects the pistol from the transport menu; capture the corrected view model.
+adb exec-out screencap -p > first-person.png
 adb shell pidof com.gtarus.street
 tap 900 400
 sleep 1

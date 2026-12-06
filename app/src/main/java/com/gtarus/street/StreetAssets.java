@@ -69,8 +69,9 @@ final class StreetAssets {
   void resetAfterRagdoll(){for(Node n:model.nodes)resetNode(n);manualPose=false;current="";model.calculateTransforms();pose("idle",0,false);}
   void resetNode(Node n){n.isAnimated=false;for(Node c:n.getChildren())resetNode(c);}
   void firstPerson(boolean enabled){firstPerson(enabled,false);}
-  void firstPerson(boolean enabled,boolean legs){for(Node n:model.nodes)visibility(n,enabled,legs);}
-  void visibility(Node n,boolean fp,boolean legs){if(n.parts.size>0){boolean part=n.id!=null&&n.id.startsWith("FP_"),leg=n.id!=null&&n.id.startsWith("FP_LEG_");boolean phone=n.id!=null&&n.id.startsWith("Phone");for(com.badlogic.gdx.graphics.g3d.model.NodePart p:n.parts)p.enabled=!phone&&(fp==part)&&(!leg||legs);}for(Node child:n.getChildren())visibility(child,fp,legs);}
+  void firstPerson(boolean enabled,boolean legs){firstPerson(enabled,legs,false);}
+  void firstPerson(boolean enabled,boolean legs,boolean hideArms){for(Node n:model.nodes)visibility(n,enabled,legs,hideArms);}
+  void visibility(Node n,boolean fp,boolean legs,boolean hideArms){if(n.parts.size>0){boolean part=n.id!=null&&n.id.startsWith("FP_"),leg=n.id!=null&&n.id.startsWith("FP_LEG_"),arm=part&&!leg;boolean phone=n.id!=null&&n.id.startsWith("Phone");for(com.badlogic.gdx.graphics.g3d.model.NodePart p:n.parts)p.enabled=!phone&&(fp==part)&&(!leg||legs)&&!(hideArms&&arm);}for(Node child:n.getChildren())visibility(child,fp,legs,hideArms);}
   final Quaternion q=new Quaternion(),pq=new Quaternion(),delta=new Quaternion(); final Vector3 a=new Vector3(),b=new Vector3(),c=new Vector3();
   void tint(float r,float g,float b){for(Material m:model.materials)if(m.id!=null&&(m.id.contains("original top")||m.id.contains("original bottom"))){boolean top=m.id.contains("top");m.set(ColorAttribute.createDiffuse(top?r:.22f,top?g:.26f,top?b:.32f,1));}}
   void older(){tint(.46f,.40f,.48f);for(Material m:model.materials){String id=m.id==null?"":m.id.toLowerCase(Locale.ROOT);if(id.contains("hair")){m.set(ColorAttribute.createDiffuse(.68f,.69f,.70f,1));}}}
