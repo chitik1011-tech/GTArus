@@ -261,8 +261,8 @@ namespace GTArus.Map
                             for (int i = 0, j = building.Footprint.Length - 1; i < building.Footprint.Length; j = i++)
                                 if (SegmentDistanceSquared(building.Footprint[j], building.Footprint[i],
                                     new Vector2(road.X, road.Z), new Vector2(road.U, road.V)) <= limit) return true;
-                            if (PointInPolygon(building.Footprint, road.X, road.Z) ||
-                                PointInPolygon(building.Footprint, road.U, road.V)) return true;
+                            if (PointInPolygon(road.X, road.Z, building.Footprint) ||
+                                PointInPolygon(road.U, road.V, building.Footprint)) return true;
                         }
             return false;
         }
