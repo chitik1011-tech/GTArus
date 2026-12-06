@@ -8,12 +8,14 @@ This directory is the parallel Unity 6 LTS + URP implementation. The existing An
 - URP 17.3.0, Input System 1.14.2, Newtonsoft JSON 3.2.2, glTFast 6.14.1.
 - `GTArus.Map`: parses the original `city.json` schema (road tuple arrays; building/green/water polygon objects), retains local metre coordinates, indexes roads/buildings/areas, queries water/green zones, tests building collision and selects a spawn road.
 - `StreetMapWorld`: loads the staged OSM JSON from StreamingAssets, extrudes mapped building footprints, triangulates concave roofs/parks/water, builds separate road/footway meshes, adds building MeshColliders, and streams 48 m mesh chunks around a supplied player transform. Collinear OSM ring vertices are filtered before triangulation.
-- Map import now rejects building footprints intersecting road corridors or previously accepted buildings, and reproduces the source's sampled, obstacle-aware generated sidewalks. Water-circle and bridge queries are included for later movement/vehicle integration.
+- Map import rejects building footprints intersecting road corridors or previously accepted buildings, generates obstacle-aware sidewalks, and exposes road-graph, bridge, water-radius and walkability queries.
+- `GTArus.Game`: a playable-scene bootstrap loads the original Arzamas map, creates the original human GLB player, starts the camera and spawns the scooter plus optional original bicycle/pitbike. The editor scene builder refuses to proceed if the required human, scooter, sedan or human animation clips did not import.
 - `GTArus.Assets`: explicit catalog for the original GLB character, vehicle and prop IDs, plus an actor adapter for imported Animator states, direct GLB AnimationClip playback through Playables, and first-person mesh visibility.
 - `GTArus.Save`: first-run Android bridge reads the existing `street-sandbox-v2` SharedPreferences file and carries over player progress, Valera progression, settings, debt and all `StreetLife` inventory counters. The legacy file is retained.
 - Editor setup tools configure the original Android application ID, IL2CPP ARM64, Vulkan + GLES3, min API 26, target API 35, and generate a URP mobile profile (95 m shadows, two cascades, 2048 main shadow map, 2x MSAA, HDR disabled).
-- `ci/stage_unity_content.py` stages the exact output of the existing asset and Arzamas OSM download pipeline into Unity; it fails rather than staging an empty map or missing required GLBs.
-- Editor tests cover map parsing, collision queries, water/green membership, spawn selection, malformed input, concave/collinear polygon triangulation and save round-tripping.
+- `ci/stage_unity_content.py` stages the exact output of the existing asset and Arzamas OSM download pipeline into Unity; required models/map are validated. Download scripts now retry transient host errors, cache validated assets and make GLB preprocessing idempotent.
+- GitHub Actions runs EditMode tests followed by a Unity 6 Android ARM64 APK build and artifact upload. The build method generates a real playable scene and refuses to build if the required original assets/animations are absent.
+- Editor tests cover map parsing, collision queries, water/green membership, spawn selection, malformed input, concave/collinear polygon triangulation, save round-tripping and gameplay/vehicle configuration.
 
 ## Original content pipeline
 
@@ -21,6 +23,6 @@ The existing Android build downloads the original GLB files and the Arzamas OSM 
 
 ## Not yet migrated / not yet validated
 
-The current slice is not a playable Unity game. The map renderer/mesh builder, full road/sidewalk generation and obstacle filtering, GLB import/prefab assignment, vehicle and pedestrian controllers, traffic graph/AI, player input and movement, missions, inventory/economy, interiors, ragdoll, post-processing, lighting profile, and legacy save bridge remain to be ported.
+This is the first playable-session slice, not feature parity with the original game. Missions and their interactions, full StreetLife inventory/economy UI, interiors, police, audio, day/night, post-processing, detailed vehicle damage, full NPC collision/reaction behaviour, and save calls for every legacy gameplay system remain to be migrated. Model orientation, skeleton bone-name compatibility, map rendering and actual mobile frame time still require runtime verification.
 
-Unity Editor compilation and EditMode tests have not yet been run in this environment. No Unity APK has been produced. Do not treat this branch as a completed migration.
+The first Actions attempt stopped before Unity because the external Innerscene asset host returned HTTP 521. Retry and cache handling are now in place. Unity Editor compilation, EditMode results, emulator startup and APK have not yet been verified. Do not treat this branch as a completed migration.
