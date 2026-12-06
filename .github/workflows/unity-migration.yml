@@ -1,0 +1,50 @@
+name: Unity migration tests
+
+on:
+  push:
+    branches: [migration/unity6-urp]
+    paths:
+      - "UnityProject/**"
+      - "ci/stage_unity_content.py"
+      - ".github/workflows/unity-migration.yml"
+  pull_request:
+    paths:
+      - "UnityProject/**"
+      - "ci/stage_unity_content.py"
+      - ".github/workflows/unity-migration.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  unity-editmode:
+    name: Unity 6 EditMode tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch original game content
+        run: |
+          python3 ci/fetch_assets.py
+          python3 ci/prepare_first_person.py
+          python3 ci/split_skin_palettes.py
+          python3 ci/split_skin_palettes.py woman
+          python3 ci/fetch_city.py
+          python3 ci/fetch_city_models.py
+          python3 ci/stage_unity_content.py
+
+      - name: Run Unity EditMode tests
+        uses: game-ci/unity-test-runner@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: UnityProject
+          unityVersion: 6000.3.0f1
+          testMode: EditMode
+          artifactsPath: artifacts
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+          checkName: Unity 6 EditMode tests
