@@ -31,6 +31,7 @@ namespace GTArus.Game
         int joystickTouch = -1, lookTouch = -1, gasTouch = -1, brakeTouch = -1;
         bool jumpPressed, ridePressed, sprintHeld, firstFrame;
         StreetSaveData save;
+        StreetRagdoll ragdoll;
         Texture2D pixel;
 
         public StreetActor Actor => actor;
@@ -89,11 +90,12 @@ namespace GTArus.Game
             if (fallTimer > 0f)
             {
                 fallTimer = Mathf.Max(0f, fallTimer - dt);
-                velocity.x = Mathf.MoveTowards(velocity.x, 0f, dt * 2f);
-                velocity.z = Mathf.MoveTowards(velocity.z, 0f, dt * 2f);
-                if (fallTimer == 0f && actor != null)
+                ragdoll?.Step(dt);
+                if (fallTimer == 0f)
                 {
-                    actor.PlayBestClip("idle", "stand");
+                    ragdoll?.Restore();
+                    ragdoll = null;
+                    if (actor != null) actor.PlayBestClip("idle", "stand");
                     body.enabled = true;
                     velocity = Vector3.zero;
                 }
@@ -264,14 +266,36 @@ namespace GTArus.Game
             ShowMessage("Driving");
         }
 
+        void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            StreetVehicleController vehicle = hit.collider.GetComponentInParent<StreetVehicleController>();
+            if (vehicle != null && vehicle.Speed > 5f)
+                ApplyImpact(vehicle.transform.forward * vehicle.Speed);
+        }
+
         public void ApplyImpact(Vector3 impulse)
         {
             if (mounted != null || fallTimer > 0f || impulse.magnitude < 3f) return;
             fallTimer = 2.4f;
             velocity = impulse * .35f;
             body.enabled = false;
-            if (actor != null) actor.PlayBestClip("fall", "hit", "stumble");
+            if (actor != null && !StreetRagdoll.TryCreate(actor, map, impulse, 1.1f, out ragdoll))
+                actor.PlayBestClip("fall", "hit", "stumble");
             ShowMessage("Fell down");
+        }
+
+        public void ApplyVehicleImpact(StreetVehicleController vehicle, Vector3 impulse)
+        {
+            if (vehicle == null || mounted != vehicle || fallTimer > 0f || impulse.magnitude < 5f) return;
+            vehicle.SetPlayerControlled(false);
+            mounted = null;
+            transform.SetParent(null, true);
+            fallTimer = 2.4f;
+            velocity = impulse * .45f;
+            body.enabled = false;
+            if (actor != null && !StreetRagdoll.TryCreate(actor, map, impulse, 2.1f, out ragdoll))
+                actor.PlayBestClip("fall", "hit", "stumble");
+            ShowMessage("Wipeout");
         }
 
         public void ShowMessage(string text)
