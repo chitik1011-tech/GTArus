@@ -57,7 +57,7 @@ namespace GTArus.Game
                 instance.name = "Arzamas_Traffic_" + i;
                 StreetVehicleController controller = instance.GetComponent<StreetVehicleController>();
                 if (controller == null) controller = instance.AddComponent<StreetVehicleController>();
-                controller.Initialize(false, true, 5.2f);
+                controller.Initialize(StreetVehicleKind.Car, true, 5.2f);
                 controller.SetTrafficKinematic(true);
                 var agent = new CarAgent
                 {
