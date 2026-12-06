@@ -75,7 +75,7 @@ final class StreetExtras {
   if(!found){g.say("No room to spawn");return;}
   if(spawned!=null)g.vehicles.removeValue(spawned,true);
   spawned=g.new Vehicle(x,z,g.yaw,true,false,type==0?"f4c52a":type==1?"42a7ae":"d65b45");
-  spawned.type=type;if(type>0){spawned.bike=new Bike(g,type);spawned.maxSpeed=type==1?3.5f:6.5f;}
+  spawned.type=type;if(type>0){spawned.bike=new Bike(g,type);spawned.maxSpeed=type==1?5.5f:11.5f;}
   g.vehicles.add(spawned);g.say(ITEMS[type]+" spawned");Gdx.app.log("GTArus","VEHICLE_SPAWN "+type);
  }
  void update(float dt){
