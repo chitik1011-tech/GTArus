@@ -102,11 +102,17 @@ namespace GTArus.Game
 
         void OnCollisionEnter(Collision collision)
         {
-            if (!playerControlled) return;
             StreetPlayerController player = FindFirstObjectByType<StreetPlayerController>();
             if (player == null) return;
             Vector3 impulse = collision.relativeVelocity;
-            if (impulse.magnitude > 5f) player.ApplyImpact(impulse);
+            if (playerControlled)
+            {
+                if (impulse.magnitude > 5f) player.ApplyVehicleImpact(this, impulse);
+            }
+            else if (impulse.magnitude > 5f)
+            {
+                player.ApplyImpact(impulse);
+            }
         }
     }
 }
