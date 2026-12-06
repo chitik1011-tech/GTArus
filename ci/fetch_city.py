@@ -2,6 +2,15 @@
 The build fails rather than silently substituting an unrelated city if the map is unavailable.
 """
 import json,pathlib,urllib.request,urllib.parse,math,xml.etree.ElementTree as ET,re,time
+CACHED_CITY=pathlib.Path("app/src/main/assets/street/city.json")
+if CACHED_CITY.is_file():
+    try:
+        cached=json.loads(CACHED_CITY.read_text(encoding="utf-8"))
+        if cached.get("city")=="Arzamas" and len(cached.get("buildings",[]))>350 and len(cached.get("roads",[]))>350:
+            print("CITY_DATA_CACHE_HIT","Arzamas",len(cached["buildings"]),len(cached["roads"]),flush=True)
+            raise SystemExit(0)
+    except (ValueError,OSError):
+        pass
 LAT,LON=55.391,43.818
 M=111320
 L=M*math.cos(math.radians(LAT))
