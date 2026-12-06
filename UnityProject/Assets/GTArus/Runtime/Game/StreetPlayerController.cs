@@ -387,7 +387,7 @@ namespace GTArus.Game
                 DrawMapLine(pa, pb, road.Width < 4.2f ? 1.1f : 1.8f,
                     road.Bridge ? new Color(.72f,.66f,.49f,.95f) : new Color(.58f,.63f,.66f,.9f));
             }
-            Vector2 forward = new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle));
+            Vector2 forward = new Vector2(0f, -1f);
             DrawMapLine(centre, centre + forward * 12f, 3f, new Color(.95f,.72f,.24f,1f));
             GUI.color = Color.white;
             GUI.Box(new Rect(centre.x - 3.5f, centre.y - 3.5f, 7f, 7f), GUIContent.none);
