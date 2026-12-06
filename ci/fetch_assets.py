@@ -1,20 +1,37 @@
 """Fetch redistributable CC0 meshes and real surface textures before the offline APK build."""
-import json, pathlib, struct, urllib.request, re
+import json, pathlib, struct, urllib.request, urllib.error, re, time
 out=pathlib.Path("app/src/main/assets/street")
 out.mkdir(parents=True,exist_ok=True)
 def get(url):
     req=urllib.request.Request(url,headers={"User-Agent":"GTArus/0.4 (asset preparation)"})
-    with urllib.request.urlopen(req,timeout=120) as f:return f.read()
+    last=None
+    for attempt in range(6):
+        try:
+            with urllib.request.urlopen(req,timeout=120) as response:
+                return response.read()
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last=exc
+            if attempt==5:break
+            delay=min(30,2**attempt*2)
+            print("ASSET_RETRY",attempt+1,"in",delay,"seconds:",url,exc,flush=True)
+            time.sleep(delay)
+    raise RuntimeError("Could not fetch required asset after retries: "+url) from last
 for name,slug in {
     "scooter":"electric-stand-up-scooter-f45e8d31",
     "sedan":"sedan-car-42109739",
     "human":"locomotion-collection-sam-3d-person-animated-dc23800f",
     "woman":"locomotion-collection-maya-3d-person-animated-1499b2fd",
 }.items():
+    target=out/(name+".glb")
+    if target.exists():
+        existing=target.read_bytes()
+        if existing[:4]==b"glTF" and len(existing)==struct.unpack_from("<I",existing,8)[0]:
+            print("ASSET_CACHE_HIT",name,len(existing),flush=True)
+            continue
     url="https://www.innerscene.com/api/library/"+slug+"/download"
     b=get(url)
     assert b[:4]==b"glTF" and len(b)==struct.unpack_from("<I",b,8)[0], (name,"not GLB")
-    (out/(name+".glb")).write_bytes(b)
+    target.write_bytes(b)
     print(name,len(b),flush=True)
 for name,slug in {"asphalt":"asphalt_01","pavement":"concrete_pavement_02","brick":"brick_wall_02","plaster":"grey_plaster_03","concrete":"concrete_wall_003","grass":"grass_path_3","roof":"roof_tiles_14"}.items():
     try:
