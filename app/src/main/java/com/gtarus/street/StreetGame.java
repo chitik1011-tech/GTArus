@@ -406,7 +406,20 @@ public final class StreetGame extends ApplicationAdapter {
   float x=r.px(t,v.routeSide),z=r.pz(t,v.routeSide),dx=x-v.x,dz=z-v.z,d=Vector2.len(dx,dz);
   if(d<.001f){v.routeT=t;return;}float k=Math.min(1,Math.max(.6f,v.speed)*dt/d),nx=v.x+dx*k,nz=v.z+dz*k;
   if(v.speed>.08f&&!vehicleBlocked(v,nx,nz)&&!blocked(nx,nz,1.05f)){v.x=nx;v.z=nz;if(d<=Math.max(.6f,v.speed)*dt+.06f)v.routeT=t;v.heading=turnTowards(v.heading,MathUtils.atan2(dx,dz)*MathUtils.radiansToDegrees,dt,100);v.stuck=0;}
-  else{v.stuck+=dt;if(v.stuck>7&&distance(v.x,v.z)>85*85){spawnVehicle(v);v.stuck=0;}else if(v.stuck>4&&speed>1){v.speed=0;v.stuck=3.5f;}}
+  else{
+   v.stuck+=dt;
+   // Break traffic deadlocks with a small lateral lane change when the adjacent lane is clear.
+   if(v.stuck>2.2f){
+    float lane=Math.max(.9f,Math.min(1.7f,r.w*.18f));
+    float side=v.routeSide>=0?-lane:lane;
+    float sx=r.px(v.routeT,side),sz=r.pz(v.routeT,side);
+    if(!blocked(sx,sz,.95f)&&!vehicleBlocked(v,sx,sz)){
+     v.routeSide=side;v.x=sx;v.z=sz;v.heading=turnTowards(v.heading,r.heading()+(v.routeForward?0:180),dt,120);v.stuck=0;v.speed=Math.max(v.speed,1.1f);
+    }
+   }
+   if(v.stuck>5.5f&&distance(v.x,v.z)>85*85){spawnVehicle(v);v.stuck=0;}
+   else if(v.stuck>8.0f){spawnVehicle(v);v.stuck=0;}
+  }
  }
  void punch(){if(fallTime>0||punchTime>0||mounted!=null)return;smoke=false;beerTime=effectTime=0;punchTime=.46f;punchHand=1-punchHand;punchHit=false;Gdx.app.log("GTArus","PUNCH_START");}
  void hitPunch(){
