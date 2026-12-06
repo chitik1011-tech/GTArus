@@ -2,7 +2,10 @@
   "name": "GTArus.Editor",
   "rootNamespace": "GTArus.Editor",
   "references": [
-    "Unity.RenderPipelines.Universal.Runtime"
+    "Unity.RenderPipelines.Universal.Runtime",
+    "GTArus.Map",
+    "GTArus.Assets",
+    "GTArus.Game"
   ],
   "includePlatforms": [
     "Editor"
