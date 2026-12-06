@@ -91,6 +91,36 @@ namespace GTArus.Assets
         {
             if (renderers == null || renderers.Length == 0)
                 renderers = GetComponentsInChildren<Renderer>(true);
+            if (importedClips == null || importedClips.Length == 0)
+            {
+                var clips = new System.Collections.Generic.List<AnimationClip>();
+                if (Animator != null && Animator.runtimeAnimatorController != null)
+                    clips.AddRange(Animator.runtimeAnimatorController.animationClips);
+                foreach (Animation legacy in GetComponentsInChildren<Animation>(true))
+                    foreach (AnimationState state in legacy)
+                        if (state.clip != null && !clips.Contains(state.clip)) clips.Add(state.clip);
+                importedClips = clips.ToArray();
+            }
+        }
+
+        public bool PlayBestClip(params string[] keywords)
+        {
+            if (importedClips == null || importedClips.Length == 0) return false;
+            foreach (string keyword in keywords)
+            {
+                if (string.IsNullOrEmpty(keyword)) continue;
+                foreach (AnimationClip clip in importedClips)
+                    if (clip != null && clip.name.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) >= 0)
+                        return PlayImportedClip(clip.name);
+            }
+            return false;
+        }
+
+        public void SetAnimationSpeed(float speed)
+        {
+            if (Animator != null) Animator.speed = Mathf.Max(0f, speed);
+            foreach (Animation legacy in GetComponentsInChildren<Animation>(true))
+                legacy[legacy.clip != null ? legacy.clip.name : string.Empty]?.speed = speed;
         }
 
         /// <summary>Plays a clip imported directly from the original animated GLB, without requiring a replacement controller.</summary>
