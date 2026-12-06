@@ -33,7 +33,7 @@ final class StreetAssets {
    ModelInstance test=new ModelInstance(glb.scene.model);
    test.calculateBoundingBox(bounds);bounds.getCenter(center);bounds.getDimensions(dim);
    if(dim.y<.001f)throw new IllegalStateException("Invalid model bounds "+name);
-   scale=height/dim.y;
+   scale=(name.equals("knife")||name.equals("pistol"))?height/Math.max(dim.x,Math.max(dim.y,dim.z)):height/dim.y;
    rotation=name.equals("scooter")?-90:((name.equals("bicycle")||name.equals("pitbike")||name.equals("pistol")||name.equals("knife"))&&dim.x>dim.z?-90:0);
    if(name.equals("scooter")){rear.set(-.44042f,.125f,0).sub(center.x,bounds.min.y,center.z).rotate(Vector3.Y,rotation).scl(scale);gripL.set(.38658f,1.175f,.221f).sub(center.x,bounds.min.y,center.z).rotate(Vector3.Y,rotation).scl(scale);gripR.set(.38658f,1.175f,-.221f).sub(center.x,bounds.min.y,center.z).rotate(Vector3.Y,rotation).scl(scale);}
    if(vehicle){cache=new ModelCache();cache.begin();cache.add(test);cache.end();}else cache=null;
@@ -56,7 +56,7 @@ final class StreetAssets {
   VehicleMesh(Asset asset,String color){this.asset=asset;paint=Color.valueOf(color);}
   @Override public void getRenderables(Array<Renderable> out,Pool<Renderable> pool){scratch.clear();asset.cache.getRenderables(scratch,pool);for(Renderable r:scratch){Renderable copy=pool.obtain().set(r);copy.worldTransform.set(transform).mul(r.worldTransform);if(asset.rear.len2()==0&&(r.material.id.equalsIgnoreCase("white")||r.material.id.equalsIgnoreCase("blue"))){Material m=materials.get(r.material);if(m==null){m=r.material.copy();m.set(ColorAttribute.createDiffuse(paint));m.set(ColorAttribute.createSpecular(.32f,.34f,.36f,1));materials.put(r.material,m);}copy.material=m;}out.add(copy);}scratch.clear();}
  }
- StreetAssets(){scooter=new Asset("scooter",1.20f,true);car=new Asset("sedan",1.50f,true);human=new Asset("human",1.78f,false);woman=new Asset("woman",1.66f,false);bicycle=optional("bicycle",1.05f,true);pitbike=optional("pitbike",1.08f,true);phone=optional("phone",.15f,false);pistol=optional("pistol",.13f,false);knife=optional("knife",.025f,false);soda=optional("soda",.115f,false);sofa=optional("sofa",.80f,false);table=optional("table",.45f,false);}
+ StreetAssets(){scooter=new Asset("scooter",1.20f,true);car=new Asset("sedan",1.50f,true);human=new Asset("human",1.78f,false);woman=new Asset("woman",1.66f,false);bicycle=optional("bicycle",1.05f,true);pitbike=optional("pitbike",1.08f,true);phone=optional("phone",.15f,false);pistol=optional("pistol",.19f,false);knife=optional("knife",.203f,false);soda=optional("soda",.115f,false);sofa=optional("sofa",.80f,false);table=optional("table",.45f,false);}
  Asset optional(String name,float h,boolean cached){if(!Gdx.files.internal("street/"+name+".glb").exists())return null;try{return new Asset(name,h,cached);}catch(RuntimeException e){Gdx.app.error("GTArus","OPTIONAL_ASSET_FAILED "+name,e);return null;}}
  int maxBones(){return Math.max(12,Math.max(human.glb.maxBones,woman.glb.maxBones));}
  String clip(ModelInstance m,String word){for(com.badlogic.gdx.graphics.g3d.model.Animation a:m.animations)if(a.id.toLowerCase(Locale.ROOT).contains(word))return a.id;return m.animations.size>0?m.animations.first().id:null;}
