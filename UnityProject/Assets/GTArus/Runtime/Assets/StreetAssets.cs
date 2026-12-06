@@ -84,6 +84,8 @@ namespace GTArus.Assets
         [SerializeField] Renderer[] renderers;
         [SerializeField] AnimationClip[] importedClips;
         PlayableGraph animationGraph;
+        string currentImportedClip;
+        Animation legacyAnimation;
 
         public Animator Animator => animator != null ? animator : animator = GetComponentInChildren<Animator>(true);
 
@@ -91,6 +93,7 @@ namespace GTArus.Assets
         {
             if (renderers == null || renderers.Length == 0)
                 renderers = GetComponentsInChildren<Renderer>(true);
+            legacyAnimation = GetComponentInChildren<Animation>(true);
             if (importedClips == null || importedClips.Length == 0)
             {
                 var clips = new System.Collections.Generic.List<AnimationClip>();
@@ -119,6 +122,8 @@ namespace GTArus.Assets
         public void SetAnimationSpeed(float speed)
         {
             if (Animator != null) Animator.speed = Mathf.Max(0f, speed);
+            if (animationGraph.IsValid() && animationGraph.GetRootPlayableCount() > 0)
+                animationGraph.GetRootPlayable(0).SetSpeed(Mathf.Max(0f, speed));
             foreach (Animation legacy in GetComponentsInChildren<Animation>(true))
             {
                 if (legacy.clip == null) continue;
@@ -130,12 +135,22 @@ namespace GTArus.Assets
         /// <summary>Plays a clip imported directly from the original animated GLB, without requiring a replacement controller.</summary>
         public bool PlayImportedClip(string clipName)
         {
-            if (Animator == null || importedClips == null) return false;
+            if (importedClips == null) return false;
             AnimationClip selected = null;
             foreach (AnimationClip clip in importedClips)
                 if (clip != null && clip.name.IndexOf(clipName, StringComparison.OrdinalIgnoreCase) >= 0)
                 { selected = clip; break; }
             if (selected == null) return false;
+            if (selected.name == currentImportedClip &&
+                (animationGraph.IsValid() || (legacyAnimation != null && legacyAnimation.IsPlaying(selected.name))))
+                return true;
+            if (Animator == null)
+            {
+                if (legacyAnimation == null || legacyAnimation[selected.name] == null) return false;
+                legacyAnimation.Play(selected.name);
+                currentImportedClip = selected.name;
+                return true;
+            }
 
             if (animationGraph.IsValid()) animationGraph.Destroy();
             animationGraph = PlayableGraph.Create("GTArus.GLTF.Actor");
@@ -146,12 +161,15 @@ namespace GTArus.Assets
             playable.SetApplyPlayableIK(false);
             output.SetSourcePlayable(playable);
             animationGraph.Play();
+            currentImportedClip = selected.name;
             return true;
         }
 
         public void StopImportedClip()
         {
             if (animationGraph.IsValid()) animationGraph.Destroy();
+            currentImportedClip = null;
+            if (legacyAnimation != null) legacyAnimation.Stop();
         }
 
         void OnDisable() => StopImportedClip();
