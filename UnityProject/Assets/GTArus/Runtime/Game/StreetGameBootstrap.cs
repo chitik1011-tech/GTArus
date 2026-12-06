@@ -56,6 +56,7 @@ namespace GTArus.Game
             model.name = "Original_Human_GLB";
             StreetActor actor = model.GetComponent<StreetActor>();
             if (actor == null) actor = model.AddComponent<StreetActor>();
+            actor.SetImportedClips(assets.GetActorAnimations(false));
             actor.PlayBestClip("idle", "stand");
             player = root.AddComponent<StreetPlayerController>();
             player.Initialize(mapWorld, data, spawn);
