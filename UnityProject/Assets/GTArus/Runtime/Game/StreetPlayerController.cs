@@ -91,8 +91,10 @@ namespace GTArus.Game
                 ragdoll?.Step(dt);
                 if (fallTimer == 0f)
                 {
+                    Vector3 recovery = ragdoll != null ? ragdoll.Center : transform.position;
                     ragdoll?.Restore();
                     ragdoll = null;
+                    transform.position = new Vector3(recovery.x, 0f, recovery.z);
                     if (actor != null) actor.PlayBestClip("idle", "stand");
                     body.enabled = true;
                     velocity = Vector3.zero;
