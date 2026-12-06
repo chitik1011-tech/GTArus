@@ -31,6 +31,7 @@ namespace GTArus.Game
         string message = "Explore Arzamas";
         int joystickTouch = -1, lookTouch = -1, gasTouch = -1, brakeTouch = -1, runTouch = -1;
         bool jumpPressed, ridePressed, sprintHeld;
+        bool interiorMode;
         StreetSaveData save;
         StreetRagdoll ragdoll;
         Texture2D whitePixel;
@@ -69,6 +70,14 @@ namespace GTArus.Game
             transform.position = spawn;
             velocity = Vector3.zero;
             if (actor != null) actor.PlayBestClip("idle", "stand");
+        }
+
+        public void SetInteriorMode(bool enabled)
+        {
+            interiorMode = enabled;
+            velocity = Vector3.zero;
+            moveInput = Vector2.zero;
+            if (enabled) sprintHeld = false;
         }
 
         void Update()
@@ -156,7 +165,7 @@ namespace GTArus.Game
 
             Vector3 horizontal = new Vector3(velocity.x, 0f, velocity.z);
             Vector3 next = transform.position + horizontal * dt;
-            if (map != null && (map.IsBlocked(next.x, next.z, body.radius) ||
+            if (!interiorMode && map != null && (map.IsBlocked(next.x, next.z, body.radius) ||
                 (map.IsInWater(next.x, next.z, body.radius) && !map.IsOnBridge(next.x, next.z, body.radius))))
             {
                 velocity.x = 0f;

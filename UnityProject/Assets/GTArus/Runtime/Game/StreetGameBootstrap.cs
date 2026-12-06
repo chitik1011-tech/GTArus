@@ -65,6 +65,15 @@ namespace GTArus.Game
             StreetMissionDirector missions = gameObject.AddComponent<StreetMissionDirector>();
             missions.Initialize(player, data, spawn);
 
+            StreetPoliceDirector police = gameObject.AddComponent<StreetPoliceDirector>();
+            police.Initialize(player, data, assets);
+            StreetLifeSystem life = gameObject.AddComponent<StreetLifeSystem>();
+            life.Initialize(player, police);
+            StreetInteriorSystem interiors = gameObject.AddComponent<StreetInteriorSystem>();
+            interiors.Initialize(player, mapWorld, data, assets);
+            StreetDayNightCycle dayNight = gameObject.AddComponent<StreetDayNightCycle>();
+            dayNight.Initialize(progress);
+
             GameObject cameraObject = new GameObject("GTArus_MainCamera");
             cameraObject.tag = "MainCamera";
             Camera camera = cameraObject.AddComponent<Camera>();
