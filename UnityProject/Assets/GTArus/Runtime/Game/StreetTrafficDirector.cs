@@ -356,6 +356,8 @@ namespace GTArus.Game
             if (walker.Collider != null) walker.Collider.enabled = false;
             if (!StreetRagdoll.TryCreate(actor, map, impulse, .65f, out walker.Ragdoll))
                 actor.PlayBestClip("fall", "hit", "stumble");
+            StreetValeraDirector valera = FindFirstObjectByType<StreetValeraDirector>();
+            valera?.NotifyPedestrianKnockedDown(actor);
             return true;
         }
 
