@@ -360,9 +360,14 @@ namespace GTArus.Game
             {
                 GUI.color = new Color(.05f, .07f, .09f, .42f);
                 GUI.Box(new Rect(26, Screen.height - 172, 172, 146), "MOVE");
-                GUI.Box(new Rect(Screen.width - 216, Screen.height - 102, 90, 76), mounted == null ? "JUMP" : "BRAKE");
+                GUI.Box(new Rect(26, Screen.height * .14f, 90, 68), "RUN");
+                GUI.Box(new Rect(Screen.width - 216, Screen.height - 102, 90, 76), mounted == null ? "JUMP" : "HOP");
                 GUI.Box(new Rect(Screen.width - 112, Screen.height - 102, 90, 76), mounted == null ? "RIDE" : "EXIT");
-                GUI.Box(new Rect(Screen.width - 112, Screen.height - 212, 90, 90), "GAS");
+                if (mounted != null)
+                {
+                    GUI.Box(new Rect(Screen.width - 216, Screen.height - 212, 90, 90), "BRAKE");
+                    GUI.Box(new Rect(Screen.width - 112, Screen.height - 212, 90, 90), "GAS");
+                }
                 GUI.color = Color.white;
             }
         }
