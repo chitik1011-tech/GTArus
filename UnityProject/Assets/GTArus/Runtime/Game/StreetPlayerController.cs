@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.EnhancedTouch;
+using System.Collections.Generic;
 using GTArus.Assets;
 using GTArus.Map;
 using GTArus.Save;
@@ -33,6 +34,8 @@ namespace GTArus.Game
         StreetSaveData save;
         StreetRagdoll ragdoll;
         Texture2D whitePixel;
+        readonly List<StreetMapData.Road> minimapRoads = new List<StreetMapData.Road>(512);
+        float minimapRefreshTimer;
 
         public StreetActor Actor => actor;
         public StreetVehicleController MountedVehicle => mounted;
@@ -409,9 +412,17 @@ namespace GTArus.Game
             GUI.color = new Color(.025f, .035f, .045f, .82f);
             GUI.Box(panel, GUIContent.none);
             Vector2 centre = panel.center;
+            if (Time.unscaledTime >= minimapRefreshTimer)
+            {
+                minimapRoads.Clear();
+                foreach (StreetMapData.Road road in map.NearbyDriveRoads(
+                    transform.position.x, transform.position.z, 150f))
+                    minimapRoads.Add(road);
+                minimapRefreshTimer = Time.unscaledTime + .25f;
+            }
             float angle = yaw * Mathf.Deg2Rad;
             float sn = Mathf.Sin(angle), cs = Mathf.Cos(angle);
-            foreach (StreetMapData.Road road in map.NearbyDriveRoads(transform.position.x, transform.position.z, 150f))
+            foreach (StreetMapData.Road road in minimapRoads)
             {
                 Vector3 midpoint = (road.Start + road.End) * .5f;
                 float dx = midpoint.x - transform.position.x;
