@@ -35,6 +35,10 @@ for name,slug in {
     print(name,len(b),flush=True)
 for name,slug in {"asphalt":"asphalt_01","pavement":"concrete_pavement_02","brick":"brick_wall_02","plaster":"grey_plaster_03","concrete":"concrete_wall_003","grass":"grass_path_3","roof":"roof_tiles_14"}.items():
     try:
+        target=out/(name+".jpg")
+        if target.exists() and target.read_bytes()[:2]==b"\\xff\\xd8":
+            print("TEXTURE_CACHE_HIT",name,target.stat().st_size,flush=True)
+            continue
         try:
             j=json.loads(get("https://api.polyhaven.com/files/"+slug))
             b=get(j["diff"]["1k"]["jpg"]["url"])
@@ -71,6 +75,12 @@ for name,slug in {
     "table":"cove-122-walnut-coffee-table-54d12f31",
 }.items():
     try:
+        target=out/(name+".glb")
+        if target.exists():
+            existing=target.read_bytes()
+            if existing[:4]==b"glTF" and len(existing)==struct.unpack_from("<I",existing,8)[0]:
+                print("ASSET_CACHE_HIT",name,len(existing),flush=True)
+                continue
         b=get("https://www.innerscene.com/api/library/"+slug+"/download")
         assert b[:4]==b"glTF" and len(b)==struct.unpack_from("<I",b,8)[0]
         jlen=struct.unpack_from("<I",b,12)[0]
@@ -82,7 +92,7 @@ for name,slug in {
         j+=b" "*((-len(j))%4)
         binary=b[20+jlen:]
         b=struct.pack("<4sII",b"glTF",2,20+len(j)+len(binary))+struct.pack("<I4s",len(j),b"JSON")+j+binary
-        (out/(name+".glb")).write_bytes(b)
+        target.write_bytes(b)
         print("EXTRA_ASSET_OK",name,len(b),flush=True)
     except Exception as exc:
         print("EXTRA_ASSET_UNAVAILABLE",name,exc,flush=True)
@@ -90,10 +100,14 @@ for name,slug in {
 
 # CC0 game-only mesh from Quaternius, not a functional weapon design.
 try:
-    b=get("https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/weapons/q-guns50-pistol-1.glb")
-    assert b[:4]==b"glTF" and len(b)==struct.unpack_from("<I",b,8)[0]
-    (out/"pistol.glb").write_bytes(b)
-    print("EXTRA_ASSET_OK pistol",len(b),flush=True)
+    target=out/"pistol.glb"
+    if target.exists() and target.read_bytes()[:4]==b"glTF":
+        print("ASSET_CACHE_HIT","pistol",target.stat().st_size,flush=True)
+    else:
+        b=get("https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/weapons/q-guns50-pistol-1.glb")
+        assert b[:4]==b"glTF" and len(b)==struct.unpack_from("<I",b,8)[0]
+        target.write_bytes(b)
+        print("EXTRA_ASSET_OK pistol",len(b),flush=True)
 except Exception as exc:
     print("EXTRA_ASSET_UNAVAILABLE pistol",exc,flush=True)
 with (out/"extra-credits.txt").open("a") as f:f.write("\nCC0: Innerscene paring knife, 330ml drink can, Lowline sofa, COVE 122 table; Quaternius 50 lowpoly guns (Touhid-HZ/shooter-asset-library).")
