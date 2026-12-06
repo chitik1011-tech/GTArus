@@ -27,6 +27,15 @@ namespace GTArus.Save
         public bool ValeraActive;
         public bool BoostUnlocked;
         public bool Minimap = true;
+        public int Debt;
+        public float DebtDue;
+        public int Drinks;
+        public int Vapes;
+        public int Rolls;
+        public int Tokens;
+        public int Snacks;
+        public int Sodas;
+        public bool StarterVapeInitialized;
 
         public static StreetSaveData Load()
         {
@@ -70,6 +79,15 @@ namespace GTArus.Save
             PlayerPrefs.SetInt(Prefix + "valeraActive", ValeraActive ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "boostUnlocked", BoostUnlocked ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "minimap", Minimap ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "debt", Debt);
+            PlayerPrefs.SetFloat(Prefix + "debtDue", DebtDue);
+            PlayerPrefs.SetInt(Prefix + "drinks", Drinks);
+            PlayerPrefs.SetInt(Prefix + "vapes", Vapes);
+            PlayerPrefs.SetInt(Prefix + "rolls", Rolls);
+            PlayerPrefs.SetInt(Prefix + "tokens", Tokens);
+            PlayerPrefs.SetInt(Prefix + "snacks", Snacks);
+            PlayerPrefs.SetInt(Prefix + "sodas", Sodas);
+            PlayerPrefs.SetInt(Prefix + "starterVapeInitialized", StarterVapeInitialized ? 1 : 0);
         }
 
         static StreetSaveData LoadUnity()
@@ -89,7 +107,16 @@ namespace GTArus.Save
                 ValeraProgress = Mathf.Max(0, PlayerPrefs.GetInt(Prefix + "valeraProgress", 0)),
                 ValeraActive = PlayerPrefs.GetInt(Prefix + "valeraActive", 0) != 0,
                 BoostUnlocked = PlayerPrefs.GetInt(Prefix + "boostUnlocked", 0) != 0,
-                Minimap = PlayerPrefs.GetInt(Prefix + "minimap", 1) != 0
+                Minimap = PlayerPrefs.GetInt(Prefix + "minimap", 1) != 0,
+                Debt = PlayerPrefs.GetInt(Prefix + "debt", 0),
+                DebtDue = PlayerPrefs.GetFloat(Prefix + "debtDue", 0f),
+                Drinks = PlayerPrefs.GetInt(Prefix + "drinks", 0),
+                Vapes = PlayerPrefs.GetInt(Prefix + "vapes", 0),
+                Rolls = PlayerPrefs.GetInt(Prefix + "rolls", 0),
+                Tokens = PlayerPrefs.GetInt(Prefix + "tokens", 0),
+                Snacks = PlayerPrefs.GetInt(Prefix + "snacks", 0),
+                Sodas = PlayerPrefs.GetInt(Prefix + "sodas", 0),
+                StarterVapeInitialized = PlayerPrefs.GetInt(Prefix + "starterVapeInitialized", 0) != 0
             };
         }
     }
@@ -119,8 +146,23 @@ namespace GTArus.Save
                     ValeraProgress = Mathf.Max(0, prefs.Call<int>("getInt", "valeraProgress", 0)),
                     ValeraActive = prefs.Call<bool>("getBoolean", "valeraActive", false),
                     BoostUnlocked = prefs.Call<bool>("getBoolean", "boostUnlocked", false),
-                    Minimap = prefs.Call<bool>("getBoolean", "minimap", true)
+                    Minimap = prefs.Call<bool>("getBoolean", "minimap", true),
+                    Debt = prefs.Call<int>("getInt", "debt14", 0),
+                    DebtDue = prefs.Call<float>("getFloat", "debtDue14", 0f),
+                    Drinks = prefs.Call<int>("getInt", "drinks14", 0),
+                    Vapes = prefs.Call<int>("getInt", "vapes14", 0),
+                    Rolls = prefs.Call<int>("getInt", "rolls14", 0),
+                    Tokens = prefs.Call<int>("getInt", "tokens14", 0),
+                    Snacks = prefs.Call<int>("getInt", "snacks14", 0),
+                    Sodas = prefs.Call<int>("getInt", "sodas15", 0),
+                    StarterVapeInitialized = prefs.Call<bool>("getBoolean", "starter-vape16", false)
                 };
+                // Match StreetLife's one-time starter item migration exactly.
+                if (!data.StarterVapeInitialized)
+                {
+                    data.Vapes = Mathf.Max(1, data.Vapes);
+                    data.StarterVapeInitialized = true;
+                }
                 return data;
             }
 #else
