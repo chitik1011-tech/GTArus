@@ -114,10 +114,16 @@ final class StreetExtras {
  }
  void drawCourier(){if(order!=2||g.fallTime>0||g.first&&g.mounted==null)return;float h=g.mounted!=null?g.mounted.heading:g.facing;Vector3 p=new Vector3(g.pos.x,g.mounted!=null?g.mounted.type==0?1.15f:.99f:1.28f,g.pos.z).mulAdd(new Vector3(MathUtils.sinDeg(h),0,MathUtils.cosDeg(h)),-.36f);courierBox.transform.setToTranslation(p).rotate(Vector3.Y,h).scale(.43f,.43f,.35f);courierStripe.transform.setToTranslation(p.cpy().mulAdd(new Vector3(MathUtils.sinDeg(h),0,MathUtils.cosDeg(h)),-.18f)).rotate(Vector3.Y,h).scale(.38f,.06f,.018f);g.opaque.add(courierBox);g.opaque.add(courierStripe);}
  void drawHeld(){
-  if(weapon==0||g.mounted!=null||g.fallTime>0||g.smoke||g.beerTime>0||g.effectTime>0)return;
+  if(weapon==0||g.mounted!=null||g.fallTime>0||g.smoke||g.beerTime>0||g.effectTime>0||g.spitTime>0)return;
   g.avatar.weaponPose(weapon,attack);
   Vector3 p=g.avatar.gripAnchor();
-  if(held!=null){StreetAssets.Asset asset=weapon==1?g.assets.pistol:g.assets.knife;asset.place(held,p.x,p.y-.04f,p.z,g.first?g.yaw:g.facing,0,0);g.opaque.add(held);}
+  if(held!=null){StreetAssets.Asset asset=weapon==1?g.assets.pistol:g.assets.knife;
+   float h=g.first?g.yaw:g.facing;float tilt=g.first?-MathUtils.clamp(g.pitch,-45,45):0;
+   // Both downloaded meshes point along native +X. Grip the handle, not the bounding-box centre.
+   Vector3 grip=weapon==1?new Vector3(-.12f,-.15f,0):new Vector3(-.065f,.009f,0);
+   held.transform.setToTranslation(p).rotate(Vector3.Y,h).rotate(Vector3.X,tilt).rotate(Vector3.Y,-90).scl(asset.scale).translate(-grip.x,-grip.y,-grip.z);
+   g.opaque.add(held);
+  }
  }
  static final class Bike {
   final StreetGame g;final StreetAssets.Asset asset;final StreetAssets.VehicleMesh mesh;
