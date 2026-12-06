@@ -3,9 +3,12 @@ using UnityEngine;
 
 namespace GTArus.Game
 {
+    public enum StreetVehicleKind { Car, Scooter, Bicycle, Pitbike }
+
     [RequireComponent(typeof(Rigidbody))]
     public sealed class StreetVehicleController : MonoBehaviour
     {
+        [SerializeField] StreetVehicleKind kind = StreetVehicleKind.Car;
         [SerializeField] bool scooter;
         [SerializeField] bool traffic;
         [SerializeField] float maximumSpeed;
@@ -16,7 +19,9 @@ namespace GTArus.Game
         bool playerControlled, airborne, pendingScooterHop, hopHasLeftGround;
         public event Action<int> ScooterTrickLanded;
 
+        public StreetVehicleKind Kind => kind;
         public bool IsScooter => scooter;
+        public bool IsMotorcycle => kind == StreetVehicleKind.Pitbike;
         public bool IsTraffic => traffic;
         public bool IsPlayerControlled => playerControlled;
         public float Speed => speed;
@@ -24,24 +29,39 @@ namespace GTArus.Game
         public float Heading => transform.eulerAngles.y;
 
         public void Initialize(bool isScooter, bool isTraffic, float maxSpeed)
+            => Initialize(isScooter ? StreetVehicleKind.Scooter : StreetVehicleKind.Car, isTraffic, maxSpeed);
+
+        public void Initialize(StreetVehicleKind vehicleKind, bool isTraffic, float maxSpeed)
         {
-            scooter = isScooter;
+            kind = vehicleKind;
+            scooter = kind == StreetVehicleKind.Scooter;
             traffic = isTraffic;
             maximumSpeed = maxSpeed;
             body = GetComponent<Rigidbody>();
-            body.mass = scooter ? 85f : 1250f;
-            body.drag = scooter ? .65f : .45f;
+            body.mass = kind == StreetVehicleKind.Car ? 1250f :
+                        kind == StreetVehicleKind.Bicycle ? 18f :
+                        kind == StreetVehicleKind.Pitbike ? 110f : 85f;
+            body.drag = kind == StreetVehicleKind.Car ? .45f :
+                        kind == StreetVehicleKind.Bicycle ? 1.15f : .65f;
             body.angularDrag = 3.5f;
             body.interpolation = RigidbodyInterpolation.Interpolate;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-            body.constraints = scooter ? RigidbodyConstraints.FreezeRotationZ :
+            bool twoWheeler = kind != StreetVehicleKind.Car;
+            body.constraints = twoWheeler ? RigidbodyConstraints.FreezeRotationZ :
                 RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
-            body.centerOfMass = scooter ? new Vector3(0f, -.18f, 0f) : new Vector3(0f, -.28f, 0f);
+            body.centerOfMass = kind == StreetVehicleKind.Car ? new Vector3(0f, -.28f, 0f) :
+                kind == StreetVehicleKind.Bicycle ? new Vector3(0f, -.12f, 0f) : new Vector3(0f, -.18f, 0f);
             if (GetComponent<Collider>() == null)
             {
                 var box = gameObject.AddComponent<BoxCollider>();
-                box.size = scooter ? new Vector3(.65f, 1.25f, 1.55f) : new Vector3(1.8f, 1.45f, 4.1f);
-                box.center = scooter ? new Vector3(0f, .62f, 0f) : new Vector3(0f, .68f, 0f);
+                box.size = kind == StreetVehicleKind.Car ? new Vector3(1.8f, 1.45f, 4.1f) :
+                    kind == StreetVehicleKind.Bicycle ? new Vector3(.55f, 1.05f, 1.8f) :
+                    kind == StreetVehicleKind.Pitbike ? new Vector3(.78f, 1.3f, 1.9f) :
+                    new Vector3(.65f, 1.25f, 1.55f);
+                box.center = kind == StreetVehicleKind.Car ? new Vector3(0f, .68f, 0f) :
+                    kind == StreetVehicleKind.Bicycle ? new Vector3(0f, .52f, 0f) :
+                    kind == StreetVehicleKind.Pitbike ? new Vector3(0f, .65f, 0f) :
+                    new Vector3(0f, .62f, 0f);
             }
         }
 
@@ -87,12 +107,13 @@ namespace GTArus.Game
                 Time.fixedDeltaTime * (brake > 0f ? braking : throttle > 0f ? acceleration : 1.6f));
             Vector3 desired = transform.forward * next;
             body.velocity = new Vector3(desired.x, body.velocity.y, desired.z);
-            float steeringRate = scooter ? 65f : 43f;
+            float steeringRate = scooter ? 65f : kind == StreetVehicleKind.Bicycle ? 80f :
+                kind == StreetVehicleKind.Pitbike ? 60f : 43f;
             float speedFactor = Mathf.Clamp(Mathf.Abs(next) / 2f, .18f, 1f);
             float yaw = -steer * steeringRate * speedFactor * Time.fixedDeltaTime;
             bool grounded = Physics.Raycast(transform.position + Vector3.up * .25f, Vector3.down, .48f,
                 ~0, QueryTriggerInteraction.Ignore);
-            float targetWheelie = scooter && grounded && next > .75f && leanInput < -.48f
+            float targetWheelie = (scooter || kind == StreetVehicleKind.Pitbike) && grounded && next > .75f && leanInput < -.48f
                 ? Mathf.Lerp(23f, 43f, Mathf.InverseLerp(.48f, 1f, -leanInput)) : 0f;
             wheelieAngle = Mathf.MoveTowards(wheelieAngle, targetWheelie,
                 Time.fixedDeltaTime * (targetWheelie > wheelieAngle ? 70f : 100f));
