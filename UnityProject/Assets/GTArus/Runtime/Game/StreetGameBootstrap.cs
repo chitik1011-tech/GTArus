@@ -53,7 +53,7 @@ namespace GTArus.Game
             root.transform.position = spawn;
             root.AddComponent<CharacterController>();
             GameObject model = Instantiate(assets.Require("human"), root.transform, false);
-            model.name = "Original_Human_GL B";
+            model.name = "Original_Human_GLB";
             StreetActor actor = model.GetComponent<StreetActor>();
             if (actor == null) actor = model.AddComponent<StreetActor>();
             actor.PlayBestClip("idle", "stand");
