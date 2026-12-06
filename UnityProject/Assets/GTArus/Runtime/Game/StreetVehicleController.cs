@@ -126,7 +126,7 @@ namespace GTArus.Game
             float yaw = -steer * steeringRate * speedFactor * Time.fixedDeltaTime;
             bool grounded = Physics.Raycast(transform.position + Vector3.up * .25f, Vector3.down, .48f,
                 ~0, QueryTriggerInteraction.Ignore);
-            float targetWheelie = (scooter || kind == StreetVehicleKind.Pitbike) && grounded && next > .75f && leanInput < -.48f
+            float targetWheelie = scooter && grounded && next > .75f && leanInput < -.48f
                 ? Mathf.Lerp(23f, 43f, Mathf.InverseLerp(.48f, 1f, -leanInput)) : 0f;
             wheelieAngle = Mathf.MoveTowards(wheelieAngle, targetWheelie,
                 Time.fixedDeltaTime * (targetWheelie > wheelieAngle ? 70f : 100f));
