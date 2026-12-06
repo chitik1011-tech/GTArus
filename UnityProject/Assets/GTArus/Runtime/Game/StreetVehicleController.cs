@@ -184,13 +184,18 @@ namespace GTArus.Game
                 if (traffic != null) traffic.TryHitWalker(pedestrian, transform.forward * Mathf.Min(3.2f, impulse.magnitude * .48f));
             }
             bool hitPlayer = collision.collider.GetComponentInParent<StreetPlayerController>() != null;
+            StreetVehicleController hitVehicle = collision.collider.GetComponentInParent<StreetVehicleController>();
             if (playerControlled)
             {
-                if (impulse.magnitude > 5f) player.ApplyVehicleImpact(this, impulse);
+                if (scooter && impulse.magnitude > 5f) player.ApplyVehicleImpact(this, impulse);
             }
             else if (hitPlayer && impulse.magnitude > 5f)
             {
                 player.ApplyImpact(impulse);
+            }
+            else if (hitVehicle != null && player.MountedVehicle == hitVehicle && impulse.magnitude > 5f)
+            {
+                player.ApplyVehicleImpact(hitVehicle, impulse);
             }
         }
     }
