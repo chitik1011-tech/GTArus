@@ -394,14 +394,12 @@ namespace GTArus.Game
             GUI.Label(new Rect(panel.x + 6f, panel.y + 4f, 70f, 18f), "АРЗАМАС");
         }
 
-        static Vector2 ProjectMapPoint(float x, float z, Vector2 centre, float sin, float cos, float scale)
+        Vector2 ProjectMapPoint(float x, float z, Vector2 centre, float sin, float cos, float scale)
         {
-            float dx = x - centreWorldX, dz = z - centreWorldZ;
+            float dx = x - transform.position.x, dz = z - transform.position.z;
             return centre + new Vector2((dx * cos - dz * sin) * scale,
                                         -(dx * sin + dz * cos) * scale);
         }
-
-        static float centreWorldX, centreWorldZ;
 
         void OnGUI()
         {
@@ -420,8 +418,6 @@ namespace GTArus.Game
                 GUI.color = Color.white;
                 GUI.Label(new Rect(Screen.width * .31f, 34, Screen.width * .38f, 24), message);
             }
-            centreWorldX = transform.position.x;
-            centreWorldZ = transform.position.z;
             DrawMinimap();
             if (Application.isMobilePlatform)
             {
