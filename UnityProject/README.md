@@ -30,16 +30,20 @@ The original Arzamas and GLB asset staging step has now succeeded in GitHub Acti
 
 ## Free Unity Personal CI activation
 
-The migration targets Unity 6.3 and Android ARM64. Unity Personal is sufficient for a game project when the account/project is within Unity's current Personal eligibility threshold (currently USD 200,000 over the prior 12 months; see Unity's current Editor terms).
+Unity Personal is free for eligible game developers and supports Android publishing. The current Personal threshold is USD 200,000 over the prior 12 months; eligibility depends on the Unity definition of your finances.
 
-No local Unity Editor installation is required to request the GitHub runner activation file:
+A local Unity **Editor is not required** to activate the CI license. GameCI v4's supported Personal workflow is:
 
-1. Open **Actions → Unity Personal activation file → Run workflow** on branch `migration/unity6-urp`.
-2. Download the `Unity-Personal-Activation-Request` artifact from that run and extract the `.alf` file.
-3. GameCI's documented conversion route uses `license.unity3d.com` to convert the ALF to a ULF. Important: current GameCI v3 documentation warns that Unity no longer supports manual Personal activation through this legacy portal; its suggested browser workaround is unofficial and may stop working. Do not treat an ALF as a license.
-4. Only if Unity actually issues a Personal `.ulf`, add its full contents as the `UNITY_LICENSE` repository Actions secret, and add `UNITY_EMAIL` and `UNITY_PASSWORD` as secrets for GameCI's license reactivation.
-5. Run **Unity migration tests** on this branch. EditMode tests must pass before the Android ARM64 build job can run.
+1. On a Windows, macOS, or Linux computer, install **Unity Hub only** (you do not need to install Unity Editor).
+2. Sign in with your Unity account.
+3. In Unity Hub, open **Preferences/Settings → Licenses → Add → Get a free Personal license** and complete activation.
+4. Confirm the file exists:
+   - Windows: `C:\\ProgramData\\Unity\\Unity_lic.ulf`
+   - macOS: `/Library/Application Support/Unity/Unity_lic.ulf`
+   - Linux: `~/.local/share/unity3d/Unity/Unity_lic.ulf`
+5. Add the full contents of that `.ulf` file to repository Actions secret `UNITY_LICENSE`; add `UNITY_EMAIL` and `UNITY_PASSWORD` as secrets. Never commit the license file or send it in chat.
+6. Sign out of Unity Hub after copying the file (Unity Hub returns a Personal seat on sign-out), then run **Unity migration tests** on branch `migration/unity6-urp`.
 
-The activation workflow does not bypass Unity licensing, does not use a paid serial, and does not guarantee that Unity's legacy Personal activation portal will issue a license. If Unity refuses Personal activation, the repository still contains the source and build workflow, but a real Unity Editor test/build remains blocked until a supported Personal activation method is available.
+The old GameCI ALF/manual-activation workflow is deliberately not used: current GameCI v4 docs require a locally activated ULF for Personal, and the older ALF action/portal flow is deprecated or unsupported. This repository does not attempt to bypass Unity licensing.
 
 The project must never publish an APK artifact unless Unity Editor completed the Android build and the APK verification step succeeded.
