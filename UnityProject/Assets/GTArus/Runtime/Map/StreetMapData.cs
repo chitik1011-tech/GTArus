@@ -16,6 +16,7 @@ namespace GTArus.Map
         public string CityName { get; private set; }
         public readonly List<Road> Roads = new List<Road>();
         public readonly List<Road> DriveRoads = new List<Road>();
+        public readonly List<Road> WalkRoads = new List<Road>();
         public readonly List<Building> Buildings = new List<Building>();
         public readonly List<Area> GreenAreas = new List<Area>();
         public readonly List<Area> WaterAreas = new List<Area>();
@@ -40,6 +41,14 @@ namespace GTArus.Map
             public Vector3 Point(float distance, float side)
                 => new Vector3(X + Dx * distance + Dz * side, 0f,
                                Z + Dz * distance - Dx * side);
+            internal Road(float x, float z, float u, float v, float width)
+            {
+                X = x; Z = z; U = u; V = v; Width = width;
+                Drive = false; Bridge = false; Kind = "sidewalk"; Surface = "";
+                float dx = U - X, dz = V - Z;
+                Length = Mathf.Sqrt(dx * dx + dz * dz);
+                if (Length > 0.0001f) { Dx = dx / Length; Dz = dz / Length; }
+            }
             internal Road(JArray a)
             {
                 X = Number(a, 0); Z = Number(a, 1); U = Number(a, 2); V = Number(a, 3);
@@ -126,6 +135,7 @@ namespace GTArus.Map
                 var obj = token as JObject;
                 if (obj == null) throw new FormatException("Invalid building record");
                 var building = new Building(obj);
+                if (map.IntersectsRoad(building) || map.OverlapsBuilding(building)) continue;
                 map.Buildings.Add(building);
                 // Index every occupied cell, not just the footprint centre: large blocks can
                 // span several 48 m tiles and must remain collidable from every approach.
@@ -135,12 +145,29 @@ namespace GTArus.Map
             }
             map.LoadAreas(root["green"] as JArray, map.GreenAreas, map.greenTiles);
             map.LoadAreas(root["water"] as JArray, map.WaterAreas, map.waterTiles);
+            map.GenerateSidewalks();
             map.SelectSpawn();
             return map;
         }
 
-        public bool IsInWater(float x, float z) => ContainsAny(waterTiles, x, z);
+        public bool IsInWater(float x, float z) => IsInWater(x, z, 0f);
+        public bool IsInWater(float x, float z, float radius) => AreaIntersectsCircle(waterTiles, x, z, radius);
         public bool IsInGreenArea(float x, float z) => ContainsAny(greenTiles, x, z);
+        public bool IsWalkable(float x, float z)
+            => Mathf.Abs(x) < 998f && Mathf.Abs(z) < 998f &&
+               !IsBlocked(x, z, .32f) && !IsOnDriveway(x, z, .12f) && !IsInWater(x, z);
+
+        public bool IsOnBridge(float x, float z, float radius)
+        {
+            int cx = Cell(x), cz = Cell(z);
+            for (int tx = cx - 1; tx <= cx + 1; tx++)
+                for (int tz = cz - 1; tz <= cz + 1; tz++)
+                    if (collisionRoadTiles.TryGetValue(Key(tx, tz), out var roads))
+                        foreach (Road road in roads)
+                            if (road.Bridge && DistanceToSegmentSquared(x, z, road) <= Square(road.Width * .5f + radius))
+                                return true;
+            return false;
+        }
 
         public bool IsBlocked(float x, float z, float radius)
         {
@@ -173,6 +200,143 @@ namespace GTArus.Map
                                 return true;
             return false;
         }
+
+        void GenerateSidewalks()
+        {
+            foreach (Road road in DriveRoads)
+            {
+                if (road.Length < 3f) continue;
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float offset = side * (road.Width * .5f + 1.15f);
+                    float trim = Mathf.Min(1f, road.Length * .15f);
+                    Vector3 start = road.Point(trim, offset), end = road.Point(road.Length - trim, offset);
+                    float runX = 0f, runZ = 0f, lastX = 0f, lastZ = 0f;
+                    bool running = false;
+                    int count = Mathf.Max(2, Mathf.CeilToInt(Vector2.Distance(
+                        new Vector2(start.x, start.z), new Vector2(end.x, end.z)) / 1.2f));
+                    for (int i = 0; i <= count; i++)
+                    {
+                        float t = (float)i / count, x = Mathf.Lerp(start.x, end.x, t), z = Mathf.Lerp(start.z, end.z, t);
+                        bool safe = IsWalkable(x, z);
+                        if (safe)
+                        {
+                            if (!running) { runX = x; runZ = z; running = true; }
+                            lastX = x; lastZ = z;
+                        }
+                        if ((!safe || i == count) && running)
+                        {
+                            if ((lastX - runX) * (lastX - runX) + (lastZ - runZ) * (lastZ - runZ) > 4f)
+                                AddWalk(new Road(runX, runZ, lastX, lastZ, 1.65f));
+                            running = false;
+                        }
+                    }
+                }
+            }
+        }
+
+        void AddWalk(Road road)
+        {
+            WalkRoads.Add(road);
+            Add(walkTiles, Key(Cell((road.X + road.U) * .5f), Cell((road.Z + road.V) * .5f)), road);
+        }
+
+        bool IntersectsRoad(Building building)
+        {
+            int minX = Cell(building.MinX - 4f), maxX = Cell(building.MaxX + 4f);
+            int minZ = Cell(building.MinZ - 4f), maxZ = Cell(building.MaxZ + 4f);
+            var seen = new HashSet<Road>();
+            for (int x = minX; x <= maxX; x++)
+                for (int z = minZ; z <= maxZ; z++)
+                    if (collisionRoadTiles.TryGetValue(Key(x, z), out var roads))
+                        foreach (Road road in roads)
+                        {
+                            if (!seen.Add(road)) continue;
+                            float margin = road.Width * .5f + 2.15f;
+                            if (building.MaxX < Mathf.Min(road.X, road.U) - margin ||
+                                building.MinX > Mathf.Max(road.X, road.U) + margin ||
+                                building.MaxZ < Mathf.Min(road.Z, road.V) - margin ||
+                                building.MinZ > Mathf.Max(road.Z, road.V) + margin) continue;
+                            float limit = margin * margin;
+                            for (int i = 0, j = building.Footprint.Length - 1; i < building.Footprint.Length; j = i++)
+                                if (SegmentDistanceSquared(building.Footprint[j], building.Footprint[i],
+                                    new Vector2(road.X, road.Z), new Vector2(road.U, road.V)) <= limit) return true;
+                            if (PointInPolygon(building.Footprint, road.X, road.Z) ||
+                                PointInPolygon(building.Footprint, road.U, road.V)) return true;
+                        }
+            return false;
+        }
+
+        bool OverlapsBuilding(Building building)
+        {
+            int minX = Cell(building.MinX), maxX = Cell(building.MaxX);
+            int minZ = Cell(building.MinZ), maxZ = Cell(building.MaxZ);
+            var seen = new HashSet<Building>();
+            for (int x = minX; x <= maxX; x++)
+                for (int z = minZ; z <= maxZ; z++)
+                    if (buildingTiles.TryGetValue(Key(x, z), out var candidates))
+                        foreach (Building other in candidates)
+                        {
+                            if (!seen.Add(other)) continue;
+                            if (building.MaxX <= other.MinX + .08f || building.MinX >= other.MaxX - .08f ||
+                                building.MaxZ <= other.MinZ + .08f || building.MinZ >= other.MaxZ - .08f) continue;
+                            for (int i = 0; i < building.Footprint.Length; i++)
+                                if (PointInPolygon(other.Footprint, building.Footprint[i].x, building.Footprint[i].y)) return true;
+                            for (int i = 0; i < other.Footprint.Length; i++)
+                                if (PointInPolygon(building.Footprint, other.Footprint[i].x, other.Footprint[i].y)) return true;
+                            for (int i = 0, j = building.Footprint.Length - 1; i < building.Footprint.Length; j = i++)
+                                for (int k = 0, l = other.Footprint.Length - 1; k < other.Footprint.Length; l = k++)
+                                    if (SegmentsCross(building.Footprint[j], building.Footprint[i],
+                                        other.Footprint[l], other.Footprint[k])) return true;
+                        }
+            return false;
+        }
+
+        bool AreaIntersectsCircle(Dictionary<long, List<Area>> index, float x, float z, float radius)
+        {
+            int range = Mathf.Max(1, Mathf.CeilToInt(radius / TileSize));
+            for (int tx = Cell(x) - range; tx <= Cell(x) + range; tx++)
+                for (int tz = Cell(z) - range; tz <= Cell(z) + range; tz++)
+                    if (index.TryGetValue(Key(tx, tz), out var areas))
+                        foreach (Area area in areas)
+                            if (CircleIntersectsPolygon(area.Polygon, x, z, radius)) return true;
+            return false;
+        }
+
+        static bool CircleIntersectsPolygon(Vector2[] polygon, float x, float z, float radius)
+        {
+            if (PointInPolygon(x, z, polygon)) return true;
+            float radiusSquared = radius * radius;
+            Vector2 point = new Vector2(x, z);
+            for (int i = 0, j = polygon.Length - 1; i < polygon.Length; j = i++)
+                if (PointSegmentDistanceSquared(point, polygon[j], polygon[i]) <= radiusSquared) return true;
+            return false;
+        }
+
+        static bool SegmentsCross(Vector2 a, Vector2 b, Vector2 c, Vector2 d)
+        {
+            float o1 = Cross2(a, b, c), o2 = Cross2(a, b, d);
+            float o3 = Cross2(c, d, a), o4 = Cross2(c, d, b);
+            return ((o1 <= 0f && o2 >= 0f) || (o1 >= 0f && o2 <= 0f)) &&
+                   ((o3 <= 0f && o4 >= 0f) || (o3 >= 0f && o4 <= 0f));
+        }
+
+        static float SegmentDistanceSquared(Vector2 a, Vector2 b, Vector2 c, Vector2 d)
+        {
+            if (SegmentsCross(a, b, c, d)) return 0f;
+            return Mathf.Min(Mathf.Min(PointSegmentDistanceSquared(a, c, d), PointSegmentDistanceSquared(b, c, d)),
+                             Mathf.Min(PointSegmentDistanceSquared(c, a, b), PointSegmentDistanceSquared(d, a, b)));
+        }
+
+        static float PointSegmentDistanceSquared(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 delta = b - a;
+            float t = delta.sqrMagnitude > 0f ? Mathf.Clamp01(Vector2.Dot(p - a, delta) / delta.sqrMagnitude) : 0f;
+            return (p - (a + delta * t)).sqrMagnitude;
+        }
+
+        static float Cross2(Vector2 a, Vector2 b, Vector2 c)
+            => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 
         void LoadAreas(JArray source, List<Area> output, Dictionary<long, List<Area>> index)
         {
