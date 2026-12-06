@@ -63,6 +63,7 @@ final class StreetExtras {
   if(i==6){if(order==0){if(!restaurantReady){g.say("Courier station unavailable");return;}order=1;g.say("Courier: orange marker");}else{g.say(orderText());}}
  }
  void spawn(int type){
+  if(g.indoors()){g.say("Exit house first");return;}
   if(type==1&&g.assets.bicycle==null||type==2&&g.assets.pitbike==null){g.say("Model unavailable");return;}
   if(g.fallTime>0||g.mounted!=null){g.say("Dismount before spawning");return;}
   float x=0,z=0;boolean found=false;
@@ -88,6 +89,7 @@ final class StreetExtras {
   }
  }
  void useWeapon(){
+  if(g.indoors())return;
   if(weapon==0){g.punch();return;}
   if(g.mounted!=null||g.fallTime>0||attack>0)return;
   if(weapon==1&&ammo<=0){ammo=24;g.say("Reloaded");attack=.8f;return;}
