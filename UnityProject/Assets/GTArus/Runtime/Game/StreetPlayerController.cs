@@ -270,6 +270,12 @@ namespace GTArus.Game
 
         void OnControllerColliderHit(ControllerColliderHit hit)
         {
+            StreetActor pedestrian = hit.collider.GetComponentInParent<StreetActor>();
+            if (pedestrian != null)
+            {
+                StreetTrafficDirector traffic = FindFirstObjectByType<StreetTrafficDirector>();
+                if (traffic != null) traffic.TryHitWalker(pedestrian, new Vector3(velocity.x, .6f, velocity.z));
+            }
             StreetVehicleController vehicle = hit.collider.GetComponentInParent<StreetVehicleController>();
             if (vehicle != null && vehicle.Speed > 5f)
                 ApplyImpact(vehicle.transform.forward * vehicle.Speed);
