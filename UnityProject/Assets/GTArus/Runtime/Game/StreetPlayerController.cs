@@ -301,7 +301,8 @@ namespace GTArus.Game
 
         public void ApplyVehicleImpact(StreetVehicleController vehicle, Vector3 impulse)
         {
-            if (vehicle == null || mounted != vehicle || fallTimer > 0f || impulse.magnitude < 5f) return;
+            if (vehicle == null || !vehicle.IsScooter || mounted != vehicle ||
+                fallTimer > 0f || impulse.magnitude < 5f) return;
             vehicle.ScooterTrickLanded -= OnScooterTrickLanded;
             vehicle.SetPlayerControlled(false);
             mounted = null;
@@ -365,7 +366,7 @@ namespace GTArus.Game
 
         void DrawMinimap()
         {
-            if (map == null || whitePixel == null) return;
+            if (map == null || whitePixel == null || (save != null && !save.Minimap)) return;
             const float size = 136f, scale = .48f;
             Rect panel = new Rect(14f, Screen.height - size - 18f, size, size);
             GUI.color = new Color(.025f, .035f, .045f, .82f);
