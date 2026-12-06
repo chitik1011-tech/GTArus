@@ -59,7 +59,7 @@ final class StreetExtras {
  void choose(int i){
   menu=false;
   if(i<3){spawn(i);return;}
-  if(i<6){weapon=i-3;makeProp();g.say(weaponName());return;}
+  if(i<6){int next=i-3;if(next==1&&g.assets.pistol==null||next==2&&g.assets.knife==null){g.say("Model unavailable");return;}weapon=next;makeProp();g.say(weaponName());return;}
   if(i==6){if(order==0){if(!restaurantReady){g.say("Courier station unavailable");return;}order=1;g.say("Courier: orange marker");}else{g.say(orderText());}}
  }
  void spawn(int type){
@@ -74,7 +74,7 @@ final class StreetExtras {
   if(!found){g.say("No room to spawn");return;}
   if(spawned!=null)g.vehicles.removeValue(spawned,true);
   spawned=g.new Vehicle(x,z,g.yaw,true,false,type==0?"f4c52a":type==1?"42a7ae":"d65b45");
-  spawned.type=type;if(type>0){spawned.bike=new Bike(g,type);spawned.maxSpeed=type==1?8.5f:19.5f;}
+  spawned.type=type;if(type>0){spawned.bike=new Bike(g,type);spawned.maxSpeed=type==1?3.5f:6.5f;}
   g.vehicles.add(spawned);g.say(ITEMS[type]+" spawned");Gdx.app.log("GTArus","VEHICLE_SPAWN "+type);
  }
  void update(float dt){
@@ -104,14 +104,8 @@ final class StreetExtras {
   }
   if(target!=null){g.knockWalker(target,MathUtils.sinDeg(g.yaw),MathUtils.cosDeg(g.yaw),weapon==1?1.8f:1.2f);target.disabled=true;target.fall=20;Gdx.app.log("GTArus","SANDBOX_WEAPON_HIT");}
  }
- void makeProp(){
-  props.clear();propLocal.clear();if(weapon==0)return;
-  if(weapon==1){prop("box","454a50",0,.025f,.064f,.035f,.055f,.16f);prop("box","292e35",0,-.035f,.025f,.032f,.09f,.045f);}
-  else{prop("box","3a302a",0,0,.035f,.035f,.035f,.09f);prop("box","bfc6ce",0,0,.15f,.019f,.035f,.14f);}
- }
- void prop(String kind,String color,float x,float y,float z,float w,float h,float d){
-  ModelInstance p=new ModelInstance(g.model(kind,color));props.add(p);propLocal.add(new Matrix4().setToTranslation(x,y,z).scale(w,h,d));
- }
+ ModelInstance held;
+ void makeProp(){held=weapon==0?null:(weapon==1?g.assets.pistol:g.assets.knife).instance();}
  void draw(){
   for(ModelInstance p:scenery){Vector3 v=p.transform.getTranslation(new Vector3());if(g.distance(v.x,v.z)<100*100)g.opaque.add(p);}
   for(int i=0;i<guests.size;i++){Vector2 p=guestPos.get(i);if(g.distance(p.x,p.y)>65*65)continue;StreetAssets.Actor a=guests.get(i);a.pose("idle",g.paused?0:g.frameDt,false);a.asset.place(a.model,p.x,0,p.y,MathUtils.atan2(bar.x-p.x,bar.y-p.y)*MathUtils.radiansToDegrees,0,0);g.opaque.add(a.model);g.casters.add(a.model);}
@@ -121,8 +115,7 @@ final class StreetExtras {
   if(weapon==0||g.mounted!=null||g.fallTime>0||g.smoke||g.beerTime>0||g.effectTime>0)return;
   g.avatar.weaponPose(weapon,attack);
   Vector3 p=g.avatar.gripAnchor();
-  Matrix4 base=new Matrix4().setToTranslation(p).rotate(Vector3.Y,g.first?g.yaw:g.facing);
-  for(int i=0;i<props.size;i++){ModelInstance m=props.get(i);m.transform.set(base).mul(propLocal.get(i));g.opaque.add(m);}
+  if(held!=null){StreetAssets.Asset asset=weapon==1?g.assets.pistol:g.assets.knife;asset.place(held,p.x,p.y-.04f,p.z,g.first?g.yaw:g.facing,0,0);g.opaque.add(held);}
  }
  static final class Bike {
   final StreetGame g;final StreetAssets.Asset asset;final StreetAssets.VehicleMesh mesh;
