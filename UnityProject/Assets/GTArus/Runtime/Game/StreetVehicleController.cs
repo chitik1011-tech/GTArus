@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace GTArus.Game
@@ -11,8 +12,9 @@ namespace GTArus.Game
         [SerializeField] float acceleration = 4.2f;
         [SerializeField] float braking = 8f;
         Rigidbody body;
-        float steer, throttle, brake, speed;
-        bool playerControlled;
+        float steer, throttle, brake, speed, leanInput, wheelieAngle, wheelieTime;
+        bool playerControlled, airborne, pendingScooterHop;
+        public event Action<int> ScooterTrickLanded;
 
         public bool IsScooter => scooter;
         public bool IsTraffic => traffic;
@@ -32,7 +34,9 @@ namespace GTArus.Game
             body.angularDrag = 3.5f;
             body.interpolation = RigidbodyInterpolation.Interpolate;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-            body.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
+            body.constraints = scooter ? RigidbodyConstraints.FreezeRotationZ :
+                RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
+            body.centerOfMass = scooter ? new Vector3(0f, -.18f, 0f) : new Vector3(0f, -.28f, 0f);
             if (GetComponent<Collider>() == null)
             {
                 var box = gameObject.AddComponent<BoxCollider>();
@@ -41,19 +45,31 @@ namespace GTArus.Game
             }
         }
 
-        public void SetDriveInput(float steering, bool gas, bool brakeInput)
+        public void SetDriveInput(float steering, bool gas, bool brakeInput, float lean = 0f)
         {
             if (!playerControlled) return;
             steer = Mathf.Clamp(steering, -1f, 1f);
             throttle = gas ? 1f : 0f;
             brake = brakeInput ? 1f : 0f;
+            leanInput = Mathf.Clamp(lean, -1f, 1f);
+        }
+
+        public bool TryHop()
+        {
+            if (!playerControlled || !scooter || body == null || airborne) return false;
+            if (!Physics.Raycast(transform.position + Vector3.up * .25f, Vector3.down, .48f,
+                ~0, QueryTriggerInteraction.Ignore)) return false;
+            body.AddForce(Vector3.up * (body.mass * 5.5f), ForceMode.Impulse);
+            airborne = true;
+            pendingScooterHop = true;
+            return true;
         }
 
         public void SetPlayerControlled(bool value)
         {
             playerControlled = value;
             traffic = false;
-            steer = throttle = brake = 0f;
+            steer = throttle = brake = leanInput = 0f;
             if (body == null) body = GetComponent<Rigidbody>();
             body.isKinematic = false;
             if (!value) body.velocity = Vector3.zero;
@@ -73,7 +89,26 @@ namespace GTArus.Game
             float steeringRate = scooter ? 65f : 43f;
             float speedFactor = Mathf.Clamp(Mathf.Abs(next) / 2f, .18f, 1f);
             float yaw = -steer * steeringRate * speedFactor * Time.fixedDeltaTime;
-            body.MoveRotation(body.rotation * Quaternion.Euler(0f, yaw, 0f));
+            bool grounded = Physics.Raycast(transform.position + Vector3.up * .25f, Vector3.down, .48f,
+                ~0, QueryTriggerInteraction.Ignore);
+            float targetWheelie = scooter && grounded && next > .75f && leanInput < -.48f
+                ? Mathf.Lerp(23f, 43f, Mathf.InverseLerp(.48f, 1f, -leanInput)) : 0f;
+            wheelieAngle = Mathf.MoveTowards(wheelieAngle, targetWheelie,
+                Time.fixedDeltaTime * (targetWheelie > wheelieAngle ? 70f : 100f));
+            if (targetWheelie > 16f) wheelieTime += Time.fixedDeltaTime;
+            else if (wheelieTime > 0f)
+            {
+                if (wheelieTime > .5f) ScooterTrickLanded?.Invoke(Mathf.RoundToInt(wheelieTime * 120f));
+                wheelieTime = 0f;
+            }
+            body.MoveRotation(Quaternion.Euler(-wheelieAngle, body.rotation.eulerAngles.y + yaw, 0f));
+            if (airborne && grounded)
+            {
+                airborne = false;
+                if (pendingScooterHop) ScooterTrickLanded?.Invoke(100);
+                pendingScooterHop = false;
+            }
+            else if (!grounded) airborne = true;
             if (planar.sqrMagnitude < .04f && throttle <= 0f) body.velocity = new Vector3(0f, body.velocity.y, 0f);
         }
 
