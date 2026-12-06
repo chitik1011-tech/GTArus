@@ -17,6 +17,10 @@ namespace GTArus.Assets
         public GameObject human;
         public GameObject woman;
 
+        [Header("Original imported skeletal clips")]
+        public AnimationClip[] humanAnimations;
+        public AnimationClip[] womanAnimations;
+
         [Header("Original transport")]
         public GameObject scooter;
         public GameObject sedan;
@@ -42,6 +46,10 @@ namespace GTArus.Assets
                 throw new InvalidOperationException("Required original GTArus asset is not assigned: " + assetId);
             return value;
         }
+
+        public AnimationClip[] GetActorAnimations(bool womanActor)
+            => womanActor && womanAnimations != null && womanAnimations.Length > 0
+                ? womanAnimations : humanAnimations;
 
         public GameObject Get(string assetId)
         {
@@ -204,6 +212,13 @@ namespace GTArus.Assets
                 renderer.enabled = !phone && (enabled == firstPerson) && (!leg || showLegs) &&
                                    !(hideArms && firstPerson && !leg);
             }
+        }
+
+        public void SetImportedClips(AnimationClip[] clips)
+        {
+            if (clips == null || clips.Length == 0) return;
+            importedClips = clips;
+            if (Animator == null) animator = gameObject.AddComponent<Animator>();
         }
 
         public void SetClothingTint(Color top, Color bottom)
