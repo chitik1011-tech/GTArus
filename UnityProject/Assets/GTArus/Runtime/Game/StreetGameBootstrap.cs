@@ -76,7 +76,9 @@ namespace GTArus.Game
             scooter.name = "Original_Electric_Scooter";
             StreetVehicleController vehicle = scooter.GetComponent<StreetVehicleController>();
             if (vehicle == null) vehicle = scooter.AddComponent<StreetVehicleController>();
-            vehicle.Initialize(true, false, 9.5f);
+            vehicle.Initialize(StreetVehicleKind.Scooter, false, 9.5f);
+            SpawnParkedVehicle(assets.Get("bicycle"), StreetVehicleKind.Bicycle, data, 6f, 3.8f, 6.5f);
+            SpawnParkedVehicle(assets.Get("pitbike"), StreetVehicleKind.Pitbike, data, 11f, -3.8f, 12.5f);
 
             if (spawnTraffic)
             {
@@ -84,6 +86,25 @@ namespace GTArus.Game
                 traffic.Initialize(data, assets, root.transform);
             }
             Debug.Log($"GTArus playable session started. Map={data.CityName}; money={progress.Money}; traffic={spawnTraffic}.");
+        }
+
+        void SpawnParkedVehicle(GameObject prefab, StreetVehicleKind kind, StreetMapData data,
+            float along, float side, float topSpeed)
+        {
+            if (prefab == null || data.SpawnRoad == null) return;
+            Vector3 position = data.SpawnRoad.Point(data.SpawnDistance + along, data.SpawnSide + side);
+            if (data.IsBlocked(position.x, position.z, .55f) ||
+                (data.IsInWater(position.x, position.z, .55f) && !data.IsOnBridge(position.x, position.z, .55f)))
+            {
+                position = data.SpawnRoad.Point(data.SpawnDistance + along, data.SpawnSide - side);
+                if (data.IsBlocked(position.x, position.z, .55f)) return;
+            }
+            GameObject instance = Instantiate(prefab, position,
+                Quaternion.Euler(0f, data.SpawnRoad.Heading, 0f));
+            instance.name = "Original_Parked_" + kind;
+            StreetVehicleController controller = instance.GetComponent<StreetVehicleController>();
+            if (controller == null) controller = instance.AddComponent<StreetVehicleController>();
+            controller.Initialize(kind, false, topSpeed);
         }
     }
 }
