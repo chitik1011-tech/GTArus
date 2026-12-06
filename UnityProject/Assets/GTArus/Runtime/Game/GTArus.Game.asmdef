@@ -1,7 +1,12 @@
 {
   "name": "GTArus.Game",
   "rootNamespace": "GTArus.Game",
-  "references": ["GTArus.Map", "GTArus.Assets", "GTArus.Save"],
+  "references": [
+    "GTArus.Map",
+    "GTArus.Assets",
+    "GTArus.Save",
+    "Unity.InputSystem"
+  ],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
