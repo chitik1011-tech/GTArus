@@ -41,3 +41,28 @@ for name,asset in {"facade_glass":"Facade020C","facade_stone":"Facade006","facad
     except Exception as e:
         print("Facade texture fallback:",name,e,flush=True)
 (out/"surface-credits.txt").write_text("CC0 materials: Poly Haven https://polyhaven.com and ambientCG https://ambientcg.com (Facade020C, Facade006, Facade010).")
+
+# Optional downloaded models. Missing files disable their corresponding feature,
+# rather than silently substituting procedural geometry.
+for name,slug in {
+    "bicycle":"city-bicycle-58a2a324",
+    "pitbike":"electric-enduro-motorcycle-with-headlight-1e06e209",
+    "phone":"open-foldable-phone-c6ae60e7",
+}.items():
+    try:
+        b=get("https://www.innerscene.com/api/library/"+slug+"/download")
+        assert b[:4]==b"glTF" and len(b)==struct.unpack_from("<I",b,8)[0]
+        jlen=struct.unpack_from("<I",b,12)[0]
+        doc=json.loads(b[20:20+jlen])
+        # Static props use the existing diffuse shader. Avoid gdx-gltf's
+        # tangent-space calculation on meshes that have sparse vertex indices.
+        for mat in doc.get("materials",[]):mat.pop("normalTexture",None)
+        j=json.dumps(doc,separators=(",",":")).encode()
+        j+=b" "*((-len(j))%4)
+        binary=b[20+jlen:]
+        b=struct.pack("<4sII",b"glTF",2,20+len(j)+len(binary))+struct.pack("<I4s",len(j),b"JSON")+j+binary
+        (out/(name+".glb")).write_bytes(b)
+        print("EXTRA_ASSET_OK",name,len(b),flush=True)
+    except Exception as exc:
+        print("EXTRA_ASSET_UNAVAILABLE",name,exc,flush=True)
+(out/"extra-credits.txt").write_text("CC0: Innerscene City bicycle, Electric enduro motorcycle with headlight, Open foldable phone. https://www.innerscene.com/tools/library")
