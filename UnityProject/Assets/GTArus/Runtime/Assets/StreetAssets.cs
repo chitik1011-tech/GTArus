@@ -1,5 +1,7 @@
 using System;
 using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
 
 namespace GTArus.Assets
 {
@@ -80,6 +82,8 @@ namespace GTArus.Assets
     {
         [SerializeField] Animator animator;
         [SerializeField] Renderer[] renderers;
+        [SerializeField] AnimationClip[] importedClips;
+        PlayableGraph animationGraph;
 
         public Animator Animator => animator != null ? animator : animator = GetComponentInChildren<Animator>(true);
 
@@ -88,6 +92,36 @@ namespace GTArus.Assets
             if (renderers == null || renderers.Length == 0)
                 renderers = GetComponentsInChildren<Renderer>(true);
         }
+
+        /// <summary>Plays a clip imported directly from the original animated GLB, without requiring a replacement controller.</summary>
+        public bool PlayImportedClip(string clipName)
+        {
+            if (Animator == null || importedClips == null) return false;
+            AnimationClip selected = null;
+            foreach (AnimationClip clip in importedClips)
+                if (clip != null && clip.name.IndexOf(clipName, StringComparison.OrdinalIgnoreCase) >= 0)
+                { selected = clip; break; }
+            if (selected == null) return false;
+
+            if (animationGraph.IsValid()) animationGraph.Destroy();
+            animationGraph = PlayableGraph.Create("GTArus.GLTF.Actor");
+            animationGraph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
+            AnimationPlayableOutput output = AnimationPlayableOutput.Create(animationGraph, "GTArusActor", Animator);
+            AnimationClipPlayable playable = AnimationClipPlayable.Create(animationGraph, selected);
+            playable.SetApplyFootIK(false);
+            playable.SetApplyPlayableIK(false);
+            output.SetSourcePlayable(playable);
+            animationGraph.Play();
+            return true;
+        }
+
+        public void StopImportedClip()
+        {
+            if (animationGraph.IsValid()) animationGraph.Destroy();
+        }
+
+        void OnDisable() => StopImportedClip();
+        void OnDestroy() => StopImportedClip();
 
         public bool PlayState(string stateName, float crossFadeSeconds = .12f, int layer = 0)
         {
