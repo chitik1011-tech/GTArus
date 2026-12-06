@@ -75,21 +75,21 @@ namespace GTArus.Game
 
             int mission = CurrentMission;
             Vector3 position = player.transform.position;
-            bool drivingCar = player.MountedVehicle != null &&
-                              player.MountedVehicle.Kind == StreetVehicleKind.Car;
+            bool ridingNonScooter = player.MountedVehicle != null &&
+                                    player.MountedVehicle.Kind != StreetVehicleKind.Scooter;
             bool complete = IsObjectiveComplete(mission, position, targets[mission],
-                drivingCar, progress.Tricks);
+                ridingNonScooter, progress.Tricks);
 
             if (complete) CompleteCurrentMission();
             UpdateMarker();
         }
 
         public static bool IsObjectiveComplete(int mission, Vector3 position, Vector3 target,
-            bool drivingCar, int tricks)
+            bool ridingNonScooter, int tricks)
         {
             if (mission < 0 || mission >= Objectives.Length) return false;
             if (mission == 1) return tricks >= 3;
-            if (mission == 2 && !drivingCar) return false;
+            if (mission == 2 && !ridingNonScooter) return false;
             float radius = mission == 2 ? 12f : ArrivalRadius;
             float dx = position.x - target.x;
             float dz = position.z - target.z;
