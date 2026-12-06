@@ -95,10 +95,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Restore validated original game assets
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: app/src/main/assets/street
-          key: gtarus-original-assets-v2-${{ runner.os }}-${{ hashFiles('ci/fetch_assets.py', 'ci/fetch_city.py', 'ci/prepare_first_person.py', 'ci/split_skin_palettes.py') }}
+          key: gtarus-original-assets-v2-${{ runner.os }}-${{ hashFiles('ci/fetch_assets.py', 'ci/fetch_city.py', 'ci/fetch_city_models.py', 'ci/prepare_first_person.py', 'ci/split_skin_palettes.py') }}
 
       - name: Validate asset preparation scripts
         run: python3 -m py_compile ci/fetch_assets.py ci/fetch_city.py ci/fetch_city_models.py ci/prepare_first_person.py ci/split_skin_palettes.py ci/stage_unity_content.py
