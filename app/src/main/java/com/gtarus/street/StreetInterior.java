@@ -47,12 +47,12 @@ final class StreetInterior {
   if(inside){leave();return;}
   if(g.mounted!=null||g.fallTime>0||!g.grounded){g.say("Enter on foot");return;}
   StreetMap.Building b=nearby();if(b==null){g.say("Stand near a house wall");return;}
-  building=b;outside.set(g.pos);outsideYaw=g.yaw;outsidePitch=g.pitch;inside=true;
+  building=b;g.puffs.clear();outside.set(g.pos);outsideYaw=g.yaw;outsidePitch=g.pitch;inside=true;
   residents.clear();Random r=new Random(Float.floatToIntBits(b.minX)*31L+Float.floatToIntBits(b.minZ));
   int count=1+r.nextInt(3);for(int i=0;i<count;i++){StreetAssets.Actor a=g.assets.new Actor(r.nextBoolean()?g.assets.human:g.assets.woman);a.tint(.22f+r.nextFloat()*.62f,.22f+r.nextFloat()*.52f,.25f+r.nextFloat()*.48f);if(r.nextBoolean())a.skinTone(.60f+r.nextFloat()*.4f);if(r.nextInt(5)==0)a.older();residents.add(a);}
   g.pos.set(0,0,-2.5f);g.yaw=g.facing=0;g.pitch=0;g.moveX=g.moveZ=0;g.cameraSnap=true;g.clearInput();g.say("House / HOME to exit");Gdx.app.log("GTArus","HOUSE_ENTER "+count);
  }
- void leave(){if(!inside)return;inside=false;g.pos.set(outside);g.yaw=g.facing=outsideYaw;g.pitch=outsidePitch;g.moveX=g.moveZ=0;g.playerRag=null;g.fallTime=0;g.grounded=true;g.airY=g.airV=0;g.avatar.resetAfterRagdoll();g.cameraSnap=true;g.clearInput();residents.clear();g.say("Outside");Gdx.app.log("GTArus","HOUSE_EXIT");}
+ void leave(){if(!inside)return;inside=false;g.puffs.clear();g.pos.set(outside);g.yaw=g.facing=outsideYaw;g.pitch=outsidePitch;g.moveX=g.moveZ=0;g.playerRag=null;g.fallTime=0;g.grounded=true;g.airY=g.airV=0;g.avatar.resetAfterRagdoll();g.cameraSnap=true;g.clearInput();residents.clear();g.say("Outside");Gdx.app.log("GTArus","HOUSE_EXIT");}
  boolean blocked(float x,float z,float radius){if(Math.abs(x)>3.96f-radius||Math.abs(z)>3.45f-radius)return true;
   if(g.assets.sofa!=null&&Math.abs(x+2.35f)<.60f+radius&&Math.abs(z-1.95f)<1.17f+radius)return true;
   if(g.assets.table!=null&&Math.abs(x+.9f)<.64f+radius&&Math.abs(z-1.2f)<.38f+radius)return true;
