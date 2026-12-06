@@ -26,7 +26,7 @@ namespace GTArus.Game
         StreetVehicleController mounted;
         Vector3 velocity;
         Vector2 moveInput;
-        float yaw, pitch, fallTimer, saveTimer, messageTimer;
+        float yaw, pitch, fallTimer, saveTimer, messageTimer, pedalPhase;
         string message = "Explore Arzamas";
         int joystickTouch = -1, lookTouch = -1, gasTouch = -1, brakeTouch = -1, runTouch = -1;
         bool jumpPressed, ridePressed, sprintHeld;
@@ -84,7 +84,27 @@ namespace GTArus.Game
                 if (lookTouch < 0)
                     yaw = Mathf.LerpAngle(yaw, mounted.Heading, 1f - Mathf.Exp(-6.5f * dt));
                 if (jumpPressed) { mounted.TryHop(); jumpPressed = false; }
-                if (actor != null) actor.SetAnimationSpeed(Mathf.Clamp01(mounted.Speed / 5f));
+                if (actor != null)
+                {
+                    if (mounted.Kind == StreetVehicleKind.Car)
+                    {
+                        actor.ClearProceduralPose();
+                        actor.SetVisible(false);
+                    }
+                    else
+                    {
+                        actor.SetVisible(true);
+                        if (mounted.Kind == StreetVehicleKind.Scooter)
+                            actor.SetRidePose(mounted.transform, mounted.WheelieAngle / 43f);
+                        else
+                        {
+                            pedalPhase += dt * Mathf.Max(.35f, mounted.Speed) * 1.6f;
+                            actor.SetBikePose(mounted.transform,
+                                mounted.Kind == StreetVehicleKind.Bicycle ? 1 : 2, pedalPhase);
+                        }
+                        actor.SetAnimationSpeed(Mathf.Clamp01(mounted.Speed / 5f));
+                    }
+                }
                 return;
             }
 
@@ -241,6 +261,8 @@ namespace GTArus.Game
                         continue;
                     mounted.ScooterTrickLanded -= OnScooterTrickLanded;
                     mounted.SetPlayerControlled(false);
+                    actor?.ClearProceduralPose();
+                    actor?.SetVisible(true);
                     mounted = null;
                     body.enabled = true;
                     transform.SetParent(null, true);
@@ -271,7 +293,20 @@ namespace GTArus.Game
             transform.SetParent(mounted.transform, false);
             transform.localPosition = new Vector3(0f, .08f, -.05f);
             transform.localRotation = Quaternion.identity;
-            actor?.PlayBestClip("sit", "ride", "idle");
+            if (actor != null)
+            {
+                if (mounted.Kind == StreetVehicleKind.Car)
+                {
+                    actor.ClearProceduralPose();
+                    actor.SetVisible(false);
+                }
+                else
+                {
+                    actor.SetVisible(true);
+                    if (mounted.Kind == StreetVehicleKind.Scooter) actor.SetRidePose(mounted.transform, 0f);
+                    else actor.SetBikePose(mounted.transform, mounted.Kind == StreetVehicleKind.Bicycle ? 1 : 2, 0f);
+                }
+            }
             ShowMessage("Driving");
         }
 
@@ -294,6 +329,8 @@ namespace GTArus.Game
             fallTimer = 2.4f;
             velocity = impulse * .35f;
             body.enabled = false;
+            actor?.ClearProceduralPose();
+            actor?.SetVisible(true);
             if (actor != null && !StreetRagdoll.TryCreate(actor, map, impulse, 1.1f, out ragdoll))
                 actor.PlayBestClip("fall", "hit", "stumble");
             ShowMessage("Fell down");
@@ -310,6 +347,8 @@ namespace GTArus.Game
             fallTimer = 2.4f;
             velocity = impulse * .45f;
             body.enabled = false;
+            actor?.ClearProceduralPose();
+            actor?.SetVisible(true);
             if (actor != null && !StreetRagdoll.TryCreate(actor, map, impulse, 2.1f, out ragdoll))
                 actor.PlayBestClip("fall", "hit", "stumble");
             ShowMessage("Wipeout");
