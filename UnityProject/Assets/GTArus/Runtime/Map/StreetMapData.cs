@@ -172,7 +172,8 @@ namespace GTArus.Map
             Vector2 endpoint = forward ? new Vector2(current.U, current.V) : new Vector2(current.X, current.Z);
             List<Road> source = driveOnly ? DriveRoads : WalkRoads;
             Road best = current;
-            float bestDistance = 1.6f * 1.6f;
+            float connectionRadius = driveOnly ? 1.6f : 3.4f;
+            float bestDistance = connectionRadius * connectionRadius;
             bool bestForward = !forward;
             foreach (Road candidate in source)
             {
