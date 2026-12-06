@@ -164,6 +164,11 @@ namespace GTArus.Map
                 Tile tile = GetTile(midpoint.x, midpoint.z);
                 AddRoad(road.Drive ? tile.Roads : tile.Sidewalks, road);
             }
+            foreach (StreetMapData.Road walkway in map.WalkRoads)
+            {
+                Vector3 midpoint = (walkway.Start + walkway.End) * .5f;
+                AddRoad(GetTile(midpoint.x, midpoint.z).Sidewalks, walkway);
+            }
 
             foreach (StreetMapData.Building house in map.Buildings)
             {
