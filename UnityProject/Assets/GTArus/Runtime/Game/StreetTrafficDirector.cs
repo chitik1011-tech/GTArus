@@ -16,7 +16,8 @@ namespace GTArus.Game
             public StreetVehicleController Vehicle;
             public StreetMapData.Road Road;
             public float Distance, Side, Speed;
-            public bool Forward;
+            public bool Forward, RecoveryReversed;
+            public float Stuck;
             public Renderer[] Renderers;
         }
 
@@ -124,6 +125,7 @@ namespace GTArus.Game
                 Vector3 p = road.Point(distance, side);
                 float playerDistance = (p - player.position).sqrMagnitude;
                 if (playerDistance < (initial ? 25f * 25f : 20f * 20f) ||
+                    playerDistance > 150f * 150f ||
                     map.IsBlocked(p.x, p.z, 1.05f) || map.IsInWater(p.x, p.z, 1f)) continue;
                 bool crowded = false;
                 foreach (CarAgent other in cars)
@@ -135,8 +137,10 @@ namespace GTArus.Game
                 agent.Distance = distance;
                 agent.Side = side;
                 agent.Forward = forward;
-                agent.Speed = 0f;
-                agent.Vehicle.SetTrafficPose(p, road.Heading + (forward ? 0f : 180f), 0f);
+                agent.Speed = 4f;
+                agent.Stuck = 0f;
+                agent.RecoveryReversed = false;
+                agent.Vehicle.SetTrafficPose(p, road.Heading + (forward ? 0f : 180f), agent.Speed);
                 return;
             }
             agent.Road = null;
@@ -153,8 +157,8 @@ namespace GTArus.Game
                 float distance = road.Length * (float)random.NextDouble();
                 Vector3 p = road.Point(distance, 0f);
                 float playerDistance = (p - player.position).sqrMagnitude;
-                if (playerDistance < (initial ? 55f * 55f : 12f * 12f) ||
-                    playerDistance > 180f * 180f || !map.IsWalkable(p.x, p.z)) continue;
+                if (playerDistance < 64f * 64f ||
+                    playerDistance > 105f * 105f || !map.IsWalkable(p.x, p.z)) continue;
                 agent.Road = road;
                 agent.Distance = distance;
                 agent.Forward = random.Next(2) == 0;
@@ -172,9 +176,10 @@ namespace GTArus.Game
         {
             foreach (CarAgent car in cars)
             {
+                if (!car.Vehicle.IsTraffic || car.Vehicle.IsPlayerControlled) continue;
                 if (car.Road == null) { SpawnCar(car, false); continue; }
                 Vector3 position = car.Vehicle.transform.position;
-                if ((position - player.position).sqrMagnitude > 220f * 220f)
+                if ((position - player.position).sqrMagnitude > 210f * 210f)
                 {
                     SpawnCar(car, false);
                     continue;
@@ -204,19 +209,70 @@ namespace GTArus.Game
                 {
                     StreetMapData.Road next = map.FindConnectedRoad(car.Road, car.Forward, true, out bool direction);
                     if (next == null || next == car.Road) { car.Forward = !car.Forward; car.Speed = 0f; }
-                    else { car.Road = next; car.Forward = direction; car.Distance = direction ? 0f : next.Length; }
+                    else
+                    {
+                        car.Road = next;
+                        car.Forward = direction;
+                        car.Distance = direction ? 0f : next.Length;
+                        car.Side = (direction ? 1f : -1f) * Mathf.Max(.55f, next.Width * .20f);
+                    }
                     continue;
                 }
                 Vector3 destination = car.Road.Point(nextDistance, car.Side);
-                if (!map.IsBlocked(destination.x, destination.z, 1.05f) &&
-                    !map.IsInWater(destination.x, destination.z, 1f))
+                bool obstructed = target < .06f ||
+                    map.IsBlocked(destination.x, destination.z, 1.05f) ||
+                    map.IsInWater(destination.x, destination.z, 1f);
+                if (car.Speed > .08f && !obstructed)
                 {
                     car.Distance = nextDistance;
-                    float heading = Mathf.Atan2(destination.x - position.x, destination.z - position.z) * Mathf.Rad2Deg;
+                    float desiredHeading = Mathf.Atan2(destination.x - position.x, destination.z - position.z) * Mathf.Rad2Deg;
+                    float heading = Mathf.MoveTowardsAngle(car.Vehicle.Heading, desiredHeading, 100f * dt);
                     car.Vehicle.SetTrafficPose(destination, heading, car.Speed);
+                    car.Stuck = 0f;
+                    car.RecoveryReversed = false;
                 }
-                else car.Speed = Mathf.MoveTowards(car.Speed, 0f, dt * 8f);
+                else
+                {
+                    car.Stuck += dt;
+                    car.Speed = Mathf.MoveTowards(car.Speed, 0f, dt * 8f);
+                    if (car.Stuck > 2.2f)
+                    {
+                        float lane = Mathf.Clamp(car.Road.Width * .18f, .9f, 1.7f);
+                        float targetSide = car.Side >= 0f ? -lane : lane;
+                        float side = Mathf.MoveTowards(car.Side, targetSide, dt * 1.25f);
+                        Vector3 shifted = car.Road.Point(car.Distance, side);
+                        if (Mathf.Abs(side - car.Side) > .001f &&
+                            !map.IsBlocked(shifted.x, shifted.z, .95f) &&
+                            !map.IsInWater(shifted.x, shifted.z, .9f) &&
+                            !TrafficVehicleNear(car, shifted, 2.5f))
+                        {
+                            car.Side = side;
+                            car.Vehicle.SetTrafficPose(shifted,
+                                Mathf.MoveTowardsAngle(car.Vehicle.Heading,
+                                    car.Road.Heading + (car.Forward ? 0f : 180f), 120f * dt), .65f);
+                            car.Speed = Mathf.Max(car.Speed, .65f);
+                        }
+                    }
+                    if (car.Stuck > 8f && (position - player.position).sqrMagnitude > 85f * 85f)
+                        SpawnCar(car, false);
+                    else if (car.Stuck > 8f && !car.RecoveryReversed)
+                    {
+                        car.Forward = !car.Forward;
+                        car.RecoveryReversed = true;
+                        car.Speed = 0f;
+                        car.Stuck = 0f;
+                    }
+                }
             }
+        }
+
+        bool TrafficVehicleNear(CarAgent self, Vector3 position, float radius)
+        {
+            float limit = radius * radius;
+            foreach (CarAgent other in cars)
+                if (other != self && other.Road != null && other.Vehicle.IsTraffic &&
+                    (other.Vehicle.transform.position - position).sqrMagnitude < limit) return true;
+            return false;
         }
 
         void SimulateWalkers(float dt)
@@ -224,7 +280,7 @@ namespace GTArus.Game
             foreach (WalkerAgent walker in walkers)
             {
                 if (walker.Road == null) { SpawnWalker(walker, false); continue; }
-                if ((walker.Root.transform.position - player.position).sqrMagnitude > 155f * 155f)
+                if ((walker.Root.transform.position - player.position).sqrMagnitude > 145f * 145f)
                 {
                     SpawnWalker(walker, false);
                     continue;
