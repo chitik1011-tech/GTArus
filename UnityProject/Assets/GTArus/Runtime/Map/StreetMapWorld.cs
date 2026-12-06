@@ -295,11 +295,24 @@ namespace GTArus.Map
             {
                 Vector2 a = polygon[i], b = polygon[(i + 1) % polygon.Length];
                 area += a.x * b.y - b.x * a.y;
+                Vector2 previous = polygon[(i + polygon.Length - 1) % polygon.Length];
+                Vector2 current = polygon[i];
+                Vector2 next = polygon[(i + 1) % polygon.Length];
+                Vector2 incoming = current - previous;
+                Vector2 outgoing = next - current;
+                if (incoming.sqrMagnitude < 1e-10f) continue;
+                // OSM rings often contain redundant points along straight walls.
+                // Drop only forward-collinear points; keep genuine corners.
+                if (Mathf.Abs(Cross(incoming, outgoing)) <= 1e-6f &&
+                    Vector2.Dot(incoming, outgoing) > 0f) continue;
                 remaining.Add(i);
             }
+            if (remaining.Count < 3)
+                throw new FormatException("OSM polygon collapsed after removing duplicate/collinear points.");
             if (area < 0f) remaining.Reverse();
 
-            int guard = polygon.Length * polygon.Length;
+            int expectedTriangleCount = remaining.Count - 2;
+            int guard = remaining.Count * remaining.Count;
             while (remaining.Count > 3 && guard-- > 0)
             {
                 bool clipped = false;
@@ -329,7 +342,7 @@ namespace GTArus.Map
             {
                 result.Add(remaining[0]); result.Add(remaining[1]); result.Add(remaining[2]);
             }
-            if (result.Count != (polygon.Length - 2) * 3)
+            if (result.Count != expectedTriangleCount * 3)
                 throw new FormatException("Could not triangulate an OSM polygon; refusing to create a broken roof/water surface.");
             return result;
         }
