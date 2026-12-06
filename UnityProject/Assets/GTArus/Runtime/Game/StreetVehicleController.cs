@@ -98,7 +98,13 @@ namespace GTArus.Game
             steer = throttle = brake = leanInput = 0f;
             if (body == null) body = GetComponent<Rigidbody>();
             body.isKinematic = false;
-            if (!value) { body.velocity = Vector3.zero; wheelieAngle = wheelieTime = 0f; airborne = pendingScooterHop = hopHasLeftGround = false; }
+            if (!value)
+            {
+                body.velocity = Vector3.zero;
+                wheelieAngle = wheelieTime = 0f;
+                airborne = pendingScooterHop = hopHasLeftGround = false;
+                body.rotation = Quaternion.Euler(0f, body.rotation.eulerAngles.y, 0f);
+            }
         }
 
         void FixedUpdate()
