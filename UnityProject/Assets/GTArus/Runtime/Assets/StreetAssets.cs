@@ -116,14 +116,21 @@ namespace GTArus.Assets
         public void SetClothingTint(Color top, Color bottom)
         {
             if (renderers == null) Awake();
+            var block = new MaterialPropertyBlock();
+            Material[] materials = null;
             foreach (Renderer renderer in renderers)
             {
-                foreach (Material material in renderer.sharedMaterials)
+                materials = renderer.sharedMaterials;
+                for (int i = 0; i < materials.Length; i++)
                 {
+                    Material material = materials[i];
                     if (material == null) continue;
                     string id = material.name.ToLowerInvariant();
-                    if (id.Contains("original top")) material.SetColor("_BaseColor", top);
-                    else if (id.Contains("original bottom")) material.SetColor("_BaseColor", bottom);
+                    if (!id.Contains("original top") && !id.Contains("original bottom")) continue;
+                    renderer.GetPropertyBlock(block, i);
+                    block.SetColor("_BaseColor", id.Contains("original top") ? top : bottom);
+                    renderer.SetPropertyBlock(block, i);
+                    block.Clear();
                 }
             }
         }
