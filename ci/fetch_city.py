@@ -112,7 +112,7 @@ for wid,(ids,t) in sorted(ways.items()):
                 for q in range(max(1,math.ceil(length/24))):
                     f0=q/max(1,math.ceil(length/24));f1=(q+1)/max(1,math.ceil(length/24))
                     x0=ax+(bx-ax)*f0;z0=az+(bz-az)*f0;x1=ax+(bx-ax)*f1;z1=az+(bz-az)*f1
-                    roads.append([[round(x0,2),round(z0,2)],[round(x1,2),round(z1,2)][0],round(x1,2),round(z1,2),5.5,1,"embankment","asphalt"])
+                    roads.append([round(x0,2),round(z0,2),round(x1,2),round(z1,2),5.5,1,"embankment","asphalt"])
     if ids[0]!=ids[-1]:continue
     p=clip_polygon(pts[:-1])
     if len(p)<3:continue
