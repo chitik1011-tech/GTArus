@@ -21,6 +21,8 @@ namespace GTArus.Map
         [SerializeField] Material building;
         [SerializeField] Material grass;
         [SerializeField] Material water;
+        [SerializeField] Transform focusTarget;
+        [SerializeField, Range(2, 8)] int activeTileRadius = 4;
 
         public StreetMapData Data { get; private set; }
         public bool IsReady { get; private set; }
@@ -53,6 +55,7 @@ namespace GTArus.Map
 
         sealed class Tile
         {
+            public readonly MeshBuffer Ground = new MeshBuffer();
             public readonly MeshBuffer Roads = new MeshBuffer();
             public readonly MeshBuffer Sidewalks = new MeshBuffer();
             public readonly MeshBuffer Buildings = new MeshBuffer();
@@ -61,12 +64,53 @@ namespace GTArus.Map
         }
 
         readonly Dictionary<Vector2Int, Tile> tiles = new Dictionary<Vector2Int, Tile>();
+        readonly Dictionary<Vector2Int, GameObject> liveTiles = new Dictionary<Vector2Int, GameObject>();
         readonly List<Mesh> ownedMeshes = new List<Mesh>();
+        Vector2Int lastFocusTile = new Vector2Int(int.MinValue, int.MinValue);
 
         void Start()
         {
             ValidateMaterials();
             StartCoroutine(LoadArzamas());
+        }
+
+        public void SetFocusTarget(Transform target)
+        {
+            focusTarget = target;
+            lastFocusTile = new Vector2Int(int.MinValue, int.MinValue);
+        }
+
+        void Update()
+        {
+            if (!IsReady || focusTarget == null) return;
+            Vector2Int current = new Vector2Int(
+                Mathf.FloorToInt(focusTarget.position.x / StreetMapData.TileSize),
+                Mathf.FloorToInt(focusTarget.position.z / StreetMapData.TileSize));
+            if (current == lastFocusTile && liveTiles.Count > 0) return;
+            lastFocusTile = current;
+            StreamTiles(current);
+        }
+
+        void StreamTiles(Vector2Int centre)
+        {
+            var remove = new List<Vector2Int>();
+            foreach (KeyValuePair<Vector2Int, GameObject> entry in liveTiles)
+                if (Mathf.Abs(entry.Key.x - centre.x) > activeTileRadius ||
+                    Mathf.Abs(entry.Key.y - centre.y) > activeTileRadius)
+                    remove.Add(entry.Key);
+            foreach (Vector2Int key in remove)
+            {
+                Destroy(liveTiles[key]);
+                liveTiles.Remove(key);
+            }
+
+            for (int x = centre.x - activeTileRadius; x <= centre.x + activeTileRadius; x++)
+                for (int z = centre.y - activeTileRadius; z <= centre.y + activeTileRadius; z++)
+                {
+                    var key = new Vector2Int(x, z);
+                    if (liveTiles.ContainsKey(key) || !tiles.TryGetValue(key, out Tile tile)) continue;
+                    liveTiles.Add(key, CreateTileObjects(key, tile));
+                }
         }
 
         void OnDestroy()
@@ -132,8 +176,8 @@ namespace GTArus.Map
             foreach (StreetMapData.Area area in map.WaterAreas)
                 AddArea(GetTile(Centre(area.Polygon).x, Centre(area.Polygon).y).Water, area.Polygon, -.025f);
 
-            foreach (KeyValuePair<Vector2Int, Tile> entry in tiles)
-                CreateTileObjects(entry.Key, entry.Value);
+            // Geometry buffers are retained for deterministic streaming; only nearby
+            // 48 m chunks are instantiated as GameObjects around the active player.
         }
 
         Tile GetTile(float x, float z)
@@ -150,6 +194,18 @@ namespace GTArus.Map
             Vector2 sum = Vector2.zero;
             foreach (Vector2 point in polygon) sum += point;
             return sum / polygon.Length;
+        }
+
+        static void AddGround(MeshBuffer mesh, Vector2Int tile)
+        {
+            float x = tile.x * StreetMapData.TileSize;
+            float z = tile.y * StreetMapData.TileSize;
+            Vector3 a = new Vector3(x, -.06f, z);
+            Vector3 b = new Vector3(x, -.06f, z + StreetMapData.TileSize);
+            Vector3 c = new Vector3(x + StreetMapData.TileSize, -.06f, z + StreetMapData.TileSize);
+            Vector3 d = new Vector3(x + StreetMapData.TileSize, -.06f, z);
+            mesh.Triangle(a, b, c);
+            mesh.Triangle(a, c, d);
         }
 
         static void AddRoad(MeshBuffer mesh, StreetMapData.Road road)
@@ -191,8 +247,8 @@ namespace GTArus.Map
                 Vector2 b = polygon[triangles[i + 1]];
                 Vector2 c = polygon[triangles[i + 2]];
                 mesh.Triangle(new Vector3(a.x, height, a.y),
-                              new Vector3(b.x, height, b.y),
-                              new Vector3(c.x, height, c.y));
+                              new Vector3(c.x, height, c.y),
+                              new Vector3(b.x, height, b.y));
             }
         }
 
@@ -205,8 +261,8 @@ namespace GTArus.Map
                 Vector2 b = polygon[triangles[i + 1]];
                 Vector2 c = polygon[triangles[i + 2]];
                 mesh.Triangle(new Vector3(a.x, height, a.y),
-                              new Vector3(b.x, height, b.y),
-                              new Vector3(c.x, height, c.y));
+                              new Vector3(c.x, height, c.y),
+                              new Vector3(b.x, height, b.y));
             }
         }
 
@@ -269,16 +325,19 @@ namespace GTArus.Map
             return c1 >= -1e-6f && c2 >= -1e-6f && c3 >= -1e-6f;
         }
 
-        void CreateTileObjects(Vector2Int coordinate, Tile tile)
+        GameObject CreateTileObjects(Vector2Int coordinate, Tile tile)
         {
             var root = new GameObject($"Arzamas_Tile_{coordinate.x}_{coordinate.y}");
             root.transform.SetParent(transform, false);
             root.transform.position = Vector3.zero;
+            AddGround(tile.Ground, coordinate);
+            AddMesh(root.transform, "Ground", tile.Ground, grass, false);
             AddMesh(root.transform, "Roads", tile.Roads, asphalt, false);
             AddMesh(root.transform, "Sidewalks", tile.Sidewalks, pavement, false);
             AddMesh(root.transform, "Buildings", tile.Buildings, building, true);
             AddMesh(root.transform, "Green", tile.Green, grass, false);
             AddMesh(root.transform, "Water", tile.Water, water, false);
+            return root;
         }
 
         void AddMesh(Transform parent, string objectName, MeshBuffer buffer, Material material,
