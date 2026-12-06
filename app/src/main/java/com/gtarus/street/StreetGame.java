@@ -90,7 +90,7 @@ public final class StreetGame extends ApplicationAdapter {
   cigarettes--;smoke=true;smokeLeft=18;save();say("Smoke animation ON");
  }
  class Vehicle {
-  float x,z,heading,speed,lane; int type=0; float maxSpeed=8.5f; StreetMap.Road route; float routeT; boolean routeForward; float routeSide; float topple,stuck,prevX,prevZ,prevHeading; boolean scooter,traffic,delivery,police; ModelInstance redBeacon,blueBeacon; StreetExtras.Bike bike; float pedalPhase; Array<ModelInstance> body=new Array<>(); StreetAssets.VehicleMesh detailed;
+  float x,z,heading,speed,lane; int type=0; float maxSpeed=8.5f; StreetMap.Road route; float routeT; boolean routeForward; float routeSide; float topple,stuck,prevX,prevZ,prevHeading; boolean scooter,traffic,delivery,police,recoveryReversed; ModelInstance redBeacon,blueBeacon; StreetExtras.Bike bike; float pedalPhase; Array<ModelInstance> body=new Array<>(); StreetAssets.VehicleMesh detailed;
   Vehicle(float x,float z,float heading,boolean scooter,boolean traffic,String paint){
    this.x=prevX=x;this.z=prevZ=z;this.heading=prevHeading=heading;this.scooter=scooter;this.traffic=traffic;lane=x;
    detailed=new StreetAssets.VehicleMesh(scooter?assets.scooter:assets.car,paint);maxSpeed=scooter?9.5f:18.0f;
@@ -405,20 +405,23 @@ public final class StreetGame extends ApplicationAdapter {
   if(t<0||t>r.len){float x=v.routeForward?r.u:r.x,z=v.routeForward?r.v:r.z;StreetMap.Road n=city.next(r,v.routeForward,rng);boolean f=Vector2.dst2(x,z,n.x,n.z)<Vector2.dst2(x,z,n.u,n.v);if(n==r)f=!v.routeForward;v.route=n;v.routeForward=f;v.routeT=f?0:n.len;v.routeSide=(f?1:-1)*Math.max(.55f,n.w*.20f);return;}
   float x=r.px(t,v.routeSide),z=r.pz(t,v.routeSide),dx=x-v.x,dz=z-v.z,d=Vector2.len(dx,dz);
   if(d<.001f){v.routeT=t;return;}float k=Math.min(1,Math.max(.6f,v.speed)*dt/d),nx=v.x+dx*k,nz=v.z+dz*k;
-  if(v.speed>.08f&&!vehicleBlocked(v,nx,nz)&&!blocked(nx,nz,1.05f)){v.x=nx;v.z=nz;if(d<=Math.max(.6f,v.speed)*dt+.06f)v.routeT=t;v.heading=turnTowards(v.heading,MathUtils.atan2(dx,dz)*MathUtils.radiansToDegrees,dt,100);v.stuck=0;}
+  if(v.speed>.08f&&!vehicleBlocked(v,nx,nz)&&!blocked(nx,nz,1.05f)){v.x=nx;v.z=nz;if(d<=Math.max(.6f,v.speed)*dt+.06f)v.routeT=t;v.heading=turnTowards(v.heading,MathUtils.atan2(dx,dz)*MathUtils.radiansToDegrees,dt,100);v.stuck=0;v.recoveryReversed=false;}
   else{
    v.stuck+=dt;
-   // Break traffic deadlocks with a small lateral lane change when the adjacent lane is clear.
+   if(v.stuck>=2.0f&&v.stuck-dt<2.0f)Gdx.app.log("GTArus","TRAFFIC_STOP reason="+(blocked(nx,nz,1.05f)?"static_obstacle":"vehicle_or_pedestrian_gap")+" road="+r.kind);
+   // Shift laterally over several simulation steps; never snap a blocked car into an adjacent lane.
    if(v.stuck>2.2f){
     float lane=Math.max(.9f,Math.min(1.7f,r.w*.18f));
-    float side=v.routeSide>=0?-lane:lane;
+    float targetSide=v.routeSide>=0?-lane:lane;
+    float side=Arcade.approach(v.routeSide,targetSide,dt*1.25f);
     float sx=r.px(v.routeT,side),sz=r.pz(v.routeT,side);
-    if(!blocked(sx,sz,.95f)&&!vehicleBlocked(v,sx,sz)){
-     v.routeSide=side;v.x=sx;v.z=sz;v.heading=turnTowards(v.heading,r.heading()+(v.routeForward?0:180),dt,120);v.stuck=0;v.speed=Math.max(v.speed,1.1f);
+    if(Math.abs(side-v.routeSide)>.001f&&!blocked(sx,sz,.95f)&&!vehicleBlocked(v,sx,sz)){
+     v.routeSide=side;v.x=sx;v.z=sz;v.heading=turnTowards(v.heading,r.heading()+(v.routeForward?0:180),dt,120);v.speed=Math.max(v.speed,.65f);
     }
    }
-   if(v.stuck>5.5f&&distance(v.x,v.z)>85*85){spawnVehicle(v);v.stuck=0;}
-   else if(v.stuck>8.0f){spawnVehicle(v);v.stuck=0;}
+   // Only recycle traffic outside the active play area. Nearby vehicles recover by reversing on their current road.
+   if(v.stuck>8.0f&&distance(v.x,v.z)>85*85){spawnVehicle(v);v.stuck=0;}
+   else if(v.stuck>8.0f&&!v.recoveryReversed){v.routeForward=!v.routeForward;v.recoveryReversed=true;v.speed=0;v.stuck=0;Gdx.app.log("GTArus","TRAFFIC_RECOVERY reverse road="+r.kind);}
   }
  }
  void punch(){if(fallTime>0||punchTime>0||mounted!=null)return;smoke=false;beerTime=effectTime=0;punchTime=.46f;punchHand=1-punchHand;punchHit=false;Gdx.app.log("GTArus","PUNCH_START");}
@@ -483,11 +486,7 @@ public final class StreetGame extends ApplicationAdapter {
   StreetAssets.Asset asset=null;
   if(b.h>25)asset=((Math.abs((int)(b.minX*7+b.minZ*3))&1)==0?assets.towerA:assets.towerB);
   else if(b.h<6.5f&&(b.kind.equals("house")||b.kind.equals("detached")||b.kind.equals("residential")))asset=assets.house;
-  if(asset==assets.house&&city!=null){
-   float nearest=Float.MAX_VALUE,rx=cx,rz=cz;
-   for(StreetMap.Road road:city.driveRoads){float t=MathUtils.clamp((cx-road.x)*road.dx+(cz-road.z)*road.dz,0,road.len),x=road.px(t,0),z=road.pz(t,0),dist=Vector2.dst(cx,cz,x,z);if(dist<nearest){nearest=dist;rx=x;rz=z;}}
-   if(nearest>8&&nearest<22){float shift=Math.min(2.4f,nearest-7);cx+=(rx-cx)/nearest*shift;cz+=(rz-cz)/nearest*shift;}
-  }
+
   if(asset!=null){
    ModelInstance inst=asset.instance();asset.place(inst,cx,0,cz,0,0,0);
    float modelW=Math.max(.1f,asset.dim.x*asset.scale),modelD=Math.max(.1f,asset.dim.z*asset.scale);
@@ -552,7 +551,7 @@ public final class StreetGame extends ApplicationAdapter {
  boolean blocked(float x,float z,float radius){
   if(indoors())return interior.blocked(x,z,radius);
   if(Math.abs(x)>LIMIT||Math.abs(z)>LIMIT)return true;
-  if(city!=null)return city.blocked(x,z,radius)||city.inWater(x,z);
+  if(city!=null)return city.blocked(x,z,radius)||(city.inWater(x,z,radius)&&!city.onBridge(x,z,radius));
   for(float[] b:solid)if(Arcade.intersects(x,z,radius,b[0],b[1],b[2],b[3]))return true;
   return false;
  }

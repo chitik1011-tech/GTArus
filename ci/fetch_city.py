@@ -94,7 +94,7 @@ for wid,(ids,t) in sorted(ways.items()):
                 for k in range(steps):
                     p=[round(a[j]+(b[j]-a[j])*k/steps,2) for j in (0,1)]
                     q=[round(a[j]+(b[j]-a[j])*(k+1)/steps,2) for j in (0,1)]
-                    roads.append(p+q+[width,int(drive),kind,t.get("surface","")])
+                    roads.append(p+q+[width,int(drive),kind,t.get("surface",""),int(t.get("bridge","") in ("yes","viaduct","movable"))])
     # Turn mapped river/canal centerlines into real water polygons and add drivable embankment roads.
     if t.get("waterway") in ("river","canal"):
         half=max(7.0,min(22.0,number(t.get("width"),14.0))*.5)

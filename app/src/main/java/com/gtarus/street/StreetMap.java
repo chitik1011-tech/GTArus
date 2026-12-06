@@ -11,8 +11,8 @@ import java.util.*;
 final class StreetMap {
  static final float STEP=48;
  static final class Road {
-  float x,z,u,v,w,len,dx,dz; boolean drive; String kind="",surface="";
-  Road(JsonValue a){x=a.getFloat(0);z=a.getFloat(1);u=a.getFloat(2);v=a.getFloat(3);w=a.getFloat(4);drive=a.getInt(5)==1;if(drive)w=Math.max(3.0f,w*.82f);kind=a.size>6?a.getString(6):"";surface=a.size>7?a.getString(7):"";len=Vector2.dst(x,z,u,v);dx=(u-x)/len;dz=(v-z)/len;}
+  float x,z,u,v,w,len,dx,dz; boolean drive,bridge; String kind="",surface="";
+  Road(JsonValue a){x=a.getFloat(0);z=a.getFloat(1);u=a.getFloat(2);v=a.getFloat(3);w=a.getFloat(4);drive=a.getInt(5)==1;if(drive)w=Math.max(3.0f,w*.82f);kind=a.size>6?a.getString(6):"";surface=a.size>7?a.getString(7):"";bridge=a.size>8&&a.getInt(8)==1;len=Vector2.dst(x,z,u,v);dx=(u-x)/len;dz=(v-z)/len;}
   Road(float x,float z,float u,float v,float width){this.x=x;this.z=z;this.u=u;this.v=v;this.w=width;drive=false;kind="sidewalk";len=Vector2.dst(x,z,u,v);dx=(u-x)/len;dz=(v-z)/len;}
   float px(float t,float side){return x+dx*t+dz*side;}
   float pz(float t,float side){return z+dz*t-dx*side;}
@@ -28,7 +28,7 @@ final class StreetMap {
  final String name;
  final HashMap<Long,Array<Building>> buildingTiles=new HashMap<>(), collisionTiles=new HashMap<>();
  final Array<Road> roads=new Array<>(),driveRoads=new Array<>();
- final HashMap<Long,Array<Road>> junctions=new HashMap<>();
+ final HashMap<Long,Array<Road>> junctions=new HashMap<>(),bridgeTiles=new HashMap<>();
  final Array<Road> walkRoads=new Array<>(); final HashMap<Long,Array<Road>> walkJunctions=new HashMap<>();
  final Road spawn; final float spawnT,spawnSide;
  static long key(int x,int z){return ((long)x<<32)^(z&0xffffffffL);}
@@ -38,7 +38,7 @@ final class StreetMap {
  StreetMap(){
   JsonValue root=new JsonReader().parse(Gdx.files.internal("street/city.json"));name=root.getString("city","City");
   for(JsonValue j:root.get("buildings")){Building b=new Building(j);add(buildingTiles,key(cell((b.minX+b.maxX)/2),cell((b.minZ+b.maxZ)/2)),b);for(int x=cell(b.minX-1);x<=cell(b.maxX+1);x++)for(int z=cell(b.minZ-1);z<=cell(b.maxZ+1);z++)add(collisionTiles,key(x,z),b);}
-  for(JsonValue j:root.get("roads")){Road r=new Road(j);if(r.len<.4f)continue;roads.add(r);add(roadTiles,key(cell((r.x+r.u)/2),cell((r.z+r.v)/2)),r);if(r.drive){driveRoads.add(r);add(junctions,point(r.x,r.z),r);add(junctions,point(r.u,r.v),r);}else{addWalk(r);}}
+  for(JsonValue j:root.get("roads")){Road r=new Road(j);if(r.len<.4f)continue;roads.add(r);add(roadTiles,key(cell((r.x+r.u)/2),cell((r.z+r.v)/2)),r);if(r.drive){driveRoads.add(r);add(junctions,point(r.x,r.z),r);add(junctions,point(r.u,r.v),r);if(r.bridge){for(int tx=cell(Math.min(r.x,r.u)-r.w*.5f);tx<=cell(Math.max(r.x,r.u)+r.w*.5f);tx++)for(int tz=cell(Math.min(r.z,r.v)-r.w*.5f);tz<=cell(Math.max(r.z,r.v)+r.w*.5f);tz++)add(bridgeTiles,key(tx,tz),r);}}else{addWalk(r);}}
   loadAreas(root.get("green"),greenTiles);loadAreas(root.get("water"),waterTiles);
   for(Road r:driveRoads)for(int side=-1;side<=1;side+=2){
    if(r.len<3.0f)continue;float offset=side*(r.w/2+1.15f),trim=Math.min(1.0f,r.len*.15f);
@@ -99,8 +99,12 @@ final class StreetMap {
   return chosen;
  }
  boolean inGreen(float x,float z){return inArea(greenTiles,x,z);}
- boolean inWater(float x,float z){return inArea(waterTiles,x,z);}
- boolean inArea(HashMap<Long,Array<float[]>> map,float x,float z){Array<float[]> pp=map.get(key(cell(x),cell(z)));if(pp==null)return false;for(int n=0;n<pp.size;n++){float[] p=pp.get(n);boolean inside=false;for(int i=0,j=p.length-2;i<p.length;j=i,i+=2){if((p[i+1]>z)!=(p[j+1]>z)&&x<(p[j]-p[i])*(z-p[i+1])/(p[j+1]-p[i+1])+p[i])inside=!inside;}if(inside)return true;}return false;}
+ boolean inWater(float x,float z){return inWater(x,z,0);}
+ boolean inWater(float x,float z,float radius){return areaIntersectsCircle(waterTiles,x,z,radius);}
+ boolean onBridge(float x,float z,float radius){int tx=cell(x),tz=cell(z);for(int ix=tx-1;ix<=tx+1;ix++)for(int iz=tz-1;iz<=tz+1;iz++){Array<Road> roads=bridgeTiles.get(key(ix,iz));if(roads==null)continue;for(Road r:roads){float t=MathUtils.clamp((x-r.x)*r.dx+(z-r.z)*r.dz,0,r.len);float dx=x-r.px(t,0),dz=z-r.pz(t,0);if(dx*dx+dz*dz<=(r.w*.5f+radius)*(r.w*.5f+radius))return true;}}return false;}
+ boolean areaIntersectsCircle(HashMap<Long,Array<float[]>> map,float x,float z,float radius){int range=Math.max(1,(int)Math.ceil(radius/STEP));for(int tx=cell(x)-range;tx<=cell(x)+range;tx++)for(int tz=cell(z)-range;tz<=cell(z)+range;tz++){Array<float[]> polygons=map.get(key(tx,tz));if(polygons==null)continue;for(float[] polygon:polygons)if(circleIntersectsPolygon(polygon,x,z,radius))return true;}return false;}
+ static boolean circleIntersectsPolygon(float[] p,float x,float z,float radius){boolean inside=false;float r2=radius*radius;for(int i=0,j=p.length-2;i<p.length;j=i,i+=2){float ax=p[j],az=p[j+1],bx=p[i],bz=p[i+1];if((az>z)!=(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)inside=!inside;float dx=bx-ax,dz=bz-az,den=dx*dx+dz*dz;if(den>0){float t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/den));float qx=ax+dx*t-x,qz=az+dz*t-z;if(qx*qx+qz*qz<=r2)return true;}}return inside;}
+ boolean inArea(HashMap<Long,Array<float[]>> map,float x,float z){Array<float[]> pp=map.get(key(cell(x),cell(z)));if(pp==null)return false;for(int n=0;n<pp.size;n++)if(circleIntersectsPolygon(pp.get(n),x,z,0))return true;return false;}
  void tile(StreetGame g,int ix,int iz){
   float x=ix*STEP,z=iz*STEP;g.box("687b58",x+24,-.24f,z+24,48,.4f,48);for(int a=0;a<6;a++)for(int b=0;b<6;b++){float tx=x+4+a*8,tz=z+4+b*8;if(inWater(tx,tz))g.box("476d82",tx,-.027f,tz,8,.05f,8);else if(!inGreen(tx,tz)&&!blocked(tx,tz,1)&&onCarriageway(tx,tz,3.8f))g.box("90989a",tx,-.032f,tz,8,.035f,8);}for(int a=0;a<4;a++)for(int b=0;b<4;b++){float tx=x+6+a*12,tz=z+6+b*12;if(inGreen(tx,tz)&&!blocked(tx,tz,1.8f)&&!onCarriageway(tx,tz,2)&&g.rng.nextFloat()<.56f)g.tree(tx,tz,false);}
   Array<Road> rr=roadTiles.get(key(ix,iz));if(rr!=null)for(int i=0;i<rr.size;i++){Road r=rr.get(i);float cx=(r.x+r.u)/2,cz=(r.z+r.v)/2,h=r.heading();
