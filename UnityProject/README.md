@@ -26,3 +26,20 @@ The existing Android build downloads the original GLB files and the Arzamas OSM 
 This is the first playable-session slice, not feature parity with the original game. Missions and their interactions, full StreetLife inventory/economy UI, interiors, police, audio, day/night, post-processing, detailed vehicle damage, ambient NPC panic/interaction behaviours, detailed vehicle damage, missions, and save calls for every legacy gameplay system remain to be migrated. Model orientation, skeleton bone-name compatibility, map rendering and actual mobile frame time still require runtime verification.
 
 The original Arzamas and GLB asset staging step has now succeeded in GitHub Actions. The Unity test job then stopped before launching the Editor because the repository has no Unity license secrets configured. Retry/cache handling and a fast license guard are now in place. Unity Editor compilation, EditMode results, emulator startup and APK have not yet been verified. Do not treat this branch as a completed migration.
+
+
+## Free Unity Personal CI activation
+
+The migration targets Unity 6.3 and Android ARM64. Unity Personal is sufficient for a game project when the account/project is within Unity's current Personal eligibility threshold (currently USD 200,000 over the prior 12 months; see Unity's current Editor terms).
+
+No local Unity Editor installation is required to request the GitHub runner activation file:
+
+1. Open **Actions → Unity Personal activation file → Run workflow** on branch `migration/unity6-urp`.
+2. Download the `Unity-Personal-Activation-Request` artifact from that run and extract the `.alf` file.
+3. GameCI's documented conversion route uses `license.unity3d.com` to convert the ALF to a ULF. Important: current GameCI v3 documentation warns that Unity no longer supports manual Personal activation through this legacy portal; its suggested browser workaround is unofficial and may stop working. Do not treat an ALF as a license.
+4. Only if Unity actually issues a Personal `.ulf`, add its full contents as the `UNITY_LICENSE` repository Actions secret, and add `UNITY_EMAIL` and `UNITY_PASSWORD` as secrets for GameCI's license reactivation.
+5. Run **Unity migration tests** on this branch. EditMode tests must pass before the Android ARM64 build job can run.
+
+The activation workflow does not bypass Unity licensing, does not use a paid serial, and does not guarantee that Unity's legacy Personal activation portal will issue a license. If Unity refuses Personal activation, the repository still contains the source and build workflow, but a real Unity Editor test/build remains blocked until a supported Personal activation method is available.
+
+The project must never publish an APK artifact unless Unity Editor completed the Android build and the APK verification step succeeded.
