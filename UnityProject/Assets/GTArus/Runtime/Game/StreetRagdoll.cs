@@ -116,7 +116,10 @@ namespace GTArus.Game
                         previous[i].x = Mathf.Lerp(previous[i].x, points[i].x, .36f);
                         previous[i].z = Mathf.Lerp(previous[i].z, points[i].z, .36f);
                     }
-                    if (map != null && map.IsBlocked(points[i].x, points[i].z, Radius(i)))
+                    if (map != null &&
+                        (map.IsBlocked(points[i].x, points[i].z, Radius(i)) ||
+                         (map.IsInWater(points[i].x, points[i].z, Radius(i)) &&
+                          !map.IsOnBridge(points[i].x, points[i].z, Radius(i)))))
                     {
                         points[i].x = previous[i].x;
                         points[i].z = previous[i].z;
