@@ -78,6 +78,7 @@ namespace GTArus.Game
                 transform.rotation = mounted.transform.rotation;
                 if (lookTouch < 0)
                     yaw = Mathf.LerpAngle(yaw, mounted.Heading, 1f - Mathf.Exp(-6.5f * dt));
+                if (jumpPressed) { mounted.TryHop(); jumpPressed = false; }
                 if (actor != null) actor.SetAnimationSpeed(Mathf.Clamp01(mounted.Speed / 5f));
                 return;
             }
@@ -208,7 +209,7 @@ namespace GTArus.Game
             if (mounted != null)
             {
                 mounted.SetDriveInput(moveInput.x, gasTouch >= 0 || (keyboard != null && keyboard.wKey.isPressed),
-                    brakeTouch >= 0 || (keyboard != null && keyboard.sKey.isPressed));
+                    brakeTouch >= 0 || (keyboard != null && keyboard.sKey.isPressed), moveInput.y);
             }
         }
 
@@ -227,6 +228,7 @@ namespace GTArus.Game
                         (map.IsInWater(candidate.x, candidate.z, .38f) && !map.IsOnBridge(candidate.x, candidate.z, .38f)) ||
                         Physics.CheckSphere(candidate + Vector3.up * .45f, .32f, ~0, QueryTriggerInteraction.Ignore))
                         continue;
+                    mounted.ScooterTrickLanded -= OnScooterTrickLanded;
                     mounted.SetPlayerControlled(false);
                     mounted = null;
                     body.enabled = true;
@@ -253,6 +255,7 @@ namespace GTArus.Game
             if (nearest == null) { ShowMessage("Move closer to a vehicle"); return; }
             mounted = nearest;
             Yaw = nearest.Heading;
+            mounted.ScooterTrickLanded += OnScooterTrickLanded;
             mounted.SetPlayerControlled(true);
             body.enabled = false;
             transform.SetParent(mounted.transform, false);
@@ -283,6 +286,7 @@ namespace GTArus.Game
         public void ApplyVehicleImpact(StreetVehicleController vehicle, Vector3 impulse)
         {
             if (vehicle == null || mounted != vehicle || fallTimer > 0f || impulse.magnitude < 5f) return;
+            vehicle.ScooterTrickLanded -= OnScooterTrickLanded;
             vehicle.SetPlayerControlled(false);
             mounted = null;
             transform.SetParent(null, true);
@@ -300,6 +304,16 @@ namespace GTArus.Game
             messageTimer = 3.2f;
         }
 
+        void OnScooterTrickLanded(int points)
+        {
+            if (save == null) return;
+            save.Tricks++;
+            save.Score += points;
+            save.Money += points / 10;
+            ShowMessage("Landing +" + points);
+            SaveProgress();
+        }
+
         public void SaveProgress()
         {
             if (save == null) return;
@@ -312,6 +326,11 @@ namespace GTArus.Game
         }
 
         void OnApplicationQuit() => SaveProgress();
+
+        void OnDestroy()
+        {
+            if (mounted != null) mounted.ScooterTrickLanded -= OnScooterTrickLanded;
+        }
 
         void OnGUI()
         {
