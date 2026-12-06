@@ -29,10 +29,9 @@ namespace GTArus.Game
         float yaw, pitch, fallTimer, saveTimer, messageTimer;
         string message = "Explore Arzamas";
         int joystickTouch = -1, lookTouch = -1, gasTouch = -1, brakeTouch = -1;
-        bool jumpPressed, ridePressed, sprintHeld, firstFrame;
+        bool jumpPressed, ridePressed, sprintHeld;
         StreetSaveData save;
         StreetRagdoll ragdoll;
-        Texture2D pixel;
 
         public StreetActor Actor => actor;
         public StreetVehicleController MountedVehicle => mounted;
@@ -40,6 +39,7 @@ namespace GTArus.Game
         public float Pitch { get => pitch; set => pitch = Mathf.Clamp(value, -68f, 65f); }
         public bool IsFallen => fallTimer > 0f;
         public StreetMapData Map => map;
+        public StreetSaveData Progress => save;
 
         void Awake()
         {
@@ -52,12 +52,6 @@ namespace GTArus.Game
             save = StreetSaveData.Load();
             EnhancedTouchSupport.Enable();
             if (actor == null) actor = GetComponentInChildren<StreetActor>(true);
-            if (pixel == null)
-            {
-                pixel = new Texture2D(1, 1, TextureFormat.RGBA32, false);
-                pixel.SetPixel(0, 0, Color.white);
-                pixel.Apply();
-            }
         }
 
         public void Initialize(StreetMapWorld world, StreetMapData data, Vector3 spawn)
@@ -67,7 +61,6 @@ namespace GTArus.Game
             transform.position = spawn;
             velocity = Vector3.zero;
             if (actor != null) actor.PlayBestClip("idle", "stand");
-            firstFrame = true;
         }
 
         void Update()
@@ -83,6 +76,8 @@ namespace GTArus.Game
             {
                 transform.position = mounted.transform.position;
                 transform.rotation = mounted.transform.rotation;
+                if (lookTouch < 0)
+                    yaw = Mathf.LerpAngle(yaw, mounted.Heading, 1f - Mathf.Exp(-6.5f * dt));
                 if (actor != null) actor.SetAnimationSpeed(Mathf.Clamp01(mounted.Speed / 5f));
                 return;
             }
@@ -257,6 +252,7 @@ namespace GTArus.Game
             }
             if (nearest == null) { ShowMessage("Move closer to a vehicle"); return; }
             mounted = nearest;
+            Yaw = nearest.Heading;
             mounted.SetPlayerControlled(true);
             body.enabled = false;
             transform.SetParent(mounted.transform, false);
