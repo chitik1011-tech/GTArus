@@ -70,7 +70,7 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
           if [ -z "$UNITY_LICENSE" ] && { [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; }; then
-            echo "::error::Unity Personal license missing. Run the 'Unity Personal activation file' workflow, convert the ALF to a ULF using the documented GameCI flow, then add UNITY_LICENSE, UNITY_EMAIL and UNITY_PASSWORD as Actions secrets. Personal activation through the legacy portal is not guaranteed by Unity."
+            echo "::error::Unity Personal license missing. Activate a free Personal license in Unity Hub (Editor installation is not required), then add the generated ULF as UNITY_LICENSE and your Unity account credentials as UNITY_EMAIL and UNITY_PASSWORD Actions secrets."
             exit 1
           fi
 
@@ -131,7 +131,7 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
           if [ -z "$UNITY_LICENSE" ] && { [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; }; then
-            echo "::error::Unity Personal license missing. Run the 'Unity Personal activation file' workflow, convert the ALF to a ULF using the documented GameCI flow, then add UNITY_LICENSE, UNITY_EMAIL and UNITY_PASSWORD as Actions secrets. Personal activation through the legacy portal is not guaranteed by Unity."
+            echo "::error::Unity Personal license missing. Activate a free Personal license in Unity Hub (Editor installation is not required), then add the generated ULF as UNITY_LICENSE and your Unity account credentials as UNITY_EMAIL and UNITY_PASSWORD Actions secrets."
             exit 1
           fi
 
