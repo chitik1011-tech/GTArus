@@ -100,6 +100,11 @@ namespace GTArus.Editor
             }
             catalog.human = human;
             catalog.woman = woman;
+            catalog.humanAnimations = LoadOriginalAnimations("human");
+            catalog.womanAnimations = LoadOriginalAnimations("woman");
+            if (catalog.humanAnimations.Length == 0)
+                throw new InvalidOperationException("The original human GLB imported without skeletal animation clips.");
+            if (catalog.womanAnimations.Length == 0) catalog.womanAnimations = catalog.humanAnimations;
             catalog.scooter = scooter;
             catalog.sedan = sedan;
             catalog.bicycle = OptionalPrefab("bicycle");
@@ -118,6 +123,10 @@ namespace GTArus.Editor
             AssetDatabase.SaveAssets();
             return catalog;
         }
+
+        static AnimationClip[] LoadOriginalAnimations(string name)
+            => AssetDatabase.LoadAllAssetsAtPath(ArtPath + name + ".glb")
+                .OfType<AnimationClip>().Where(clip => clip != null).ToArray();
 
         static GameObject RequirePrefab(string name)
         {
