@@ -123,6 +123,12 @@ final class StreetAssets {
    Node head=model.getNode("head",true);
    return head==null?new Vector3(0,0,1):new Vector3(0,-.0719f,.9423f).rot(head.globalTransform).nor();
   }
+  void spitPose(float time){
+   Node head=model.getNode("head",true);if(head==null)return;
+   float t=MathUtils.clamp(1-time/.72f,0,1),bend=MathUtils.sin(t*MathUtils.PI)*14;
+   head.localTransform.getTranslation(a);head.localTransform.getRotation(q,true);head.localTransform.getScale(b);
+   q.mul(new Quaternion(Vector3.X,bend));head.localTransform.set(a,q,b);head.isAnimated=true;manualPose=true;model.calculateTransforms();
+  }
   Vector3 mouthWorld(){return facePoint(false).mul(model.transform);}
   Vector3 forwardWorld(){return faceForward().rot(model.transform).nor();}
   Vector3 gripLocal(){return joint("hand_r").lerp(joint("middle_01_r"),.35f);}
