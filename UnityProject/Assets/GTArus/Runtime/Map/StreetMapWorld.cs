@@ -367,9 +367,9 @@ namespace GTArus.Map
             var root = new GameObject($"Arzamas_Tile_{coordinate.x}_{coordinate.y}");
             root.transform.SetParent(transform, false);
             root.transform.position = Vector3.zero;
-            AddMesh(root.transform, "Ground", tile.Ground, ref tile.GroundMesh, grass, false);
-            AddMesh(root.transform, "Roads", tile.Roads, ref tile.RoadMesh, asphalt, false);
-            AddMesh(root.transform, "Sidewalks", tile.Sidewalks, ref tile.SidewalkMesh, pavement, false);
+            AddMesh(root.transform, "Ground", tile.Ground, ref tile.GroundMesh, grass, true);
+            AddMesh(root.transform, "Roads", tile.Roads, ref tile.RoadMesh, asphalt, true);
+            AddMesh(root.transform, "Sidewalks", tile.Sidewalks, ref tile.SidewalkMesh, pavement, true);
             AddMesh(root.transform, "Buildings", tile.Buildings, ref tile.BuildingMesh, building, true);
             AddMesh(root.transform, "Green", tile.Green, ref tile.GreenMesh, grass, false);
             AddMesh(root.transform, "Water", tile.Water, ref tile.WaterMesh, water, false);
