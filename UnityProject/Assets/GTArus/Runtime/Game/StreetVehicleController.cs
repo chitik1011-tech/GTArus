@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using GTArus.Map;
 
 namespace GTArus.Game
 {
@@ -15,6 +16,7 @@ namespace GTArus.Game
         [SerializeField] float acceleration = 4.2f;
         [SerializeField] float braking = 8f;
         Rigidbody body;
+        StreetMapData map;
         float steer, throttle, brake, speed, leanInput, wheelieAngle, wheelieTime;
         bool playerControlled, airborne, pendingScooterHop, hopHasLeftGround;
         public event Action<int> ScooterTrickLanded;
@@ -27,6 +29,8 @@ namespace GTArus.Game
         public float Speed => speed;
         public float MaximumSpeed => maximumSpeed;
         public float Heading => transform.eulerAngles.y;
+
+        public void SetMap(StreetMapData city) => map = city;
 
         public void Initialize(bool isScooter, bool isTraffic, float maxSpeed)
             => Initialize(isScooter ? StreetVehicleKind.Scooter : StreetVehicleKind.Car, isTraffic, maxSpeed);
@@ -105,6 +109,15 @@ namespace GTArus.Game
             float current = Vector3.Dot(planar, transform.forward);
             float next = Mathf.MoveTowards(current, targetSpeed,
                 Time.fixedDeltaTime * (brake > 0f ? braking : throttle > 0f ? acceleration : 1.6f));
+            Vector3 predicted = body.position + transform.forward * next * Time.fixedDeltaTime;
+            float collisionRadius = scooter || kind == StreetVehicleKind.Pitbike ? .42f :
+                kind == StreetVehicleKind.Bicycle ? .32f : 1.05f;
+            if (map != null && (map.IsBlocked(predicted.x, predicted.z, collisionRadius) ||
+                (map.IsInWater(predicted.x, predicted.z, collisionRadius) &&
+                 !map.IsOnBridge(predicted.x, predicted.z, collisionRadius))))
+            {
+                next = Mathf.MoveTowards(current, 0f, Time.fixedDeltaTime * braking);
+            }
             Vector3 desired = transform.forward * next;
             body.velocity = new Vector3(desired.x, body.velocity.y, desired.z);
             float steeringRate = scooter ? 65f : kind == StreetVehicleKind.Bicycle ? 80f :
