@@ -32,7 +32,7 @@ namespace GTArus.Save.Tests
                 ValeraActive = true, BoostUnlocked = true, Minimap = false,
                 Debt = 1200, DebtDue = 73.5f, Drinks = 2, Vapes = 4,
                 Rolls = 1, Tokens = 3, Snacks = 9, Sodas = 5,
-                StarterVapeInitialized = true
+                StarterVapeInitialized = true, CourierCompleted = 12
             };
 
             expected.Save();
@@ -61,6 +61,7 @@ namespace GTArus.Save.Tests
             Assert.AreEqual(expected.Snacks, actual.Snacks);
             Assert.AreEqual(expected.Sodas, actual.Sodas);
             Assert.IsTrue(actual.StarterVapeInitialized);
+            Assert.AreEqual(expected.CourierCompleted, actual.CourierCompleted);
         }
     }
 }
