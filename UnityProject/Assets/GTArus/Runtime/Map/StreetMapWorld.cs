@@ -61,6 +61,7 @@ namespace GTArus.Map
             public readonly MeshBuffer Buildings = new MeshBuffer();
             public readonly MeshBuffer Green = new MeshBuffer();
             public readonly MeshBuffer Water = new MeshBuffer();
+            public Mesh GroundMesh, RoadMesh, SidewalkMesh, BuildingMesh, GreenMesh, WaterMesh;
         }
 
         readonly Dictionary<Vector2Int, Tile> tiles = new Dictionary<Vector2Int, Tile>();
@@ -176,6 +177,9 @@ namespace GTArus.Map
             foreach (StreetMapData.Area area in map.WaterAreas)
                 AddArea(GetTile(Centre(area.Polygon).x, Centre(area.Polygon).y).Water, area.Polygon, -.025f);
 
+            foreach (KeyValuePair<Vector2Int, Tile> entry in tiles)
+                AddGround(entry.Value.Ground, entry.Key);
+
             // Geometry buffers are retained for deterministic streaming; only nearby
             // 48 m chunks are instantiated as GameObjects around the active player.
         }
@@ -222,6 +226,13 @@ namespace GTArus.Map
         {
             Vector2[] p = house.Footprint;
             float top = Mathf.Max(2.5f, house.Height);
+            float signedArea = 0f;
+            for (int i = 0; i < p.Length; i++)
+            {
+                Vector2 a = p[i], b = p[(i + 1) % p.Length];
+                signedArea += a.x * b.y - b.x * a.y;
+            }
+            bool counterClockwise = signedArea > 0f;
             for (int i = 0; i < p.Length; i++)
             {
                 Vector2 a = p[i], b = p[(i + 1) % p.Length];
@@ -229,8 +240,16 @@ namespace GTArus.Map
                 Vector3 b0 = new Vector3(b.x, .02f, b.y);
                 Vector3 a1 = new Vector3(a.x, top, a.y);
                 Vector3 b1 = new Vector3(b.x, top, b.y);
-                mesh.Triangle(a0, b0, b1);
-                mesh.Triangle(a0, b1, a1);
+                if (counterClockwise)
+                {
+                    mesh.Triangle(a0, b1, b0);
+                    mesh.Triangle(a0, a1, b1);
+                }
+                else
+                {
+                    mesh.Triangle(a0, b0, b1);
+                    mesh.Triangle(a0, b1, a1);
+                }
             }
 
             // Roof faces use the same source footprint, with no rectangular substitution.
@@ -330,22 +349,24 @@ namespace GTArus.Map
             var root = new GameObject($"Arzamas_Tile_{coordinate.x}_{coordinate.y}");
             root.transform.SetParent(transform, false);
             root.transform.position = Vector3.zero;
-            AddGround(tile.Ground, coordinate);
-            AddMesh(root.transform, "Ground", tile.Ground, grass, false);
-            AddMesh(root.transform, "Roads", tile.Roads, asphalt, false);
-            AddMesh(root.transform, "Sidewalks", tile.Sidewalks, pavement, false);
-            AddMesh(root.transform, "Buildings", tile.Buildings, building, true);
-            AddMesh(root.transform, "Green", tile.Green, grass, false);
-            AddMesh(root.transform, "Water", tile.Water, water, false);
+            AddMesh(root.transform, "Ground", tile.Ground, ref tile.GroundMesh, grass, false);
+            AddMesh(root.transform, "Roads", tile.Roads, ref tile.RoadMesh, asphalt, false);
+            AddMesh(root.transform, "Sidewalks", tile.Sidewalks, ref tile.SidewalkMesh, pavement, false);
+            AddMesh(root.transform, "Buildings", tile.Buildings, ref tile.BuildingMesh, building, true);
+            AddMesh(root.transform, "Green", tile.Green, ref tile.GreenMesh, grass, false);
+            AddMesh(root.transform, "Water", tile.Water, ref tile.WaterMesh, water, false);
             return root;
         }
 
-        void AddMesh(Transform parent, string objectName, MeshBuffer buffer, Material material,
-                     bool collider)
+        void AddMesh(Transform parent, string objectName, MeshBuffer buffer, ref Mesh mesh,
+                     Material material, bool collider)
         {
             if (buffer.Vertices.Count == 0) return;
-            Mesh mesh = buffer.Build(objectName);
-            ownedMeshes.Add(mesh);
+            if (mesh == null)
+            {
+                mesh = buffer.Build(objectName);
+                ownedMeshes.Add(mesh);
+            }
             var child = new GameObject(objectName);
             child.transform.SetParent(parent, false);
             var filter = child.AddComponent<MeshFilter>();
