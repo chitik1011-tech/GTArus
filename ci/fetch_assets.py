@@ -36,7 +36,7 @@ for name,slug in {
 for name,slug in {"asphalt":"asphalt_01","pavement":"concrete_pavement_02","brick":"brick_wall_02","plaster":"grey_plaster_03","concrete":"concrete_wall_003","grass":"grass_path_3","roof":"roof_tiles_14"}.items():
     try:
         target=out/(name+".jpg")
-        if target.exists() and target.read_bytes()[:2]==b"\\xff\\xd8":
+        if target.exists() and target.read_bytes()[:2]==b"\xff\xd8":
             print("TEXTURE_CACHE_HIT",name,target.stat().st_size,flush=True)
             continue
         try:
@@ -55,7 +55,7 @@ import io, zipfile
 for name,asset in {"facade_glass":"Facade020C","facade_stone":"Facade006","facade_residential":"Facade010"}.items():
     try:
         target=out/(name+".jpg")
-        if target.exists() and target.read_bytes()[:2]==b"\\xff\\xd8":
+        if target.exists() and target.read_bytes()[:2]==b"\xff\xd8":
             print("TEXTURE_CACHE_HIT",name,target.stat().st_size,flush=True)
             continue
         raw=get("https://ambientcg.com/get?file="+asset+"_1K-JPG.zip")
