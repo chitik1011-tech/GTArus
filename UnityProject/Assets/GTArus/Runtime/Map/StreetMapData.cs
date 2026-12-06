@@ -281,9 +281,9 @@ namespace GTArus.Map
                             if (building.MaxX <= other.MinX + .08f || building.MinX >= other.MaxX - .08f ||
                                 building.MaxZ <= other.MinZ + .08f || building.MinZ >= other.MaxZ - .08f) continue;
                             for (int i = 0; i < building.Footprint.Length; i++)
-                                if (PointInPolygon(other.Footprint, building.Footprint[i].x, building.Footprint[i].y)) return true;
+                                if (PointInPolygon(building.Footprint[i].x, building.Footprint[i].y, other.Footprint)) return true;
                             for (int i = 0; i < other.Footprint.Length; i++)
-                                if (PointInPolygon(building.Footprint, other.Footprint[i].x, other.Footprint[i].y)) return true;
+                                if (PointInPolygon(other.Footprint[i].x, other.Footprint[i].y, building.Footprint)) return true;
                             for (int i = 0, j = building.Footprint.Length - 1; i < building.Footprint.Length; j = i++)
                                 for (int k = 0, l = other.Footprint.Length - 1; k < other.Footprint.Length; l = k++)
                                     if (SegmentsCross(building.Footprint[j], building.Footprint[i],
