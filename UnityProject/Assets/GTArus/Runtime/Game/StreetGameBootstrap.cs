@@ -78,7 +78,7 @@ namespace GTArus.Game
             if (vehicle == null) vehicle = scooter.AddComponent<StreetVehicleController>();
             vehicle.Initialize(StreetVehicleKind.Scooter, false, 9.5f);
             SpawnParkedVehicle(assets.Get("bicycle"), StreetVehicleKind.Bicycle, data, 6f, 3.8f, 6.5f);
-            SpawnParkedVehicle(assets.Get("pitbike"), StreetVehicleKind.Pitbike, data, 11f, -3.8f, 12.5f);
+            SpawnParkedVehicle(assets.Get("pitbike"), StreetVehicleKind.Pitbike, data, 11f, 3.8f, 12.5f);
 
             if (spawnTraffic)
             {
