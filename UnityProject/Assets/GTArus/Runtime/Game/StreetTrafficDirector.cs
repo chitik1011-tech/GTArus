@@ -235,6 +235,19 @@ namespace GTArus.Game
                     continue;
                 }
                 Vector3 destination = car.Road.Point(nextDistance, car.Side);
+                if (car.Speed > 1.8f)
+                {
+                    foreach (WalkerAgent walker in walkers)
+                    {
+                        if (walker.FallTimer > 0f || walker.Road == null) continue;
+                        if ((walker.Root.transform.position - destination).sqrMagnitude > 1.05f * 1.05f) continue;
+                        Vector3 direction = destination - position;
+                        if (direction.sqrMagnitude > .0001f)
+                            TryHitWalker(walker.Actor, direction.normalized * Mathf.Min(3.2f, car.Speed * .48f));
+                        car.Speed *= .68f;
+                        break;
+                    }
+                }
                 bool obstructed = target < .06f ||
                     map.IsBlocked(destination.x, destination.z, 1.05f) ||
                     map.IsInWater(destination.x, destination.z, 1f);
