@@ -1,0 +1,97 @@
+name: Godot Android APK
+on:
+  push:
+    paths:
+      - 'godot/**'
+      - '.github/workflows/godot-android.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GODOT_VERSION: '4.4.1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK
+        shell: bash
+        run: |
+          sdkmanager --install 'platform-tools' 'platforms;android-34' 'build-tools;34.0.0'
+      - name: Install Godot and matching export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          binary="Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          curl --fail --location --retry 3 "$base/$binary.zip" -o "$RUNNER_TEMP/godot.zip"
+          curl --fail --location --retry 3 "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot-bin"
+          chmod +x "$RUNNER_TEMP/godot-bin/$binary"
+          ln -s "$RUNNER_TEMP/godot-bin/$binary" "$RUNNER_TEMP/godot-bin/godot"
+          echo "$RUNNER_TEMP/godot-bin" >> "$GITHUB_PATH"
+          unzip -q "$RUNNER_TEMP/templates.tpz" -d "$RUNNER_TEMP/godot-templates"
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          mv "$RUNNER_TEMP/godot-templates/templates" "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          test -s "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_debug.apk"
+      - name: Configure SDK and debug signing
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.config/godot" "$HOME/.android"
+          keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/debug_keystore = "$HOME/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+      - name: Import Godot project
+        shell: bash
+        run: |
+          godot --version
+          godot --headless --path godot --editor --import 2>&1 | tee "$RUNNER_TEMP/godot-import.log"
+          if grep -E 'SCRIPT ERROR|Parse Error' "$RUNNER_TEMP/godot-import.log"; then exit 1; fi
+      - name: Headless startup smoke test
+        shell: bash
+        run: |
+          godot --headless --path godot --quit-after 10 2>&1 | tee "$RUNNER_TEMP/godot-smoke.log"
+          grep -F 'GTARUS_CITY_READY' "$RUNNER_TEMP/godot-smoke.log"
+          if grep -E 'SCRIPT ERROR|Parse Error' "$RUNNER_TEMP/godot-smoke.log"; then exit 1; fi
+      - name: Export Android APK
+        shell: bash
+        run: |
+          mkdir -p dist
+          godot --headless --path godot --export-debug Android "$GITHUB_WORKSPACE/dist/GTArus-Godot-debug.apk"
+      - name: Verify APK signature and architecture
+        shell: bash
+        run: |
+          apk="dist/GTArus-Godot-debug.apk"
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$apk"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$apk" | tee "$RUNNER_TEMP/apk-info.txt"
+          grep -F "package: name='com.gtarus.godot'" "$RUNNER_TEMP/apk-info.txt"
+          unzip -Z1 "$apk" > "$RUNNER_TEMP/apk-entries.txt"
+          grep -Fx 'lib/arm64-v8a/libgodot_android.so' "$RUNNER_TEMP/apk-entries.txt"
+          grep -Fx 'lib/x86_64/libgodot_android.so' "$RUNNER_TEMP/apk-entries.txt"
+          (cd dist && sha256sum GTArus-Godot-debug.apk > SHA256SUMS.txt)
+      - name: Upload downloadable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GTArus-Godot-APK
+          path: |
+            dist/GTArus-Godot-debug.apk
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
