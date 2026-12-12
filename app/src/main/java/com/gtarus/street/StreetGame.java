@@ -23,7 +23,7 @@ import com.badlogic.gdx.utils.Array;
 import java.util.*;
 
 public final class StreetGame extends ApplicationAdapter {
- static final float STEP=48, LIMIT=1000, W=960,H=440;
+ static final float STEP=48, LIMIT=150, W=960,H=440;
  static final long ATTR=VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal|VertexAttributes.Usage.TextureCoordinates;
  Random rng=new Random(104);
  final Array<Model> models=new Array<>();
@@ -70,7 +70,7 @@ public final class StreetGame extends ApplicationAdapter {
  static final float GAUGE_X=265,GAUGE_Y=76;
  final StreetScenery scenery=new StreetScenery();
  StreetExtras extras; StreetLife life; StreetInterior interior; StreetMap city; final Vector3 spawnPos=new Vector3(3,0,9); float spawnYaw;
- ModelBuilder mapBuilder; MeshPartBuilder wallsPart,roofPart,trimPart; final Array<StreetMap.Building> tileBuildings=new Array<>(); Texture facade; final Texture[] facadeTextures=new Texture[4]; final String[] facadeNames={"daytime_residential","facade_stone","facade_glass","house_front"};
+ ModelBuilder mapBuilder; MeshPartBuilder wallsPart,roofPart,trimPart; final Array<StreetMap.Building> tileBuildings=new Array<>(); Texture facade; final Texture[] facadeTextures=new Texture[4]; final String[] facadeNames={"facade_residential","facade_stone","facade_glass","facade_stone"};
  StreetRagdoll playerRag; float beerTime,beerGesture,drunk,punchTime,partyTime,effectGesture,effectTime,aiClock,smokeDizzy,kickTime,boostTime,stumbleCooldown; int kickSide=1; boolean kickHit; boolean minimap=true; StreetAssets.Actor valera; float valeraX,valeraZ; int valeraStage=0,valeraProgress=0; boolean valeraActive=false,boostUnlocked=false; final Array<Vector2> missionTokens=new Array<>(); final Array<Vehicle> deliveryScooters=new Array<>(); ModelInstance valeraMarker,tokenMarker,boostProp; final Array<ModelInstance> tokenModels=new Array<>(); boolean cameraSnap=true; final Vector3 propViewTarget=new Vector3(); boolean cleanHud=true; int punchHand; boolean punchHit; ModelInstance beerBody,beerNeck,beerLabel,beerCap;
  float spitTime;boolean spitEmitted;final Array<SpitDrop> spitDrops=new Array<>();ModelInstance spitMesh;
  class SpitDrop{final Vector3 p,v;float age;final ModelInstance mesh;SpitDrop(Vector3 p,Vector3 v){this.p=p;this.v=v;mesh=new ModelInstance(spitMesh.model);}}
@@ -312,7 +312,7 @@ public final class StreetGame extends ApplicationAdapter {
  Texture surface(String hex){
   Texture t=groundTextures.get(hex);if(t!=null)return t;
   String filename=hex.equals("373d43")?"asphalt":hex.equals("a4a4a0")?"pavement":hex.equals("687b58")?"grass":hex.equals("90989a")?"concrete":hex.equals("brick")?"brick":hex.equals("897961")?"concrete":hex.equals("476d82")?"asphalt":null;
-  if(filename!=null&&Gdx.files.internal("street/city_"+filename+".png").exists()){t=new Texture(Gdx.files.internal("street/city_"+filename+".png"),true);t.setFilter(Texture.TextureFilter.MipMapLinearLinear,Texture.TextureFilter.Linear);t.setWrap(Texture.TextureWrap.Repeat,Texture.TextureWrap.Repeat);textures.add(t);groundTextures.put(hex,t);return t;}
+  if(filename!=null&&!Gdx.files.internal("street/"+filename+".jpg").exists()&&Gdx.files.internal("street/city_"+filename+".png").exists()){t=new Texture(Gdx.files.internal("street/city_"+filename+".png"),true);t.setFilter(Texture.TextureFilter.MipMapLinearLinear,Texture.TextureFilter.Linear);t.setWrap(Texture.TextureWrap.Repeat,Texture.TextureWrap.Repeat);textures.add(t);groundTextures.put(hex,t);return t;}
   if(filename!=null&&Gdx.files.internal("street/"+filename+".jpg").exists()){t=new Texture(Gdx.files.internal("street/"+filename+".jpg"),true);t.setFilter(Texture.TextureFilter.MipMapLinearLinear,Texture.TextureFilter.Linear);t.setWrap(Texture.TextureWrap.Repeat,Texture.TextureWrap.Repeat);textures.add(t);groundTextures.put(hex,t);return t;}
   Pixmap p=new Pixmap(128,128,Pixmap.Format.RGBA8888);
   Random noise=new Random(hex.hashCode());

@@ -8,6 +8,8 @@ import com.badlogic.gdx.graphics.g3d.Material;
 import com.badlogic.gdx.graphics.g3d.Model;
 import com.badlogic.gdx.graphics.g3d.ModelInstance;
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
+import com.badlogic.gdx.graphics.g3d.attributes.BlendingAttribute;
+import com.badlogic.gdx.graphics.g3d.attributes.FloatAttribute;
 import com.badlogic.gdx.graphics.g3d.attributes.IntAttribute;
 import com.badlogic.gdx.graphics.g3d.attributes.TextureAttribute;
 import com.badlogic.gdx.graphics.g3d.utils.MeshPartBuilder;
@@ -83,6 +85,11 @@ final class StreetScenery {
      PBRTextureAttribute base=(PBRTextureAttribute)material.get(PBRTextureAttribute.BaseColorTexture);
      if(base!=null)material.set(TextureAttribute.createDiffuse(base.textureDescription.texture));
      material.set(ColorAttribute.createDiffuse(Color.WHITE));
+     if(name.startsWith("district_tree_")){
+      material.set(new BlendingAttribute(GL20.GL_SRC_ALPHA,GL20.GL_ONE_MINUS_SRC_ALPHA,1f));
+      material.set(FloatAttribute.createAlphaTest(.45f));
+      material.set(IntAttribute.createCullFace(GL20.GL_NONE));
+     }
     }
    }catch(RuntimeException e){
     model.dispose();
@@ -111,7 +118,8 @@ final class StreetScenery {
  private final short[][] leafRings=new short[3][8];
  private Model grassModel,signalLens;
  private MeshPartBuilder street,grass;
- private Prop lamp,barrier;
+ private Prop lamp,barrier,treeNear,treeFar;
+ private boolean treesChecked;
  private boolean lampChecked,barrierChecked;
 
  void begin(){
@@ -277,14 +285,17 @@ final class StreetScenery {
   Random rand=new Random(731L+ix*73856093L+iz*19349663L);
   float x=ix*StreetMap.STEP,z=iz*StreetMap.STEP;
   int trees=0;
-  for(int i=0;i<13&&trees<3;i++){
+  for(int i=0;i<26&&trees<(detail?6:3);i++){
    float px=x+4+rand.nextFloat()*40,pz=z+4+rand.nextFloat()*40;
    if(!clear(map,px,pz,1.15f))continue;
    boolean green=map.inGreen(px,pz);
    if(!green&&rand.nextFloat()>.27f)continue;
    float height=green?4.8f+rand.nextFloat()*2.9f:3.5f+rand.nextFloat()*2.8f;
    long treeSeed=rand.nextLong();
-   tree(g,px,pz,height,new Random(treeSeed),detail);
+   if(!treesChecked){treesChecked=true;treeNear=loadProp("district_tree_near");treeFar=loadProp("district_tree_far");}
+   Prop treeModel=detail?treeNear:treeFar;
+   if(treeModel!=null)treeModel.place(g,px,0,pz,height,(treeSeed&1023)*.3515625f);
+   else tree(g,px,pz,height,new Random(treeSeed),detail);
    if(detail&&green){
     Random shrubs=new Random(treeSeed^76321L);
     for(int bush=0;bush<2;bush++){
@@ -510,5 +521,7 @@ final class StreetScenery {
  void dispose(){
   if(lamp!=null)lamp.model.dispose();
   if(barrier!=null)barrier.model.dispose();
+  if(treeNear!=null)treeNear.model.dispose();
+  if(treeFar!=null)treeFar.model.dispose();
  }
 }
