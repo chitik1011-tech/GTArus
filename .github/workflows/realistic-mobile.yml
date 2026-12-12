@@ -1,0 +1,96 @@
+name: GTArus Realistic Mobile APK
+on:
+  push:
+    branches: [realistic-mobile]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: realistic-mobile-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Android SDK and asset tools
+        run: |
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          python3 -m pip install Pillow==11.3.0
+          curl -fsSL --retry 3 https://github.com/zeux/meshoptimizer/releases/download/v0.25/gltfpack-ubuntu.zip -o "$RUNNER_TEMP/gltfpack.zip"
+          echo "78fe884c216cf14434b11d932940891e891b9fa021082e4eeb6460e633d90d12  $RUNNER_TEMP/gltfpack.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/gltfpack.zip" -d "$RUNNER_TEMP"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Prepare offline game assets
+        run: |
+          python3 ci/fetch_assets.py
+          python3 ci/generate_new_city.py
+          python3 ci/generate_city_surfaces.py
+          python3 ci/fetch_city_models.py
+          python3 ci/optimize_mobile_textures.py
+          python3 ci/prepare_mobile_assets.py --gltfpack "$RUNNER_TEMP/gltfpack"
+          python3 ci/prepare_first_person.py
+          python3 ci/split_skin_palettes.py
+          python3 ci/split_skin_palettes.py woman
+      - name: Run unit tests and build APK
+        run: gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
+      - name: Verify and package APK
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep 'lib/arm64-v8a/libgdx.so'
+          unzip -l "$APK" | grep 'lib/x86_64/libgdx.so'
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+          mkdir -p dist
+          cp "$APK" dist/GTArus-Realistic-Mobile.apk
+          (cd dist && sha256sum GTArus-Realistic-Mobile.apk > SHA256SUMS.txt)
+      - name: Publish APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GTArus-Realistic-Mobile-APK
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Android emulator startup and gameplay
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash ci/smoke_realistic.sh
+      - name: Upload emulator logs and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: realistic-mobile-emulator
+          path: |
+            startup-log.txt
+            emulator-meminfo.txt
+            first-person.png
+            third-person.png
+            scooter.png
+            wheelie.png
+            smoking.png
+            drinking.png
+            menu.png
+            graphics-low.png
+            graphics-high.png
+          if-no-files-found: ignore

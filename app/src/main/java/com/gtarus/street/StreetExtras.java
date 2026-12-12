@@ -16,6 +16,7 @@ final class StreetExtras {
  final Array<StreetAssets.Actor> guests=new Array<>();
  final Array<Vector2> guestPos=new Array<>();
  final Array<Matrix4> propLocal=new Array<>();
+ final Vector3 objectPosition=new Vector3(),viewForward=new Vector3(),viewRight=new Vector3();
  boolean barReady,restaurantReady,menu;
  int weapon,ammo=24,order,completed;
  float attack,flash;
@@ -59,12 +60,12 @@ final class StreetExtras {
  void choose(int i){
   menu=false;
   if(i<3){spawn(i);return;}
-  if(i<6){int next=i-3;if(next==1&&g.assets.pistol==null||next==2&&g.assets.knife==null){g.say("Model unavailable");return;}weapon=next;makeProp();g.say(weaponName());return;}
+  if(i<6){int next=i-3;if(next==1&&g.assets.optional(StreetAssets.OptionalModel.PISTOL)==null||next==2&&g.assets.optional(StreetAssets.OptionalModel.KNIFE)==null){g.say("Model unavailable");return;}weapon=next;makeProp();g.say(weaponName());return;}
   if(i==6){if(order==0){if(!restaurantReady){g.say("Courier station unavailable");return;}order=1;g.say("Courier: orange marker");}else{g.say(orderText());}}
  }
  void spawn(int type){
   if(g.indoors()){g.say("Exit house first");return;}
-  if(type==1&&g.assets.bicycle==null||type==2&&g.assets.pitbike==null){g.say("Model unavailable");return;}
+  if(type==1&&g.assets.optional(StreetAssets.OptionalModel.BICYCLE)==null||type==2&&g.assets.optional(StreetAssets.OptionalModel.PITBIKE)==null){g.say("Model unavailable");return;}
   if(g.fallTime>0||g.mounted!=null){g.say("Dismount before spawning");return;}
   float x=0,z=0;boolean found=false;
   for(int i=0;i<24;i++){float a=g.yaw+i*45,dist=2.2f+(i/8)*.9f;x=g.pos.x+MathUtils.sinDeg(a)*dist;z=g.pos.z+MathUtils.cosDeg(a)*dist;
@@ -107,37 +108,48 @@ final class StreetExtras {
   if(target!=null){g.knockWalker(target,MathUtils.sinDeg(g.yaw),MathUtils.cosDeg(g.yaw),weapon==1?1.8f:1.2f);target.disabled=true;target.fall=20;Gdx.app.log("GTArus","SANDBOX_WEAPON_HIT");}
  }
  ModelInstance held;
- void makeProp(){held=weapon==0?null:(weapon==1?g.assets.pistol:g.assets.knife).instance();}
+ void makeProp(){held=weapon==0?null:(weapon==1?g.assets.optional(StreetAssets.OptionalModel.PISTOL):g.assets.optional(StreetAssets.OptionalModel.KNIFE)).instance();}
  void draw(){
-  for(ModelInstance p:scenery){Vector3 v=p.transform.getTranslation(new Vector3());if(g.distance(v.x,v.z)<100*100)g.opaque.add(p);}
+  for(ModelInstance p:scenery){p.transform.getTranslation(objectPosition);if(g.distance(objectPosition.x,objectPosition.z)<100*100)g.opaque.add(p);}
   for(int i=0;i<guests.size;i++){Vector2 p=guestPos.get(i);if(g.distance(p.x,p.y)>65*65)continue;StreetAssets.Actor a=guests.get(i);a.pose("idle",g.paused?0:g.frameDt,false);a.asset.place(a.model,p.x,0,p.y,MathUtils.atan2(bar.x-p.x,bar.y-p.y)*MathUtils.radiansToDegrees,0,0);g.opaque.add(a.model);g.casters.add(a.model);}
  }
- void drawCourier(){if(order!=2||g.fallTime>0||g.first&&g.mounted==null)return;float h=g.mounted!=null?g.mounted.heading:g.facing;Vector3 p=new Vector3(g.pos.x,g.mounted!=null?g.mounted.type==0?1.15f:.99f:1.28f,g.pos.z).mulAdd(new Vector3(MathUtils.sinDeg(h),0,MathUtils.cosDeg(h)),-.36f);courierBox.transform.setToTranslation(p).rotate(Vector3.Y,h).scale(.43f,.43f,.35f);courierStripe.transform.setToTranslation(p.cpy().mulAdd(new Vector3(MathUtils.sinDeg(h),0,MathUtils.cosDeg(h)),-.18f)).rotate(Vector3.Y,h).scale(.38f,.06f,.018f);g.opaque.add(courierBox);g.opaque.add(courierStripe);}
+ void drawCourier(){
+  if(order!=2||g.fallTime>0||g.first&&g.mounted==null)return;
+  float heading=g.mounted!=null?g.mounted.heading:g.facing;
+  float height=g.mounted==null?1.28f:g.mounted.type==0?1.15f:.99f;
+  viewForward.set(MathUtils.sinDeg(heading),0,MathUtils.cosDeg(heading));
+  objectPosition.set(g.pos.x,height,g.pos.z).mulAdd(viewForward,-.36f);
+  courierBox.transform.setToTranslation(objectPosition).rotate(Vector3.Y,heading).scale(.43f,.43f,.35f);
+  objectPosition.mulAdd(viewForward,-.18f);
+  courierStripe.transform.setToTranslation(objectPosition).rotate(Vector3.Y,heading).scale(.38f,.06f,.018f);
+  g.opaque.add(courierBox);g.opaque.add(courierStripe);
+ }
  void drawHeld(){
   if(weapon==0||g.mounted!=null||g.fallTime>0||g.smoke||g.beerTime>0||g.effectTime>0||g.spitTime>0)return;
-  StreetAssets.Asset asset=weapon==1?g.assets.pistol:g.assets.knife;
+  StreetAssets.Asset asset=weapon==1?g.assets.optional(StreetAssets.OptionalModel.PISTOL):g.assets.optional(StreetAssets.OptionalModel.KNIFE);
   if(held!=null){
    // First-person prop is camera-mounted. Do not bend the skinned sleeve toward the camera:
    // that pose was being projected at full-body scale and obscured most of the view.
    Vector3 p;
    float h,tilt;
    if(g.first){
-    Vector3 forward=g.cam.direction.cpy().nor(),right=forward.cpy().crs(g.cam.up).nor();
-    p=g.cam.position.cpy().mulAdd(forward,.56f).mulAdd(right,.20f).mulAdd(g.cam.up,-.18f);
+    viewForward.set(g.cam.direction).nor();
+    viewRight.set(viewForward).crs(g.cam.up).nor();
+    p=objectPosition.set(g.cam.position).mulAdd(viewForward,.56f).mulAdd(viewRight,.20f).mulAdd(g.cam.up,-.18f);
     h=g.yaw;tilt=-MathUtils.clamp(g.pitch,-45,45);
    }else{
     g.avatar.weaponPose(weapon,attack);
     p=g.avatar.gripAnchor();h=g.facing;tilt=0;
    }
    // The asset's measured long axis determines its yaw correction; keep the grip at the hand/view anchor.
-   Vector3 grip=weapon==1?new Vector3(-.12f,-.15f,0):new Vector3(-.065f,.009f,0);
-   held.transform.setToTranslation(p).rotate(Vector3.Y,h).rotate(Vector3.X,tilt).rotate(Vector3.Y,asset.rotation).scl(asset.scale*.86f).translate(-grip.x,-grip.y,-grip.z);
+   float gripX=weapon==1?.12f:.065f,gripY=weapon==1?.15f:-.009f;
+   held.transform.setToTranslation(p).rotate(Vector3.Y,h).rotate(Vector3.X,tilt).rotate(Vector3.Y,asset.rotation).scl(asset.scale*.86f).translate(gripX,gripY,0);
    g.opaque.add(held);
   }
  }
  static final class Bike {
   final StreetGame g;final StreetAssets.Asset asset;final StreetAssets.VehicleMesh mesh;
-  Bike(StreetGame game,int t){g=game;asset=t==1?g.assets.bicycle:g.assets.pitbike;mesh=new StreetAssets.VehicleMesh(asset,"ffffff");}
+  Bike(StreetGame game,int t){g=game;asset=t==1?g.assets.optional(StreetAssets.OptionalModel.BICYCLE):g.assets.optional(StreetAssets.OptionalModel.PITBIKE);mesh=new StreetAssets.VehicleMesh(asset,"ffffff");}
   void draw(float x,float y,float z,float heading,float pitch,float roll){asset.matrix(mesh.transform,x,y,z,heading,pitch,roll);g.opaque.add(mesh);if(g.distance(x,z)<48*48)g.casters.add(mesh);}
  }
 }

@@ -1,6 +1,7 @@
 package com.gtarus.street;
 import com.badlogic.gdx.math.*;
 import com.badlogic.gdx.graphics.g3d.model.Node;
+import com.badlogic.gdx.utils.ObjectIntMap;
 
 /** Articulated Verlet body with fixed anatomical segment lengths and ground contacts. */
 final class StreetRagdoll {
@@ -12,8 +13,9 @@ final class StreetRagdoll {
  final Vector3[] p=new Vector3[BONES.length],prev=new Vector3[BONES.length],rest=new Vector3[BONES.length];
  final Quaternion[] restQ=new Quaternion[BONES.length];
  final float[] length=new float[BONES.length],brace=new float[BRACES.length];
- final Matrix4 inv=new Matrix4(),world=new Matrix4(),local=new Matrix4();
- final Vector3 a=new Vector3(),b=new Vector3(),c=new Vector3(),scale=new Vector3(1,1,1);
+ final ObjectIntMap<Node> jointIndices=new ObjectIntMap<>(BONES.length);
+ final Matrix4 inv=new Matrix4(),world=new Matrix4(),local=new Matrix4(),parentInverse=new Matrix4();
+ final Vector3 a=new Vector3(),b=new Vector3(),scale=new Vector3(1,1,1);
  final Quaternion delta=new Quaternion(),q=new Quaternion();
  final float modelScale;
  StreetRagdoll(StreetAssets.Actor actor,float vx,float vy,float vz,float spin){
@@ -21,8 +23,9 @@ final class StreetRagdoll {
   Quaternion root=actor.model.transform.getRotation(new Quaternion(),true);
   for(int i=0;i<BONES.length;i++){
    Node n=actor.model.getNode(BONES[i],true);
-   p[i]=actor.joint(BONES[i]).mul(actor.model.transform);rest[i]=p[i].cpy();
-   restQ[i]=n==null?new Quaternion():root.cpy().mul(n.globalTransform.getRotation(new Quaternion(),true));
+   p[i]=new Vector3();restQ[i]=new Quaternion();
+   if(n!=null){jointIndices.put(n,i);n.globalTransform.getTranslation(p[i]);restQ[i].set(root).mul(n.globalTransform.getRotation(q,true));}
+   p[i].mul(actor.model.transform);rest[i]=p[i].cpy();
    float bias=i==0||i==3?0:(i%3-1)*spin*.32f;
    prev[i]=p[i].cpy().sub((vx+bias)/90f,(vy+(i%4)*.13f)/90f,(vz-bias)/90f);
    if(PARENT[i]>=0)length[i]=Math.max(.018f,p[i].dst(p[PARENT[i]]));
@@ -52,16 +55,25 @@ final class StreetRagdoll {
  Vector3 center(){return p[0];}
  Vector3 head(){return p[5];}
  void apply(){
-  for(int i=0;i<BONES.length;i++){
-   Node n=actor.model.getNode(BONES[i],true);if(n==null)continue;int j=CHILD[i];
+  // Resolve parent transforms first, then update the skinning matrices once per pose.
+  for(Node root:actor.model.nodes)applyNode(root);
+  for(Node root:actor.model.nodes)root.calculateBoneTransforms(true);
+ }
+ private void applyNode(Node node){
+  int i=jointIndices.get(node,-1);
+  if(i>=0){
+   int j=CHILD[i];
    if(j>=0){a.set(rest[j]).sub(rest[i]);b.set(p[j]).sub(p[i]);}
    else if(PARENT[i]>=0){a.set(rest[i]).sub(rest[PARENT[i]]);b.set(p[i]).sub(p[PARENT[i]]);}
    else{a.set(Vector3.Y);b.set(Vector3.Y);}
    q.set(restQ[i]);if(a.len2()>1e-8f&&b.len2()>1e-8f){delta.setFromCross(a.nor(),b.nor());q.mulLeft(delta);}
    world.set(p[i],q,scale.set(modelScale,modelScale,modelScale));
    local.set(inv).mul(world);
-   if(n.getParent()!=null)local.mulLeft(new Matrix4(n.getParent().globalTransform).inv());
-   n.localTransform.set(local);n.isAnimated=true;actor.model.calculateTransforms();
+   if(node.getParent()!=null&&node.inheritTransform)local.mulLeft(parentInverse.set(node.getParent().globalTransform).inv());
+   node.localTransform.set(local);node.isAnimated=true;
   }
+  node.calculateLocalTransform();
+  node.calculateWorldTransform();
+  for(int child=0;child<node.getChildCount();child++)applyNode(node.getChild(child));
  }
 }

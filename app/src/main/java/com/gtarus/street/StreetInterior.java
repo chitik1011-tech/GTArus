@@ -13,7 +13,7 @@ final class StreetInterior {
  final Array<StreetAssets.Actor> residents=new Array<>();
  final Vector3 outside=new Vector3();
  float outsideYaw,outsidePitch;
- boolean inside;
+ boolean inside,furnished,hasSofa,hasTable;
  StreetMap.Building building;
  StreetInterior(StreetGame game){g=game;
   box("b7a486",0,-.09f,0,8.2f,.18f,7.2f);
@@ -30,11 +30,13 @@ final class StreetInterior {
   box("8b6a48",3.92f,.08f,0,.12f,.16f,7);
   box("9faeb4",-2.1f,1.75f,3.45f,1.65f,.92f,.03f);
   box("f6f1dc",0,.009f,1.0f,2.3f,.018f,2.6f);
-  furnish(g.assets.sofa,-2.35f,0,1.95f,90);
-  furnish(g.assets.table,-.9f,0,1.2f,0);
+
  }
  void box(String color,float x,float y,float z,float w,float h,float d){g.part(room,"box",color,x,y,z,w,h,d);}
- void furnish(StreetAssets.Asset a,float x,float y,float z,float heading){if(a==null)return;ModelInstance m=a.instance();a.place(m,x,y,z,heading,0,0);room.add(m);}
+ boolean furnish(StreetAssets.OptionalModel key,float x,float y,float z,float heading){
+  StreetAssets.Asset asset=g.assets.optional(key);if(asset==null)return false;
+  ModelInstance model=asset.instance();asset.place(model,x,y,z,heading,0,0);room.add(model);return true;
+ }
  StreetMap.Building nearby(){
   if(g.city==null)return null;
   float best=2.2f*2.2f;StreetMap.Building hit=null;int cx=StreetMap.cell(g.pos.x),cz=StreetMap.cell(g.pos.z);
@@ -47,6 +49,11 @@ final class StreetInterior {
   if(inside){leave();return;}
   if(g.mounted!=null||g.fallTime>0||!g.grounded){g.say("Enter on foot");return;}
   StreetMap.Building b=nearby();if(b==null){g.say("Stand near a house wall");return;}
+  if(!furnished){
+   hasSofa=furnish(StreetAssets.OptionalModel.SOFA,-2.35f,0,1.95f,90);
+   hasTable=furnish(StreetAssets.OptionalModel.TABLE,-.9f,0,1.2f,0);
+   furnished=true;
+  }
   building=b;g.puffs.clear();outside.set(g.pos);outsideYaw=g.yaw;outsidePitch=g.pitch;inside=true;
   residents.clear();Random r=new Random(Float.floatToIntBits(b.minX)*31L+Float.floatToIntBits(b.minZ));
   int count=1+r.nextInt(3);for(int i=0;i<count;i++){StreetAssets.Actor a=g.assets.new Actor(r.nextBoolean()?g.assets.human:g.assets.woman);a.tint(.22f+r.nextFloat()*.62f,.22f+r.nextFloat()*.52f,.25f+r.nextFloat()*.48f);if(r.nextBoolean())a.skinTone(.60f+r.nextFloat()*.4f);if(r.nextInt(5)==0)a.older();residents.add(a);}
@@ -54,8 +61,8 @@ final class StreetInterior {
  }
  void leave(){if(!inside)return;inside=false;g.puffs.clear();g.pos.set(outside);g.yaw=g.facing=outsideYaw;g.pitch=outsidePitch;g.moveX=g.moveZ=0;g.playerRag=null;g.fallTime=0;g.grounded=true;g.airY=g.airV=0;g.avatar.resetAfterRagdoll();g.cameraSnap=true;g.clearInput();residents.clear();g.say("Outside");Gdx.app.log("GTArus","HOUSE_EXIT");}
  boolean blocked(float x,float z,float radius){if(Math.abs(x)>3.96f-radius||Math.abs(z)>3.45f-radius)return true;
-  if(g.assets.sofa!=null&&Math.abs(x+2.35f)<.60f+radius&&Math.abs(z-1.95f)<1.17f+radius)return true;
-  if(g.assets.table!=null&&Math.abs(x+.9f)<.64f+radius&&Math.abs(z-1.2f)<.38f+radius)return true;
+  if(hasSofa&&Math.abs(x+2.35f)<.60f+radius&&Math.abs(z-1.95f)<1.17f+radius)return true;
+  if(hasTable&&Math.abs(x+.9f)<.64f+radius&&Math.abs(z-1.2f)<.38f+radius)return true;
   return false;
  }
  void draw(){

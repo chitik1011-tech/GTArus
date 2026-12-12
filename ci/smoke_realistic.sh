@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+bash ci/smoke_city.sh
+package=com.gtarus.street.city
+trap 'adb logcat -d > startup-log.txt || true' EXIT
+
+adb logcat -d -s GTArus:I | grep 'CITY_TILE_READY'
+read -r width height < <(python3 -c 'import struct; print(*struct.unpack(">II",open("scooter.png","rb").read(24)[16:24]))')
+tap(){ adb shell input tap "$(($1*width/960))" "$(($2*height/440))"; }
+game_log(){ adb logcat -d -s GTArus:I; }
+
+tap 490 26
+tap 460 319
+tap 460 216
+sleep 2
+game_log | grep 'QUALITY_PROFILE MEDIUM shadow=512'
+tap 460 216
+game_log | grep 'QUALITY_PROFILE HIGH shadow=1024'
+tap 460 110
+sleep 5
+adb exec-out screencap -p > graphics-high.png
+tap 490 26
+tap 460 216
+game_log | grep 'QUALITY_PROFILE ULTRA shadow=2048'
+tap 460 216
+game_log | grep 'QUALITY_PROFILE LOW shadow=0'
+tap 460 110
+sleep 5
+adb exec-out screencap -p > graphics-low.png
+adb shell dumpsys meminfo -d "$package" > emulator-meminfo.txt
+
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+adb shell am start -W -n "$package/com.gtarus.street.MainActivity"
+sleep 5
+adb shell pidof "$package"
+if game_log | grep -E 'CITY_TILE_FAILED|CITY_LOAD_FAILED|SHADOW_TARGET_UNAVAILABLE'; then
+  exit 1
+fi
+if adb logcat -b crash -d | grep -q "$package"; then
+  adb logcat -b crash -d
+  exit 1
+fi

@@ -1,0 +1,7 @@
+Asphalt Track by Dimitrios Savva at Poly Haven (CC0 1.0).
+https://polyhaven.com/a/asphalt_track
+https://polyhaven.com/license
+
+The diffuse map was resized, tinted and modified with original crack details.
+The resized tangent-space normal X/Y channels and roughness map share a texture.
+Both textures are ETC1 KTX files with offline mip chains.

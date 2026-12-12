@@ -1,0 +1,11 @@
+Street Lamp 02 by Josh Dean
+https://polyhaven.com/a/street_lamp_02
+Mobile GLB, 1,200 triangles
+
+Concrete Road Barrier 02 by Amal Kumar
+https://polyhaven.com/a/concrete_road_barrier_02
+Mobile GLB, 439 triangles
+
+Both assets released under CC0 1.0.
+https://polyhaven.com/license
+GTArus reduced the triangle counts and resized albedo textures to 256 × 256.

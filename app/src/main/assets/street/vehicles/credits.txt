@@ -1,0 +1,31 @@
+GTArus mobile vehicle models
+============================
+
+CC0 1.0 (public domain) source models
+https://creativecommons.org/publicdomain/zero/1.0/
+
+sedan.glb
+  Sedan Car, Innerscene public domain library
+  https://www.innerscene.com/tools/library
+  https://www.innerscene.com/api/library/sedan-car-42109739/download
+
+saloon.glb, coupe.glb, roadster.glb, suv.glb, compact.glb
+  Cars Bundle by Quaternius, distributed through Poly Pizza.
+  https://poly.pizza/bundle/Cars-Bundle-FE5IWe6OMk
+  https://poly.pizza/m/Cz6yDaUcM9 (saloon)
+  https://poly.pizza/m/1mkmFkAz5v (coupe)
+  https://poly.pizza/m/OyqKvX9xNh (roadster)
+  https://poly.pizza/m/xsMtZhBkxL (SUV)
+  https://poly.pizza/m/unqqkULtRU (compact)
+
+van.glb
+  Truck by Quaternius, distributed through Poly Pizza.
+  https://poly.pizza/m/cXw6oiFtZ8
+
+hatchback.glb
+  Car Hatchback from KayKit City Builder Bits 1.0 by Kay Lousberg.
+  https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0
+
+Conversions use Blender and ci/prepare_vehicles.py. The prepared files preserve
+each source silhouette and add animated wheel pivots, paint and light material
+assignments, real-world dimensions, and a simplified distant mesh.
