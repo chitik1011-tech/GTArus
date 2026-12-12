@@ -50,12 +50,15 @@ def tree(tool):
                 material.pop(key, None)
             material.get("pbrMetallicRoughness", {}).pop("metallicRoughnessTexture", None)
         source.write_text(json.dumps(doc))
-        for target, ratio, max_triangles in (
-            ("district_tree_near", ".10", 12000), ("district_tree_far", ".025", 3500)
+        source_triangles = sum(doc["accessors"][p.get("indices", p["attributes"]["POSITION"])]["count"] // 3
+                               for m in doc["meshes"] for p in m["primitives"])
+        for target, max_triangles in (
+            ("district_tree_near", 12000), ("district_tree_far", 3500)
         ):
+            ratio = min(1.0, max_triangles * .70 / max(1, source_triangles))
             output = PROPS / (target + ".glb")
             subprocess.run([tool, "-i", str(source), "-o", str(output), "-noq",
-                            "-si", ratio, "-se", "0.1", "-km"], check=True)
+                            "-si", str(ratio), "-se", "0.25", "-sa", "-km"], check=True)
             optimize(output, 512 if target.endswith("near") else 256)
             raw = output.read_bytes()
             import struct
