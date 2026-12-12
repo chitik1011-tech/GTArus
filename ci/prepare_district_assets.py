@@ -27,11 +27,22 @@ def checked(record):
     return data
 
 def photo(target, name):
-    record = manifest(name)["diff"]["1k"]["jpg"]
-    with Image.open(io.BytesIO(checked(record))) as image:
-        image.convert("RGB").resize((1024, 1024), Image.Resampling.LANCZOS).save(
-            ROOT / (target + ".jpg"), quality=88)
-    print("DISTRICT_PHOTO_OK", target, name, flush=True)
+    destination = ROOT / (target + ".jpg")
+    try:
+        record = manifest(name)["diff"]["1k"]["jpg"]
+        data = checked(record)
+    except (KeyError, OSError) as exc:
+        # fetch_assets.py already fetched a photographic CC0 map for this surface.
+        # Do not silently substitute synthetic city_*.png files.
+        if not destination.is_file():
+            raise
+        data = destination.read_bytes()
+        print("DISTRICT_PHOTO_EXISTING", target, type(exc).__name__, flush=True)
+    with Image.open(io.BytesIO(data)) as image:
+        image = image.convert("RGB")
+        image.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+        image.save(destination, quality=88)
+    print("DISTRICT_PHOTO_OK", target, flush=True)
 
 def tree(tool):
     entry = manifest("tree_small_02")["gltf"]["1k"]["gltf"]
