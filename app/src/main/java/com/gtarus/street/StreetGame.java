@@ -1138,7 +1138,7 @@ public final class StreetGame extends ApplicationAdapter {
   if(drawModal())return;
   ui.setProjectionMatrix(hud);ui.begin(ShapeRenderer.ShapeType.Filled);
   ui.setColor(.04f,.06f,.08f,.46f);ui.circle(W-325,41,26,32);ui.circle(W-535,41,26,32);
-  if(!cleanHud){panel(15,H-85,170,70);panel(198,H-52,245,38);}
+  if(!cleanHud)panel(185,H-82,270,24);
   float jx=105,jy=98;ui.setColor(.10f,.13f,.16f,.48f);ui.circle(jx,jy,59,48);ui.setColor(.82f,.86f,.89f,.67f);ui.circle(jx+joyX*43,jy+joyY*43,22,32);if(mounted!=null&&mounted.scooter){ui.setColor(.8f,.86f,.9f,.62f);ui.triangle(jx-8,jy-39,jx+8,jy-39,jx,jy-49);}
   for(float y:new float[]{16,82,145,H-60,H-120,H-180})button(y);if(mounted!=null){driveButton(16,gasPointer>=0);driveButton(82,brakePointer>=0);}
   if(minimap)drawMinimap();
@@ -1153,13 +1153,16 @@ public final class StreetGame extends ApplicationAdapter {
   if(interior!=null){ui.setColor(.04f,.06f,.08f,.52f);ui.circle(W-427,107,27,32);}
   if(life!=null)life.shapes();
   ui.end();sprites.setProjectionMatrix(hud);sprites.begin();
-  font.setColor(Color.WHITE);if(!cleanHud){font.draw(sprites,"GTARUS / STREET",26,H-29);
-  font.draw(sprites,mounted==null?"ON FOOT":mounted.scooter?"E-SCOOTER":"CAR",26,H-53);
-  if(mounted==null)font.draw(sprites,Math.round(Vector2.len(moveX,moveZ)*3.6f)+" km/h",26,H-76);
-  
-  font.draw(sprites,noticeTime>0?notice:city!=null?city.name+" / Free roam":objectives[mission],208,H-29);if(city!=null&&!city.name.equals("Novograd")){font.getData().setScale(.65f);font.draw(sprites,"Map: OpenStreetMap contributors / ODbL",208,H-49);font.getData().setScale(1.05f);}
-  
-  }if(cleanHud&&city!=null&&!city.name.equals("Novograd")){font.getData().setScale(.56f);font.draw(sprites,"© OpenStreetMap",14,12);font.getData().setScale(1.05f);}if(wantedLevel>0){font.setColor(Color.valueOf("ffd45c"));font.draw(sprites,"POLICE "+ "*".repeat(wantedLevel),W-330,H-29);font.setColor(Color.WHITE);}font.draw(sprites,"II",489,H-29);font.draw(sprites,"HUD",20,H-27);font.draw(sprites,effectTime>0?"...":"FX",W-346,46);font.draw(sprites,"SPIT",W-558,46);font.draw(sprites,"TALK",W-351,113);if(boostUnlocked)font.draw(sprites,"BOOST",W-453,46);if(mounted!=null&&mounted.scooter)font.draw(sprites,"KICK",W-207,176);if(valera!=null){font.getData().setScale(.67f);font.draw(sprites,valeraStage>=4?"VALERA: COMPLETE":valeraActive?"VALERA: "+valeraTask()+" "+valeraProgress+"/"+valeraGoal():"VALERA: find yellow dot",20,H-185);if(noticeTime>0)font.draw(sprites,notice,20,H-204);font.getData().setScale(1.05f);}
+  font.setColor(Color.WHITE);
+  if(!cleanHud){
+   font.getData().setScale(.71f);
+   String mode=mounted==null?"ON FOOT":mounted.scooter?"SCOOTER":mounted.style.label;
+   String status=noticeTime>0?notice:city!=null?city.name:objectives[mission];
+   font.draw(sprites,mode+"  |  "+status,194,H-65);
+   font.getData().setScale(1.05f);
+  }
+  if(city!=null&&!city.name.equals("Novograd")){font.getData().setScale(.56f);font.draw(sprites,"© OpenStreetMap",14,12);font.getData().setScale(1.05f);}
+  if(wantedLevel>0){font.setColor(Color.valueOf("ffd45c"));font.draw(sprites,"POLICE "+ "*".repeat(wantedLevel),W-330,H-29);font.setColor(Color.WHITE);}font.draw(sprites,"II",489,H-29);font.draw(sprites,"HUD",20,H-27);font.draw(sprites,effectTime>0?"...":"FX",W-346,46);font.draw(sprites,"SPIT",W-558,46);font.draw(sprites,"TALK",W-351,113);if(boostUnlocked)font.draw(sprites,"BOOST",W-453,46);if(mounted!=null&&mounted.scooter)font.draw(sprites,"KICK",W-207,176);if(valera!=null){font.getData().setScale(.67f);font.draw(sprites,valeraStage>=4?"VALERA: COMPLETE":valeraActive?"VALERA: "+valeraTask()+" "+valeraProgress+"/"+valeraGoal():"VALERA: find yellow dot",20,H-185);if(noticeTime>0)font.draw(sprites,notice,20,H-204);font.getData().setScale(1.05f);}
   font.draw(sprites,mounted==null?"RIDE":"EXIT",W-100,47);
   font.draw(sprites,"JUMP",W-85,113);
   font.draw(sprites,mounted==null?(extras==null?"FIST":extras.weaponName()):new String[]{"HOP","WHIP","180"}[nextTrick],W-105,176);

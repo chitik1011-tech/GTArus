@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Keep bottom-row touch controls clear of the emulator's launcher gestures.
+adb shell cmd overlay enable-exclusive --user 0 --category com.android.internal.systemui.navbar.threebutton
+adb shell settings put secure immersive_mode_confirmations confirmed
 bash ci/smoke_city.sh
 package=com.gtarus.street.city
 trap 'adb logcat -d > startup-log.txt || true' EXIT
