@@ -116,11 +116,11 @@ final class StreetMap {
  static boolean circleIntersectsPolygon(float[] p,float x,float z,float radius){boolean inside=false;float r2=radius*radius;for(int i=0,j=p.length-2;i<p.length;j=i,i+=2){float ax=p[j],az=p[j+1],bx=p[i],bz=p[i+1];if((az>z)!=(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)inside=!inside;float dx=bx-ax,dz=bz-az,den=dx*dx+dz*dz;if(den>0){float t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/den));float qx=ax+dx*t-x,qz=az+dz*t-z;if(qx*qx+qz*qz<=r2)return true;}}return inside;}
  boolean inArea(HashMap<Long,Array<float[]>> map,float x,float z){Array<float[]> pp=map.get(key(cell(x),cell(z)));if(pp==null)return false;for(int n=0;n<pp.size;n++)if(circleIntersectsPolygon(pp.get(n),x,z,0))return true;return false;}
  void tile(StreetGame g,int ix,int iz){
-  float x=ix*STEP,z=iz*STEP;g.box("687b58",x+24,-.24f,z+24,48,.4f,48);for(int a=0;a<6;a++)for(int b=0;b<6;b++){float tx=x+4+a*8,tz=z+4+b*8;if(inWater(tx,tz))g.box("476d82",tx,-.027f,tz,8,.05f,8);else if(!inGreen(tx,tz)&&!blocked(tx,tz,1)&&onCarriageway(tx,tz,3.8f))g.box("90989a",tx,-.032f,tz,8,.035f,8);}for(int a=0;a<4;a++)for(int b=0;b<4;b++){float tx=x+6+a*12,tz=z+6+b*12;if(inGreen(tx,tz)&&!blocked(tx,tz,1.8f)&&!onCarriageway(tx,tz,2)&&g.rng.nextFloat()<.56f)g.tree(tx,tz,false);}
+  float x=ix*STEP,z=iz*STEP;g.scenery.surface("687b58",x+24,-.04f,z+24,48,48,0);for(int a=0;a<6;a++)for(int b=0;b<6;b++){float tx=x+4+a*8,tz=z+4+b*8;if(inWater(tx,tz))g.scenery.surface("476d82",tx,-.002f,tz,8,8,0);else if(!inGreen(tx,tz)&&!blocked(tx,tz,1)&&onCarriageway(tx,tz,3.8f))g.scenery.surface("90989a",tx,-.014f,tz,8,8,0);}for(int a=0;a<4;a++)for(int b=0;b<4;b++){float tx=x+6+a*12,tz=z+6+b*12;if(inGreen(tx,tz)&&!blocked(tx,tz,1.8f)&&!onCarriageway(tx,tz,2)&&g.rng.nextFloat()<.56f)g.tree(tx,tz,false);}
   Array<Road> rr=roadTiles.get(key(ix,iz));if(rr!=null)for(int i=0;i<rr.size;i++){Road r=rr.get(i);float cx=(r.x+r.u)/2,cz=(r.z+r.v)/2,h=r.heading();
-   g.roadStrip(r.drive?(r.surface.equals("unpaved")||r.surface.equals("dirt")||r.surface.equals("ground")?"897961":"373d43"):"a4a4a0",cx,.025f,cz,r.w,r.len+.25f,h);if(r.drive&&inWater(cx,cz))g.mapBridge(r);
+   g.scenery.surface(r.drive?(r.surface.equals("unpaved")||r.surface.equals("dirt")||r.surface.equals("ground")?"897961":"373d43"):"a4a4a0",cx,r.drive?.070f:.052f,cz,r.w,r.len+.25f,h);if(r.drive&&inWater(cx,cz))g.mapBridge(r);
    if(r.drive){
-    g.roadStrip("a4a4a0",cx,.007f,cz,r.w+1.8f,r.len+.3f,h);
+    g.scenery.surface("a4a4a0",cx,.051f,cz,r.w+3.8f,r.len+.3f,h);
     if(r.w>=5){for(int side=-1;side<=1;side+=2){float t=r.len*.5f,offset=side*(r.w/2+.18f);g.roadStrip("d2cfc3",r.px(t,offset),.075f,r.pz(t,offset),.16f,r.len+.12f,h);}}
     if(r.w>=7.4f&&!r.kind.equals("service"))for(float t=2;t<r.len-1;t+=6)g.roadStrip("e9dbc1",r.px(t,0),.095f,r.pz(t,0),.10f,Math.min(2.6f,r.len-t),h);
     if(r.w>=7&&r.len>12&&junctions.get(point(r.u,r.v))!=null&&junctions.get(point(r.u,r.v)).size>=3){

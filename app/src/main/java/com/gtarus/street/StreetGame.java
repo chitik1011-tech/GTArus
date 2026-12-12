@@ -33,7 +33,8 @@ public final class StreetGame extends ApplicationAdapter {
  final Array<float[]> solid=new Array<>();
  final LinkedHashMap<Long,CityTile> tiles=new LinkedHashMap<>();
  int tileX=Integer.MIN_VALUE,tileZ=Integer.MIN_VALUE;
- static final class CityTile { ModelCache mesh; Array<float[]> collision=new Array<>(); }
+ static final class CityTile { ModelCache mesh; Array<float[]> collision=new Array<>(); Array<StreetScenery.Grass> grass=new Array<>(); }
+ final StreetScenery scenery=new StreetScenery();
  StreetExtras extras; StreetLife life; StreetInterior interior; StreetMap city; final Vector3 spawnPos=new Vector3(3,0,9); float spawnYaw;
  ModelBuilder mapBuilder; MeshPartBuilder wallsPart,roofPart,trimPart; final Array<StreetMap.Building> tileBuildings=new Array<>(); Texture facade; final Texture[] facadeTextures=new Texture[4]; final String[] facadeNames={"daytime_residential","facade_stone","facade_glass","house_front"};
  StreetRagdoll playerRag; float beerTime,beerGesture,drunk,punchTime,partyTime,effectGesture,effectTime,aiClock,smokeDizzy,kickTime,boostTime,stumbleCooldown; int kickSide=1; boolean kickHit; boolean minimap=true; StreetAssets.Actor valera; float valeraX,valeraZ; int valeraStage=0,valeraProgress=0; boolean valeraActive=false,boostUnlocked=false; final Array<Vector2> missionTokens=new Array<>(); final Array<Vehicle> deliveryScooters=new Array<>(); ModelInstance valeraMarker,tokenMarker,boostProp; final Array<ModelInstance> tokenModels=new Array<>(); boolean cameraSnap=true; final Vector3 propViewTarget=new Vector3(); boolean cleanHud=true; int punchHand; boolean punchHit; ModelInstance beerBody,beerNeck,beerLabel,beerCap;
@@ -180,7 +181,8 @@ public final class StreetGame extends ApplicationAdapter {
  }
  Texture surface(String hex){
   Texture t=groundTextures.get(hex);if(t!=null)return t;
-  String filename=hex.equals("373d43")?"asphalt":hex.equals("a4a4a0")?"pavement":hex.equals("687b58")?"grass":hex.equals("90989a")?"concrete":hex.equals("brick")?"brick":null;
+  String filename=hex.equals("373d43")?"asphalt":hex.equals("a4a4a0")?"pavement":hex.equals("687b58")?"grass":hex.equals("90989a")?"concrete":hex.equals("brick")?"brick":hex.equals("897961")?"concrete":hex.equals("476d82")?"asphalt":null;
+  if(filename!=null&&Gdx.files.internal("street/city_"+filename+".png").exists()){t=new Texture(Gdx.files.internal("street/city_"+filename+".png"),true);t.setFilter(Texture.TextureFilter.MipMapLinearLinear,Texture.TextureFilter.Linear);t.setWrap(Texture.TextureWrap.Repeat,Texture.TextureWrap.Repeat);textures.add(t);groundTextures.put(hex,t);return t;}
   if(filename!=null&&Gdx.files.internal("street/"+filename+".jpg").exists()){t=new Texture(Gdx.files.internal("street/"+filename+".jpg"),true);t.setFilter(Texture.TextureFilter.MipMapLinearLinear,Texture.TextureFilter.Linear);t.setWrap(Texture.TextureWrap.Repeat,Texture.TextureWrap.Repeat);textures.add(t);groundTextures.put(hex,t);return t;}
   Pixmap p=new Pixmap(128,128,Pixmap.Format.RGBA8888);
   Random noise=new Random(hex.hashCode());
@@ -253,7 +255,7 @@ public final class StreetGame extends ApplicationAdapter {
  }
  void generateTile(int i,int j){
   rng.setSeed(104L+i*73856093L+j*19349663L);
-  if(city!=null){startMapGeometry();city.tile(this,i,j);finishMapGeometry();Model source=mapBuilder.end();if(source.meshes.size>0)pieces.add(new ModelInstance(source));CityTile tile=new CityTile();tile.mesh=new ModelCache();tile.mesh.begin();for(ModelInstance a:pieces)tile.mesh.add(a);tile.mesh.end();pieces.clear();source.dispose();tiles.put(tileKey(i,j),tile);return;}
+  if(city!=null){startMapGeometry();scenery.begin();city.tile(this,i,j);scenery.decorate(this,city,i,j);scenery.emitSurfaces(this);finishMapGeometry();Model source=mapBuilder.end();if(source.meshes.size>0)pieces.add(new ModelInstance(source));CityTile tile=new CityTile();tile.grass.addAll(scenery.moving);tile.mesh=new ModelCache();tile.mesh.begin();for(ModelInstance a:pieces)tile.mesh.add(a);tile.mesh.end();pieces.clear();source.dispose();tiles.put(tileKey(i,j),tile);return;}
   int firstSolid=solid.size;float x=i*STEP,z=j*STEP,cx=x+24,cz=z+24;
   box("687b58",cx,-.24f,cz,48,.4f,48);
   box("373d43",x,-.015f,cz,10,.12f,48);box("373d43",cx,-.01f,z,48,.12f,10);
@@ -680,15 +682,15 @@ public final class StreetGame extends ApplicationAdapter {
  @Override public void render(){
   float dt=Math.min(.10f,Gdx.graphics.getDeltaTime());frameDt=dt;float left=dt;while(left>0){float step=Math.min(left,1f/90f);update(step);left-=step;}camera(dt);streamCity();
   Gdx.gl.glViewport(0,0,Gdx.graphics.getBackBufferWidth(),Gdx.graphics.getBackBufferHeight());
-  float light=indoors()?.35f:night?.22f:1.10f;
+  float light=indoors()?.35f:night?.22f:.94f;
   sky.set(night?.07f:.53f,night?.12f:.73f,night?.22f:.91f,1);
   sunlight.color.set(light,light*.95f,night?.42f:light*.85f,1);
-  ((ColorAttribute)env.get(ColorAttribute.AmbientLight)).color.set(indoors()?.79f:night?.20f:.51f,indoors()?.74f:night?.25f:.55f,indoors()?.66f:night?.36f:.59f,1);
+  ((ColorAttribute)env.get(ColorAttribute.AmbientLight)).color.set(indoors()?.79f:night?.20f:.39f,indoors()?.74f:night?.25f:.43f,indoors()?.66f:night?.36f:.49f,1);
   ((ColorAttribute)env.get(ColorAttribute.Fog)).color.set(sky);
   cam.far=highQuality?300:155;cam.update();
   opaque.clear();casters.clear();if(indoors()){interior.draw();}else{
   if(extras!=null)extras.draw();
-  for(Map.Entry<Long,CityTile> e:tiles.entrySet()){int tx=(int)(e.getKey()>>32),tz=(int)(long)e.getKey();if(Vector2.dst2(pos.x,pos.z,tx*STEP+24,tz*STEP+24)<(highQuality?285*285:155*155)){opaque.add(e.getValue().mesh);if(Vector2.dst2(pos.x,pos.z,tx*STEP+24,tz*STEP+24)<78*78)casters.add(e.getValue().mesh);}}
+  for(Map.Entry<Long,CityTile> e:tiles.entrySet()){int tx=(int)(e.getKey()>>32),tz=(int)(long)e.getKey();if(Vector2.dst2(pos.x,pos.z,tx*STEP+24,tz*STEP+24)<(highQuality?285*285:155*155)){opaque.add(e.getValue().mesh);scenery.draw(this,e.getValue().grass);if(Vector2.dst2(pos.x,pos.z,tx*STEP+24,tz*STEP+24)<78*78)casters.add(e.getValue().mesh);}}
   if(city==null){marker.transform.setToTranslation(missionX,.16f,missionZ).scale(3,.14f,3);opaque.add(marker);}if(valera!=null&&distance(valeraX,valeraZ)<100*100){valera.pose("idle",paused?0:frameDt,false);valera.asset.place(valera.model,valeraX,0,valeraZ,MathUtils.atan2(pos.x-valeraX,pos.z-valeraZ)*MathUtils.radiansToDegrees,5,0);valera.model.transform.scale(.96f,.96f,.96f);opaque.add(valera.model);casters.add(valera.model);valeraMarker.transform.setToTranslation(valeraX,2.08f+MathUtils.sin(elapsed*2)*.08f,valeraZ).scale(.30f,.15f,.30f);opaque.add(valeraMarker);}
   for(int ti=0;ti<missionTokens.size;ti++){Vector2 token=missionTokens.get(ti);if(distance(token.x,token.y)>=60*60)continue;ModelInstance m=tokenModels.get(ti);m.transform.setToTranslation(token.x,.4f+MathUtils.sin(elapsed*2)*.08f,token.y).scale(.32f,.32f,.32f);opaque.add(m);}
   for(Vehicle v:vehicles)if(Vector2.dst2(pos.x,pos.z,v.x,v.z)<130*130 && !(first&&v==mounted&&!v.scooter))
