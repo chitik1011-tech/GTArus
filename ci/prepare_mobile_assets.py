@@ -95,6 +95,34 @@ def material_textures(document, binary, limit):
     return updated
 
 
+def make_animation_loader_compatible(document, binary):
+    # gltfpack writes normalized shorts for rotations even with -noq.
+    # gdx-gltf 2.2.1 reads all animation data as 32-bit floats.
+    result = bytearray(binary)
+    for index in {
+        sampler["output"]
+        for animation in document.get("animations", [])
+        for sampler in animation["samplers"]
+    }:
+        accessor = document["accessors"][index]
+        if accessor["componentType"] == 5126:
+            continue
+        if accessor["componentType"] != 5122 or not accessor.get("normalized") or accessor["type"] != "VEC4":
+            raise ValueError(f"Unexpected animation output format: {accessor}")
+        view = document["bufferViews"][accessor["bufferView"]]
+        start = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
+        stride = view.get("byteStride", 8)
+        offset = len(result)
+        for key in range(accessor["count"]):
+            quaternion = struct.unpack_from("<4h", binary, start + key * stride)
+            result.extend(struct.pack("<4f", *(max(-1.0, value / 32767.0) for value in quaternion)))
+        accessor.update(bufferView=len(document["bufferViews"]), componentType=5126)
+        for field in ("byteOffset", "normalized", "min", "max"):
+            accessor.pop(field, None)
+        document["bufferViews"].append({"buffer": 0, "byteOffset": offset, "byteLength": len(result) - offset})
+    return result
+
+
 def triangle_count(document):
     return sum(
         document["accessors"][primitive["indices"]]["count"] // 3
@@ -117,11 +145,13 @@ def optimize(tool, name, ratio, limit, temp):
         [tool, "-i", str(reduced), "-o", str(packed), "-noq", "-si", str(ratio), "-se", "0.025", *args],
         check=True,
     )
-    optimized, _ = read_glb(packed)
+    optimized, optimized_binary = read_glb(packed)
     if name != "scooter":
         final_nodes = {node["name"] for node in optimized["nodes"] if "name" in node}
         if original_nodes - final_nodes or len(document["animations"]) != len(optimized["animations"]):
             raise RuntimeError(f"{name}: optimizer changed actor rig or animation clips")
+        optimized_binary = make_animation_loader_compatible(optimized, optimized_binary)
+        write_glb(packed, optimized, optimized_binary)
     before, after = triangle_count(document), triangle_count(optimized)
     if not 0 < after < before:
         raise RuntimeError(f"{name}: mesh simplification had no effect")
