@@ -23,7 +23,11 @@ jobs:
           python-version: '3.12'
       - name: Install Android SDK and asset tools
         run: |
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          sdkmanager_bin="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager_bin" ]; then
+            sdkmanager_bin=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)
+          fi
+          "$sdkmanager_bin" 'platforms;android-35' 'build-tools;35.0.0'
           python3 -m pip install Pillow==11.3.0
           curl -fsSL --retry 3 https://github.com/zeux/meshoptimizer/releases/download/v0.25/gltfpack-ubuntu.zip -o "$RUNNER_TEMP/gltfpack.zip"
           echo "78fe884c216cf14434b11d932940891e891b9fa021082e4eeb6460e633d90d12  $RUNNER_TEMP/gltfpack.zip" | sha256sum --check
