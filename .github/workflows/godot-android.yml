@@ -35,7 +35,8 @@ jobs:
           set +o pipefail
           yes | "$MANAGER" --sdk_root="$SDK" --licenses > /dev/null
           set -o pipefail
-          "$MANAGER" --sdk_root="$SDK" --install 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+          # Godot 4.4 validates the SDK packages listed in its Android export guide.
+          "$MANAGER" --sdk_root="$SDK" --install 'platform-tools' 'platforms;android-34' 'build-tools;34.0.0' 'cmdline-tools;latest' 'cmake;3.10.2.4988404' 'ndk;23.2.8568313' 'platforms;android-35' 'build-tools;35.0.0'
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
       - name: Install Godot and matching export templates
