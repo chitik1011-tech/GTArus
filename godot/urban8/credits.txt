@@ -1,0 +1,30 @@
+Vinish.dev, CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+Blender conversions for GTArus: adjusted paints and glass, removed plot furniture, simplified geometry, LOD materials and textures, matched existing body dimensions.
+
+saloon: "Super Saloon" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/sports-cars/super-saloon.glb
+Source SHA-256: 9ee69983e65069f5b413ace6c97afedc78fef66ff32a3670ca20eb2fcf3d7ddd
+
+suv: "EV Crossover" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/electric-cars-and-chargers/ev-crossover.glb
+Source SHA-256: cd30ea0c17df9647c5daa8946fe065ef193c8023f2b190c25aebf928b3e20fe1
+
+compact: "Rally Hatchback" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/sports-cars/rally-hatchback.glb
+Source SHA-256: ddb27d70ab4393599ff569004423190201f36e7238552122dc2e349b95170dcc
+
+muscle: "Classic V8 Fastback" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/sports-cars/classic-v8-fastback.glb
+Source SHA-256: e995f8a837d2c3c87d280274940d4e9bd59c31a815cb1f46adc0cc19191c1508
+
+terrace: "Balcony Apartment Building" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/apartment-buildings/balcony-apartment-building.glb
+Source SHA-256: c7b88d7a762ce17b062a68e137aa7fdaebf3e081b1f57f78b954fbcb460ec9b5
+
+loft: "Modern Apartment Building" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/apartment-buildings/modern-apartment-building.glb
+Source SHA-256: 5ebb46b5a017c825818cc8bac9ff70050369000678f8c21f6c3ebeed1ce43e70
+
+office: "Brick Office Block" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/office-buildings/brick-office-block.glb
+Source SHA-256: cace2dd9873f837367fcb800d8f61cd1880c1459a77e1fd84c1d9ad35573cefe

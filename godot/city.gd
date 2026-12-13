@@ -331,8 +331,10 @@ func _surface(center: Vector3, size: Vector2, mat: StandardMaterial3D, angle: fl
 
 func _get_scene(name: String) -> PackedScene:
 	var path := ROOT + "models/" + name + ".glb"
-	if name.begins_with("street7/"):
+	if name.begins_with("street7/") or name.begins_with("urban8/"):
 		path="res://"+name+".glb"
+	elif name.trim_suffix("_hero") in ["saloon", "suv", "compact", "muscle"]:
+		path="res://urban8/"+name+".glb"
 	if not model_cache.has(name):
 		model_cache[name] = load(path) as PackedScene if ResourceLoader.exists(path) else null
 	return model_cache[name]
@@ -561,6 +563,13 @@ func _building(b: Dictionary, index: int) -> void:
 		imported_name="walkup_building"
 	if height>7 and b.has("shop") and _get_scene("corner_building")!=null:
 		imported_name="corner_building"
+	if height>=12 and not b.has("shop"):
+		if kind=="panel" and index%2==1:
+			imported_name="urban8/terrace"
+		elif kind=="residential" and index%2==0:
+			imported_name="urban8/loft"
+		elif kind=="stalinka" and index%3==1:
+			imported_name="urban8/office"
 	if height>7:
 		if b.has("shop"):
 			_shopfront(b,c,size)
