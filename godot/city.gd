@@ -189,14 +189,13 @@ func _box(center: Vector3, dimensions: Vector3, mat: Material, angle: float = 0.
 		_solid(center, dimensions, angle)
 
 func _surface(center: Vector3, size: Vector2, mat: StandardMaterial3D, angle: float, tile_m: float) -> void:
-	# Cache road meshes and UV-scaled materials by physical dimensions; batch each chunk.
-	var dimensions := Vector2(snappedf(size.x,0.01),snappedf(size.y,0.01))
-	var key := "%s:%s:%s" % [mat.get_instance_id(),dimensions,tile_m]
-	if not surface_meshes.has(dimensions):
+	# All dimensions share one unit mesh; world-space UV preserves texel density.
+	var key := "%s:%s" % [mat.get_instance_id(),tile_m]
+	if not surface_meshes.has("unit"):
 		var mesh := QuadMesh.new()
-		mesh.size = dimensions
+		mesh.size = Vector2.ONE
 		mesh.orientation = PlaneMesh.FACE_Y
-		surface_meshes[dimensions] = mesh
+		surface_meshes["unit"] = mesh
 	if not surface_materials.has(key):
 		var copy := mat.duplicate() as StandardMaterial3D
 		copy.uv1_triplanar=true
@@ -205,7 +204,8 @@ func _surface(center: Vector3, size: Vector2, mat: StandardMaterial3D, angle: fl
 		surface_materials[key] = copy
 		if mat == materials.get("asphalt"):
 			road_materials.append(copy)
-	_instance(surface_meshes[dimensions],surface_materials[key],Transform3D(Basis(Vector3.UP,angle),center),"ground")
+	var basis := Basis(Vector3.UP,angle)*Basis.from_scale(Vector3(size.x,1.0,size.y))
+	_instance(surface_meshes["unit"],surface_materials[key],Transform3D(basis,center),"ground")
 
 func _get_scene(name: String) -> PackedScene:
 	var path := ROOT + "models/" + name + ".glb"
@@ -603,7 +603,7 @@ func _build_district() -> void:
 		var angle := float(p["angle"])
 		var name := str(p["name"])
 		if name=="tree":
-			if not _prop("hero_tree",pos,h,angle,48.0):
+			if not _prop("boulevard_tree",pos,h,angle,48.0) and not _prop("hero_tree",pos,h,angle,48.0):
 				_prop("district_tree_near",pos,h,angle,48.0)
 			_prop("district_tree_far",pos,h,angle,140.0,48.0)
 			for i in range(5):
@@ -638,7 +638,7 @@ func _build_district() -> void:
 			var basis:=Basis.looking_at(axis,Vector3.UP)*Basis(Vector3.RIGHT,PI/2)
 			_instance(cable,cable_mat,Transform3D(basis,(a+b)*0.5),"wires",65.0)
 	_make_puddles()
-	_spawn_car("sedan",Vector3(-4.4,0.03,13.3),PI)
+	_spawn_car("sedan",Vector3(-4.4,0.03,6.5),PI)
 	_spawn_car("scooter",Vector3(-2.2,0.03,7),0)
 	for side in [-1,1]:
 		_solid(Vector3(side*152,2,0),Vector3(1,5,306))
@@ -684,7 +684,7 @@ func apply_quality(level: int, save: bool = true) -> void:
 	sun.shadow_enabled=quality>0
 	sun.directional_shadow_max_distance=[30.0,55.0,85.0,115.0][quality]
 	camera.far=[125.0,165.0,210.0,260.0][quality]
-	sky.sky=hdr_sky if hdr_sky!=null and quality>=2 else day_sky
+	sky.sky=day_sky
 	Engine.max_fps=60
 	for node in get_children():
 		if node is MultiMeshInstance3D and node.has_meta("base_end"):
@@ -821,11 +821,13 @@ func _place_traffic(data: Dictionary) -> void:
 func _tick_city_life(delta: float) -> void:
 	# Bounded ambient simulation: distant actors are hidden and their animations paused.
 	var observer := vehicle.position if active else player.position
+	var parked_reach: float = [32.0,48.0,65.0,90.0][quality]
+	var traffic_reach: float = [45.0,60.0,85.0,110.0][quality]
 	for candidate in parked:
-		candidate.visible=candidate==vehicle or candidate.position.distance_squared_to(observer)<95.0*95.0
+		candidate.visible=candidate==vehicle or candidate.position.distance_squared_to(observer)<parked_reach*parked_reach
 	for data: Dictionary in moving_cars:
 		var car: Node3D = data["node"]
-		car.visible=car.position.distance_squared_to(observer)<140.0*140.0
+		car.visible=car.position.distance_squared_to(observer)<traffic_reach*traffic_reach
 		var edge: Dictionary = data["edge"]
 		var a: Vector2 = edge["from"]
 		var b: Vector2 = edge["to"]
@@ -1058,10 +1060,10 @@ func _update_camera(weight: float) -> void:
 			var speed:=absf(vehicle_speed)
 			var angle:=vehicle_heading+camera_orbit
 			var back:=Vector3(-sin(angle),0,-cos(angle))
-			var distance:=4.05+clampf(speed/25.0,0,1)*1.15
+			var distance:=5.10+clampf(speed/25.0,0,1)*1.15
 			target=vehicle.position+f*1.25+Vector3.UP*0.92
-			desired=vehicle.position+back*distance+Vector3.UP*(1.85+camera_pitch*distance)
-		camera.fov=lerpf(camera.fov,74.0 if first_person else 64.0+clampf(absf(vehicle_speed)/25,0,1)*8.0,weight)
+			desired=vehicle.position+back*distance+Vector3.UP*(2.05+camera_pitch*distance)
+		camera.fov=lerpf(camera.fov,74.0 if first_person else 68.0+clampf(absf(vehicle_speed)/25,0,1)*8.0,weight)
 	else:
 		var forward:=Vector3(-sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch))
 		if first_person:

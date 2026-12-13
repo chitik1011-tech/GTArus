@@ -148,6 +148,7 @@ def main():
         ("grass_medium_01","grass_clump",.05),
         ("fire_hydrant","hydrant",.50),
         ("tree_small_02","hero_tree",.19),
+        ("jacaranda_tree","boulevard_tree",.12),
         ("modular_chainlink_fence","chain_fence",.35),
     ]:
         try:
@@ -195,7 +196,9 @@ def main():
                 products=[]
                 for suffix,ratio,limit in [("_hero",.48,1024),("",.095,512)]:
                     result=work/(target+suffix+".glb")
-                    subprocess.run([args.gltfpack,"-i",str(normalized),"-o",str(result),"-noq","-si",str(ratio),"-se","0.1","-sa","-kn","-km"],check=True)
+                    # Preserve separate wheel nodes only on the driven car. Allow traffic nodes to merge.
+                    flags=["-kn"] if suffix else []
+                    subprocess.run([args.gltfpack,"-i",str(normalized),"-o",str(result),"-noq","-si",str(ratio),"-se","0.1","-sa","-km"]+flags,check=True)
                     optimize(result,limit)
                     glb=result.read_bytes()
                     doc=json.loads(glb[20:20+struct.unpack_from("<I",glb,12)[0]])
