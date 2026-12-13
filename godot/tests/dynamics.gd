@@ -48,6 +48,35 @@ func run() -> void:
 	d.step(1.0/120, Vector2.ZERO, false, true)
 	var sliding := d.tires[2].force.normalized()
 	check(sliding.is_equal_approx(-Vector2(3,12).normalized()),"Locked wheel opposes sliding direction")
+	d.step(1.0/120, Vector2.ZERO, false, false)
+	check(d.tires[2].angular_speed>0 and d.tires[2].angular_speed<d.tires[0].angular_speed*0.5,"Rear wheels spin up progressively after lock")
+	for i in 15:
+		d.step(1.0/120, Vector2.ZERO, false, false)
+	check(absf(d.tires[2].slip_ratio)<0.01,"Rear grip recovers after release")
+	d = Dynamics.new("sedan", [], [])
+	d.velocity.z = 12.0
+	d.step(1.0/120, Vector2.ZERO, true, true)
+	for i in 16:
+		d.step(1.0/120, Vector2.ZERO, true, false)
+	check(d.tires[2].slip_ratio < -0.1,"Wet tires still sliding after dry release time")
+	for i in 16:
+		d.step(1.0/120, Vector2.ZERO, true, false)
+	check(absf(d.tires[2].slip_ratio)<0.01,"Wet grip recovers after release")
+	d = Dynamics.new("sedan", [], [])
+	d.velocity.z = 18.0
+	d.step(1.0/60, Vector2.ZERO, false, false)
+	# The city clips velocity on a wall hit between simulation steps.
+	d.velocity = Vector3.ZERO
+	d.step(1.0/60, Vector2.ZERO, false, false)
+	check(d.pitch>0.001 and d.tires[0].load>d.tires[2].load,"Impact compresses front axle")
+	check(d.distance==Vector3.ZERO and absf(d.roll)<0.0001,"Head-on impact adds no drift")
+	for i in 120:
+		d.step(1.0/60, Vector2.ZERO, false, false)
+	check(absf(d.pitch)<0.0001,"Impact settles")
+	d = Dynamics.new("sedan", [], [])
+	d.tires[0].ground = 0.10
+	d.step(1.0/120, Vector2.ZERO, false, false)
+	check(d.tires[1].load<d.tires[3].load and d.tires[1].load>0,"Anti-roll bar unloads opposite tire on a bump")
 	var game := preload("res://tests/vehicle_fixture.gd").new()
 	root.add_child(game)
 	game.roads=[[0,-20,0,20,8,1]]

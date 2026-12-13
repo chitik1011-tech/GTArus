@@ -12,6 +12,7 @@ class Tire:
 	var angular_speed := 0.0
 	var slip_angle := 0.0
 	var slip_ratio := 0.0
+	var lock_fraction := 0.0
 	var load := 0.0
 	var compression := 0.0
 	var ground := 0.0
@@ -47,6 +48,7 @@ var heave := 0.0
 var velocity := Vector3.ZERO
 var heading := 0.0
 var distance := Vector3.ZERO
+var predicted_velocity := Vector3.INF
 var last_position := Vector3.INF
 var body_rest := Vector3.ZERO
 
@@ -104,7 +106,20 @@ func _engine(dt: float, pedal: float, speed: float) -> float:
 	var clutch := 0.15 if shift_time>0.05 else 0.90
 	return torque*curve*pedal*ratio*FINAL_DRIVE*clutch*governor
 
-func _suspension(t: Tire, dt: float) -> void:
+func _impact_response() -> void:
+	# The city resolves collisions after step(). Only feed lost velocity
+	# into the suspension, once, without applying another horizontal impulse.
+	if not predicted_velocity.is_finite() or velocity.length_squared()>=predicted_velocity.length_squared():
+		return
+	var change := (velocity-predicted_velocity).rotated(Vector3.UP,-heading)
+	if change.length_squared()<0.25:
+		return
+	var kick := Vector2(0.0 if scooter else change.x/track,change.z/wheelbase)*height
+	kick = kick.limit_length(1.05)
+	for t in tires:
+		t.vertical_speed += kick.x*signf(t.center.x)+kick.y*signf(t.center.z)
+
+func _suspension(t: Tire, dt: float, axle_twist: float) -> void:
 	# Sprung quarter mass referenced to static sag. Positive longitudinal
 	# acceleration unloads the front, positive lateral the left.
 	var transfer := -acceleration.y*height*signf(t.center.z)/(2.0*wheelbase)
@@ -115,6 +130,7 @@ func _suspension(t: Tire, dt: float) -> void:
 	var bump := maxf(compression-0.08,0.0)
 	var damping := 15.0 if compression>t.compression else 19.0
 	var spring := 142.0*compression + 920.0*bump*bump + damping*clampf((compression-t.compression)/dt,-1.6,1.6)
+	spring += axle_twist*signf(t.center.x)*(24.0 if t.front else 17.0)
 	t.compression = compression
 	t.load = maxf(0.0,(G+spring)*mass*0.25)
 	t.vertical_speed += (4.0*t.load/mass-G-4.0*transfer)*dt
@@ -137,11 +153,15 @@ func _contact(t: Tire, local: Vector2, turn: float, drive: float, brake: float, 
 	var share := front_drive if t.front else 1.0-front_drive
 	var request := drive*share*0.5/t.radius
 	request -= brake*mass*(0.32 if t.front else 0.18)*clampf(along*2.0,-1.0,1.0)
-	if locked:
+	var sliding_force := Vector2.ZERO
+	if locked or t.lock_fraction>0.0:
 		# A locked contact slides opposite its full ground velocity.
+		sliding_force = -patch*(0.72*capacity/maxf(0.5,patch.length()))
+	if locked:
+		t.lock_fraction = 1.0
+		t.force = sliding_force
 		t.slip_ratio = -signf(along)
 		t.angular_speed = 0.0
-		t.force = -patch*(0.72*capacity/maxf(0.5,patch.length()))
 		return t.force
 	# Share grip between steering and braking at saturation.
 	var stiffness := 8.4 if t.front else (4.0 if wet else 10.5)
@@ -153,14 +173,16 @@ func _contact(t: Tire, local: Vector2, turn: float, drive: float, brake: float, 
 	if brake == 0.0:
 		slip += (request-combined.x)/maxf(1.0,capacity)*0.38
 	t.slip_ratio = clampf(slip,-0.65,0.65)
+	t.slip_ratio = lerpf(t.slip_ratio,-signf(along),t.lock_fraction)
 	t.angular_speed = (along+t.slip_ratio*absf(along))/t.radius
-	t.force = axis*combined.x+side*combined.y
+	t.force = (axis*combined.x+side*combined.y).lerp(sliding_force,t.lock_fraction)
 	return t.force
 
 func step(delta: float, input: Vector2, wet: bool, handbrake: bool) -> void:
 	distance = Vector3.ZERO
 	if delta <= 0.0 or not is_finite(delta):
 		return
+	_impact_response()
 	var steps := clampi(ceili(delta*120.0),1,12)
 	var dt := minf(delta,0.1)/steps
 	for i in steps:
@@ -178,8 +200,16 @@ func step(delta: float, input: Vector2, wet: bool, handbrake: bool) -> void:
 		pitch = 0.0
 		roll = 0.0
 		heave = 0.0
+		# Sample both sides before integrating so anti-roll forces cancel
+		# on each axle regardless of the mesh wheel order.
+		var twist := Vector2.ZERO
+		if not scooter:
+			for t in tires:
+				twist[0 if t.front else 1] += signf(t.center.x)*clampf(t.ground-t.offset,-0.12,0.14)
 		for t in tires:
-			_suspension(t,dt)
+			_suspension(t,dt,twist.x if t.front else twist.y)
+			if t.lock_fraction>0.0 and not handbrake:
+				t.lock_fraction = move_toward(t.lock_fraction,0.0,dt*t.grip*(5.0 if wet else 8.0))
 			var f := _contact(t,local,turn,drive,brake,handbrake and not t.front,wet)
 			force += f
 			moment += f.x*t.center.z-f.y*t.center.x
@@ -200,3 +230,4 @@ func step(delta: float, input: Vector2, wet: bool, handbrake: bool) -> void:
 			yaw_rate = 0.0
 		heading += yaw_rate*dt
 		distance += velocity*dt
+	predicted_velocity = velocity
