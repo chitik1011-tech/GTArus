@@ -127,6 +127,11 @@ func _selftest() -> void:
 	for i in range(100):
 		await get_tree().physics_frame
 	Input.action_release("ui_up")
+	print("GTARUS_SELFTEST_DRIVE start=",start," end=",vehicle.position," distance=",vehicle.position.distance_to(start)," speed=",vehicle_speed," heading=",vehicle_heading)
+	if vehicle.position.distance_to(start)<=0.75 or absf(vehicle_speed)<=0.1:
+		push_error("Vehicle drive self-test failed; see GTARUS_SELFTEST_DRIVE and GTARUS_SELFTEST_COLLISION")
+		get_tree().quit(1)
+		return
 	assert(vehicle.position.distance_to(start)>0.75,"Vehicle must move")
 	assert(absf(vehicle_speed)>0.1,"Vehicle must accelerate")
 	var speed_before:=absf(vehicle_speed)
@@ -1271,6 +1276,13 @@ func _drive(delta: float, direction: Vector2) -> void:
 	vehicle.position+=displacement*safe
 	vehicle.rotation.y=vehicle_heading
 	if safe<0.98:
+		if OS.has_environment("GTARUS_SELFTEST") and not vehicle.has_meta("selftest_collision_logged"):
+			vehicle.set_meta("selftest_collision_logged",true)
+			var probe:=_vehicle_query(vehicle,vehicle.position+displacement*maxf(0.01, fraction[1]-safe),vehicle_heading,Vector3.ZERO)
+			var contact:=space.get_rest_info(probe)
+			var obstacle:=instance_from_id(int(contact.get("collider_id",0)))
+			var obstacle_path:=str((obstacle as Node).get_path()) if obstacle is Node else "unknown"
+			print("GTARUS_SELFTEST_COLLISION position=",vehicle.position," speed=",vehicle_speed," motion=",displacement," fraction=",fraction," collider=",obstacle_path," contact=",contact)
 		vehicle_speed*=0.35
 		car_velocity*=0.2
 	var traveled:=displacement.dot(forward)*safe
