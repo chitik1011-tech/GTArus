@@ -2,11 +2,17 @@ extends Node3D
 ## Novograd: real GLB assets, shared materials, batched static scenery and mobile controls.
 const HUD_SCRIPT = preload("res://hud.gd")
 const ROOT := "res://assets/"
-const CAR_NAMES := ["sedan", "coupe", "hatchback", "suv", "van", "compact", "saloon", "roadster"]
+const CAR_NAMES := ["sedan", "coupe", "saloon", "compact"]
 var map: Dictionary
 var materials: Dictionary = {}
 var model_cache: Dictionary = {}
 var batches: Dictionary = {}
+var streamed_nodes: Dictionary = {}
+var stream_clock := 0.0
+var imported_buildings := 0
+var module_candidates: Array = []
+var modules_checked := false
+var metric_clock := 0.0
 var surface_materials: Dictionary = {}
 var surface_meshes: Dictionary = {}
 var road_materials: Array[StandardMaterial3D] = []
@@ -62,7 +68,7 @@ func _ready() -> void:
 	layer.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	screenshot_mode = OS.has_environment("GTARUS_CAPTURE_DIR")
-	print("GTARUS_CITY_READY buildings=", footprints.size(), " roads=", roads.size(), " batches=", batches.size())
+	print("GTARUS_CITY_READY buildings=", footprints.size(), " imported=", imported_buildings, " roads=", roads.size(), " batches=", batches.size())
 
 func _setup_environment() -> void:
 	var world := WorldEnvironment.new()
@@ -134,7 +140,7 @@ func _instance(mesh: Mesh, material: Material, t: Transform3D, group: String, ra
 	var mid := material.get_instance_id() if material != null else 0
 	var key := "%s:%s:%s:%s" % [group, cell, mesh.get_instance_id(), mid]
 	if not batches.has(key):
-		batches[key] = {"mesh":mesh,"material":material,"transforms":[],"end":range_end,"begin":range_begin,"group":group}
+		batches[key] = {"mesh":mesh,"material":material,"transforms":[],"end":range_end,"begin":range_begin,"group":group,"cell":cell}
 	batches[key]["transforms"].append(t)
 
 func _box(center: Vector3, dimensions: Vector3, mat: Material, angle: float = 0.0, solid: bool = false, group: String = "solid") -> void:
@@ -213,24 +219,56 @@ func _prop(name: String, position: Vector3, height: float, angle: float, range_e
 		_instance(part["mesh"],part["material"],t * part["transform"],name,range_end,range_begin)
 	return true
 
+func _make_batch(key: String) -> void:
+	var b: Dictionary = batches[key]
+	var mesh := MultiMesh.new()
+	mesh.transform_format = MultiMesh.TRANSFORM_3D
+	mesh.mesh = b["mesh"]
+	mesh.instance_count = b["transforms"].size()
+	for i in range(mesh.instance_count):
+		mesh.set_instance_transform(i,b["transforms"][i])
+	var item := MultiMeshInstance3D.new()
+	item.multimesh = mesh
+	item.material_override = b["material"]
+	item.visibility_range_end = b["end"]
+	item.visibility_range_begin = b["begin"]
+	if b["group"] in ["ground","grass_clump","district_tree_far"] or float(b["begin"])>0:
+		item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(item)
+	if float(b["end"])>0:
+		streamed_nodes[key]=item
+
 func _flush_batches() -> void:
 	for key: String in batches:
+		if float(batches[key]["end"])<=0:
+			_make_batch(key)
+			batches[key]["transforms"].clear()
+	_update_static_stream(spawn,true)
+
+func _update_static_stream(observer: Vector3, initial: bool = false) -> void:
+	# Bounded GPU instance buffers; the shared source mesh cache stays resident.
+	# Distant batches are released; a 30m hysteresis prevents repeated rebuilds.
+	var here := Vector2(observer.x,observer.z)
+	var budget := 10000 if initial else 16
+	var pending: Array[Dictionary] = []
+	for key: String in batches:
 		var b: Dictionary = batches[key]
-		var mesh := MultiMesh.new()
-		mesh.transform_format = MultiMesh.TRANSFORM_3D
-		mesh.mesh = b["mesh"]
-		mesh.instance_count = b["transforms"].size()
-		for i in range(mesh.instance_count):
-			mesh.set_instance_transform(i,b["transforms"][i])
-		var item := MultiMeshInstance3D.new()
-		item.multimesh = mesh
-		item.material_override = b["material"]
-		item.visibility_range_end = b["end"]
-		item.visibility_range_begin = b["begin"]
-		if b["group"] == "ground" or b["group"] == "grass_clump":
-			item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(item)
-		b["transforms"].clear()
+		var reach := float(b["end"])
+		if reach<=0:
+			continue
+		var cell: Vector2i = b["cell"]
+		var center := Vector2(cell.x*48+24,cell.y*48+24)
+		var distance := center.distance_to(here)
+		if streamed_nodes.has(key):
+			if distance>reach+60:
+				var node: Node3D=streamed_nodes[key]
+				node.queue_free()
+				streamed_nodes.erase(key)
+		elif distance<=reach+35:
+			pending.append({"key":key,"distance":distance})
+	pending.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["distance"])<float(b["distance"]))
+	for i in range(mini(budget,pending.size())):
+		_make_batch(str(pending[i]["key"]))
 
 func _is_clear(p: Vector2, margin: float = 1.0) -> bool:
 	for b: Dictionary in footprints:
@@ -261,22 +299,63 @@ func _wall(center: Vector3, width: float, height: float, angle: float, material:
 func _apartment_module(position: Vector3, angle: float, width: float, height: float, variant: int) -> bool:
 	# Source is a modular facade kit, not a finished building. Pick individual
 	# plausible facade modules from the imported mesh nodes, never the whole kit.
-	var source := _parts("apartment_modules")
-	if source.is_empty():
+	if not modules_checked:
+		modules_checked=true
+		var source := _parts("apartment_modules")
+		if not source.is_empty():
+			for part: Dictionary in source["parts"]:
+				var b: AABB = part["bounds"]
+				if b.size.y<1.8 or b.size.y>8.0 or b.size.x<1.8 or b.size.x>12.0 or b.size.z>b.size.x*0.65:
+					continue
+				var mesh: Mesh = part["mesh"]
+				var triangles := 0
+				for surface in range(mesh.get_surface_count()):
+					var arrays := mesh.surface_get_arrays(surface)
+					if arrays[Mesh.ARRAY_INDEX]!=null:
+						triangles+=int(arrays[Mesh.ARRAY_INDEX].size()/3)
+					elif arrays[Mesh.ARRAY_VERTEX]!=null:
+						triangles+=int(arrays[Mesh.ARRAY_VERTEX].size()/3)
+				if triangles<=2400:
+					module_candidates.append(part)
+		print("GTARUS_FACADE_MODULES ",module_candidates.size())
+	if module_candidates.is_empty():
 		return false
-	var candidates: Array = []
-	for part: Dictionary in source["parts"]:
-		var b: AABB = part["bounds"]
-		if b.size.y >= 1.8 and b.size.y <= 8.0 and b.size.x >= 1.8 and b.size.x <= 12.0 and b.size.z < b.size.x * 0.65:
-			candidates.append(part)
-	if candidates.is_empty():
-		return false
-	var chosen: Dictionary = candidates[posmod(variant,candidates.size())]
+	var chosen: Dictionary = module_candidates[posmod(variant,module_candidates.size())]
 	var bounds: AABB = chosen["bounds"]
 	var center := bounds.get_center()
 	var t := Transform3D(Basis(Vector3.UP,angle) * Basis.from_scale(Vector3(width/bounds.size.x,height/bounds.size.y,0.65)),position)
 	t = t.translated_local(-Vector3(center.x,center.y,bounds.position.z))
 	_instance(chosen["mesh"],chosen["material"],t * chosen["transform"],"facade_module",70.0)
+	return true
+
+func _whole_building(name: String, center: Vector2, dimensions: Vector2, height: float) -> bool:
+	var near := _parts(name)
+	var far := _parts(name+"_far")
+	if near.is_empty() or far.is_empty():
+		return false
+	var bounds: AABB=near["bounds"]
+	if minf(bounds.size.x,minf(bounds.size.y,bounds.size.z))<0.01:
+		return false
+	var rotated := dimensions.y>dimensions.x
+	var width := dimensions.y if rotated else dimensions.x
+	var depth := dimensions.x if rotated else dimensions.y
+	var natural_width := height*bounds.size.x/bounds.size.y
+	var count := clampi(roundi(width/maxf(natural_width,1)),1,5)
+	if name=="private_house":
+		count=1
+	var angle := PI/2 if rotated else 0.0
+	var tangent := Vector3(cos(angle),0,-sin(angle))
+	for i in range(count):
+		var pos := Vector3(center.x,0,center.y)+tangent*((float(i)+0.5)*width/count-width/2)
+		for lod in [0,1]:
+			var data: Dictionary=near if lod==0 else far
+			var b: AABB=data["bounds"]
+			var mid:=b.get_center()
+			var scale3:=Vector3(width/count/b.size.x,height/b.size.y,depth/b.size.z)
+			var t:=Transform3D(Basis(Vector3.UP,angle)*Basis.from_scale(scale3),pos)
+			t=t.translated_local(-Vector3(mid.x,b.position.y,mid.z))
+			for part: Dictionary in data["parts"]:
+				_instance(part["mesh"],part["material"],t*part["transform"],name,78.0 if lod==0 else 210.0,0.0 if lod==0 else 78.0)
 	return true
 
 func _building(b: Dictionary, index: int) -> void:
@@ -288,6 +367,10 @@ func _building(b: Dictionary, index: int) -> void:
 	var height := float(b["h"])
 	var kind := str(b["k"])
 	_solid(Vector3(c.x,height/2,c.y),Vector3(size.x,height,size.y))
+	var imported_name := "panel_building" if kind=="panel" else "brick_building" if height>7 else "private_house" if kind=="house" or kind=="detached" else "garage_building" if kind=="garage" else ""
+	if imported_name!="" and _whole_building(imported_name,c,size,height):
+		imported_buildings+=1
+		return
 	var brick := _material("brick", Color("#d4c2b5"))
 	var concrete := _material("concrete", Color("#c7c4b8"))
 	var facade := _material("facade_stone" if kind=="stalinka" else "facade_residential",Color("#dedbd2"))
@@ -577,6 +660,7 @@ func interact() -> void:
 	if active:
 		player.position = vehicle.position + Vector3(2,1.0,0)
 		player.visible = true
+		print("GTARUS_DISMOUNT")
 		active = false
 		vehicle_speed = 0.0
 		vehicle = null
@@ -592,6 +676,7 @@ func interact() -> void:
 		vehicle = nearest
 		vehicle_heading = nearest.rotation.y
 		active = true
+		print("GTARUS_MOUNT")
 		player.visible = false
 		player.velocity = Vector3.ZERO
 
@@ -666,6 +751,14 @@ func _update_camera(weight: float) -> void:
 
 func _process(delta: float) -> void:
 	elapsed += delta
+	stream_clock += delta
+	metric_clock += delta
+	if stream_clock>=0.5 and player!=null:
+		stream_clock=0.0
+		_update_static_stream(vehicle.position if active else player.position)
+	if metric_clock>=5.0:
+		metric_clock=0.0
+		print("GTARUS_SAMPLE fps=",Engine.get_frames_per_second()," draw=",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," static_bytes=",Performance.get_monitor(Performance.MEMORY_STATIC)," live_batches=",streamed_nodes.size()," scale=",get_viewport().scaling_3d_scale)
 	average_dt = lerpf(average_dt,clampf(delta,0.001,0.2),minf(1,delta*2))
 	stats_timer += delta
 	if stats_timer>2.5:

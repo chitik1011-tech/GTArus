@@ -61,6 +61,48 @@ def model(tool, name, target, ratio, max_size=512):
             out.unlink()
             raise ValueError("Mobile asset exceeds safety budget")
 
+# Source URLs are published in each model page's public model-viewer embed.
+# Mint-created meshes are CC0; they are textured generated models, not photogrammetry.
+MINT_MODELS = {
+    "panel_building": ("soviet-panel-apartment-block","7192c96255d7a95feab2973f259a05be3d76d726f2df40e2fa0286d9210ebfa6"),
+    "brick_building": ("brick-apartment-building","35536cb38fec89f572411ad234812675a5af7ce3b8b6b0b5d7a3993dc7bb48bd"),
+    "private_house": ("red-suburban-house","3dcfa4b3409e16b6b5d31062e8feb80ea704a13c2ab8335e1f1174ec06e6d187"),
+    "garage_building": ("three-car-garage","b4f5ddc5c8a9b69a6c654bc4570b647d3a0faae1871f8fedd502a461cd58cd8e"),
+    "sedan": ("silver-sedan-car","f25096fa940b1ece067017b70fff6d9dff65aa610aabb08c3015b545d4a9c379"),
+    "saloon": ("1980s-boxy-sedan","6dded84be505dbbd23abc4903f2f29f208f91e6af8d09ddb533382c1d571e8fb"),
+    "coupe": ("realistic-modern-car","a60a5a2cef62fb81063937cdadca51d8dce06bd6f2336c466f22bbfd9282a922"),
+    "compact": ("green-sedan-car","fa519bd9fe16b01ab7bbd101a9561add7c38d23a94d429273cb8511b4e7689a0"),
+}
+
+def mint_model(tool,target,slug,digest):
+    url="https://cdn.mint.gg/owned-artifacts/"+digest
+    data=get(url)
+    if len(data)<1000 or len(data)>16*1024*1024 or data[:4]!=b"glTF" or struct.unpack_from("<I",data,8)[0]!=len(data):
+        raise ValueError("Invalid source GLB "+slug)
+    building=target.endswith("_building") or target=="private_house"
+    levels=[(target,.50,1024,12000)]
+    if building:
+        levels.append((target+"_far",.14,512,4500))
+    with tempfile.TemporaryDirectory() as work:
+        work=Path(work)
+        source=work/"source.glb"
+        source.write_bytes(data)
+        products=[]
+        for name,ratio,limit,budget in levels:
+            output=work/(name+".glb")
+            subprocess.run([tool,"-i",str(source),"-o",str(output),"-noq","-si",str(ratio),"-se","0.1","-sa","-km"],check=True)
+            optimize(output,limit)
+            raw=output.read_bytes()
+            doc=json.loads(raw[20:20+struct.unpack_from("<I",raw,12)[0]])
+            triangles=sum(doc["accessors"][p["indices"]]["count"]//3 for m in doc["meshes"] for p in m["primitives"])
+            if not 0<triangles<=budget or len(raw)>8*1024*1024:
+                raise ValueError(f"{name} exceeds budget: {triangles}")
+            products.append(output)
+            print("GODOT_MINT_MODEL_OK",name,triangles,len(raw),hashlib.sha256(data).hexdigest(),flush=True)
+        for output in products:
+            shutil.copyfile(output,PROPS/output.name)
+    return "Mint CC0: https://mint.gg/free-3d-models/"+slug+"; GLB "+url
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--gltfpack", required=True)
@@ -101,6 +143,12 @@ def main():
         except Exception as exc:
             (PROPS/(target+".glb")).unlink(missing_ok=True)
             print("GODOT_OPTIONAL_MODEL_UNAVAILABLE",name,str(exc),flush=True)
+    mint_credits=[]
+    for target,(slug,digest) in MINT_MODELS.items():
+        try:
+            mint_credits.append(mint_model(args.gltfpack,target,slug,digest))
+        except Exception as exc:
+            print("GODOT_MINT_MODEL_UNAVAILABLE",target,str(exc),flush=True)
     for required in ("human","scooter","sedan","district_tree_near","district_tree_far","street_lamp_02"):
         if not (PROPS/(required+".glb")).is_file():
             raise ValueError("Missing essential model: "+required)
@@ -110,6 +158,7 @@ def main():
         if path.exists():
             credits.append(path.read_text())
     credits.append("Original actor/scooter imports: Innerscene CC0 library; see ci/fetch_assets.py. House: kayquer CC0 kit.")
+    credits.extend(mint_credits)
     (OUT/"credits.txt").write_text("\n".join(credits))
     print("GODOT_ASSETS_READY", len(list(PROPS.glob("*.glb"))), len(list(MAPS.glob("*.jpg"))), flush=True)
 
