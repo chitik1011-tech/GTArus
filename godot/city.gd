@@ -979,7 +979,7 @@ func _refresh_probe(force:=false) -> void:
 		street_probe.box_projection=true
 		street_probe.enable_shadows=false
 		street_probe.update_mode=ReflectionProbe.UPDATE_ONCE
-		street_probe.intensity=0.85
+		street_probe.intensity=0.66
 		street_probe.position=focus
 		add_child(street_probe)
 	elif force or (probe_age>1.8 and focus.distance_to(street_probe.position)>18):
@@ -994,14 +994,25 @@ func apply_quality(level: int, save: bool = true) -> void:
 	viewport.msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][quality]
 	var ultra:=quality==3
 	sky.tonemap_mode=Environment.TONE_MAPPER_ACES if ultra else Environment.TONE_MAPPER_FILMIC
-	sky.tonemap_exposure=1.12 if ultra else 1.0
+	sky.tonemap_exposure=0.94 if ultra else 1.0
+	sky.background_energy_multiplier=0.63 if ultra and hdr_sky else 1.0
+	sky.ambient_light_sky_contribution=0.62 if ultra else 1.0
+	# Screen-space indirect light and reflections require Forward+.
+	if RenderingServer.get_current_rendering_method()=="forward_plus":
+		sky.ssil_enabled=ultra
+		sky.ssil_radius=2.8
+		sky.ssil_intensity=0.8
+		sky.ssr_enabled=ultra
+		sky.ssr_max_steps=40
+		sky.ssao_enabled=ultra
+		sky.ssao_radius=1.15
 	sky.glow_enabled=ultra
 	sky.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
-	sky.glow_intensity=0.48
+	sky.glow_intensity=0.32
 	sky.glow_strength=0.84
-	sky.glow_hdr_threshold=1.12
+	sky.glow_hdr_threshold=1.42
 	sky.glow_hdr_scale=1.35
-	sky.glow_bloom=0.035
+	sky.glow_bloom=0.012
 	sky.fog_sun_scatter=0.32 if ultra else 0.0
 	sky.fog_aerial_perspective=0.45 if ultra else 0.0
 	sky.ambient_light_source=Environment.AMBIENT_SOURCE_SKY if ultra and not night else Environment.AMBIENT_SOURCE_COLOR
@@ -1079,11 +1090,11 @@ func _finish_vehicle(model:Node3D) -> void:
 			var mat:=source.duplicate() as StandardMaterial3D
 			match label:
 				"paint":
-					mat.metallic=0.52
-					mat.roughness=0.29
+					mat.metallic=0.36
+					mat.roughness=0.39
 					mat.clearcoat_enabled=true
-					mat.clearcoat=0.9
-					mat.clearcoat_roughness=0.09
+					mat.clearcoat=0.42
+					mat.clearcoat_roughness=0.24
 				"glass","lens":
 					mat.metallic=0.0
 					mat.roughness=0.055
@@ -1790,7 +1801,7 @@ func _update_camera(delta: float) -> void:
 		else:
 			var angle:=chase_heading+camera_orbit
 			var back:=Vector3(-sin(angle),0,-cos(angle))
-			var slip:=clampf(car_velocity.dot(side)*0.17,-0.75,0.75)
+			var slip:=0.75*tanh(car_velocity.dot(side)*0.22)*smoothstep(0.0,3.0,car_velocity.length())
 			target=chase_target
 			desired=chase_target+back*chase_distance+Vector3.UP*(0.88-tan(camera_pitch)*chase_distance)+side*slip
 			var vibration:=smoothstep(20.0,45.0,speed)*0.012
