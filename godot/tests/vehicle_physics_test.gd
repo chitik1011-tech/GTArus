@@ -8,6 +8,11 @@ func run_checks() -> void:
 	root.add_child(game)
 	for i in 3:
 		await physics_frame
+	var query: PhysicsShapeQueryParameters3D = game._vehicle_query(game.vehicle, game.vehicle.position, 0.0, Vector3.ZERO)
+	if not query.exclude.has(game.parked_colliders[game.vehicle].get_rid()):
+		push_error("Vehicle collision query does not exclude its own collider")
+		quit(1)
+		return
 	for i in 100:
 		game._drive(1.0 / 60.0, Vector2(0, -1))
 		await physics_frame
