@@ -129,6 +129,7 @@ jobs:
           godot --headless --path godot --script res://tests/camera_directions.gd
           timeout 20 godot --headless --path godot --script res://tests/vehicle_physics_test.gd
           godot --headless --path godot --script res://tests/traffic_regression.gd
+          godot --headless --path godot --script res://tests/weather_pbr_test.gd
           GTARUS_SELFTEST=1 timeout 80 godot --headless --path godot 2>&1 | tee "$RUNNER_TEMP/vehicle-regression.log"
           grep -F 'GTARUS_SELFTEST_OK' "$RUNNER_TEMP/vehicle-regression.log"
           if grep -E 'SCRIPT ERROR|Parse Error|Assertion failed' "$RUNNER_TEMP/vehicle-regression.log"; then exit 1; fi
@@ -206,11 +207,20 @@ jobs:
           ram-size: 3072M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash ci/smoke_godot_district.sh dist/GTArus-Godot-compatibility.apk
+          script: |
+            set +e
+            bash ci/smoke_godot_district.sh dist/GTArus-Godot-debug.apk
+            mobile_status=$?
+            if [ -d android-captures ]; then mv android-captures android-captures-mobile; fi
+            bash ci/smoke_godot_district.sh dist/GTArus-Godot-compatibility.apk
+            compatibility_status=$?
+            if [ "$mobile_status" -ne 0 ] || [ "$compatibility_status" -ne 0 ]; then exit 1; fi
       - name: Upload Android test evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: GTArus-Godot-android-tests
-          path: android-captures/
+          path: |
+            android-captures/
+            android-captures-mobile/
           if-no-files-found: warn

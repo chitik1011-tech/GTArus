@@ -86,17 +86,24 @@ var actor_idle := ""
 var spawn := Vector3(-4.5, 1.0, 10.0)
 
 func _ready() -> void:
+	print("GTARUS_BOOT phase=ready_begin")
 	rng.seed = 7319
 	camera_shape.radius=0.25
 	map = JSON.parse_string(FileAccess.get_file_as_string(ROOT + "district.json"))
 	assert(map.has("roads") and map.has("buildings"))
 	roads = map["roads"]
 	footprints = map["buildings"]
+	print("GTARUS_BOOT phase=map_loaded roads=", roads.size(), " buildings=", footprints.size())
 	_setup_environment()
+	print("GTARUS_BOOT phase=district_begin")
 	_build_district()
+	print("GTARUS_BOOT phase=district_done batches=", batches.size(), " imported=", imported_buildings)
 	_flush_batches()
 	_create_player()
+	print("GTARUS_BOOT phase=player_done")
+	print("GTARUS_BOOT phase=city_life_begin")
 	_create_city_life()
+	print("GTARUS_BOOT phase=city_life_done traffic=", moving_cars.size(), " parked=", parked.size(), " pedestrians=", pedestrians.size())
 	var config := ConfigFile.new()
 	if config.load("user://quality.cfg")==OK:
 		quality=clampi(int(config.get_value("graphics","preset",1)),0,3)
@@ -1346,13 +1353,12 @@ func _drive(delta: float, direction: Vector2) -> void:
 func toggle_weather() -> void:
 	wet = not wet
 	var mat: StandardMaterial3D = materials["asphalt"]
-	mat.roughness = 0.25 if wet else 0.88
+	mat.roughness = 0.42 if wet else 0.88
 	mat.albedo_color = Color("#92979a") if wet else Color("#d2d0ca")
 	for puddle in puddles:
 		puddle.visible=wet and quality>0
 	for road_mat in road_materials:
 		road_mat.roughness = mat.roughness
-		road_mat.roughness_texture=null if wet else _texture("asphalt_rough")
 		road_mat.albedo_color = mat.albedo_color
 
 func toggle_night() -> void:
