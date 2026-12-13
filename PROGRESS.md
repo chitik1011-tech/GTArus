@@ -21,3 +21,5 @@ SwiftShader дал 12 и 5 интервалов соответственно. З
 
 ## R6 recovery
 Recovered unstaged city, HUD, vehicle dynamics, street life, stunt ride, encounters, outer city and tests from local checkout. Runtime validation pending.
+
+R6.1: reproduced assertion at tests/street_life.gd:88. After fix /tmp/gt-tools/godot --headless --path /tmp/r6/game --fixed-fps 60 -s tests/street_life.gd exited 0 with STREET_LIFE_OK.

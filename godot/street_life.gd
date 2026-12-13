@@ -69,6 +69,7 @@ func setup(city) -> void:
 		add_child(label)
 		markers.append(label)
 	_prepare_prop()
+	_ensure_deliveries()
 
 func save() -> void:
 	var cfg:=ConfigFile.new()
@@ -281,8 +282,8 @@ func _action(row:int) -> void:
 	save()
 
 func _riding() -> bool:
-	if "stunts" in game and game.stunts!=null:
-		return game.stunts.is_riding() if game.stunts.has_method("is_riding") else game.stunts.is_riding
+	if game.stunts!=null and game.stunts.is_riding:
+		return true
 	return game.active and game.vehicle.get_meta("scooter",false)
 
 func _position() -> Vector2:
@@ -317,7 +318,7 @@ func _talk() -> void:
 		return
 	if not started:
 		started=true
-	elif stage==1 and _riding() and progress<2:
+	elif stage==1 and game.active and progress<2:
 		var scooter:Node3D=game.vehicle
 		if not scooter.get_meta("delivery",false):
 			_say("Нужен отмеченный самокат")
@@ -325,6 +326,7 @@ func _talk() -> void:
 		game.interact()
 		if not game.active:
 			game.parked.erase(scooter)
+			game.parked_colliders.erase(scooter)
 			scooter.queue_free()
 			progress+=1
 	if progress>=GOALS[stage]:
@@ -336,6 +338,9 @@ func _talk() -> void:
 		_say("Валера • +$250")
 	else:
 		_say(TASKS[stage])
+	_ensure_deliveries()
+
+func _ensure_deliveries() -> void:
 	if stage==1 and started:
 		var required:int=2-progress
 		for car in game.parked:
