@@ -36,7 +36,7 @@ var vehicle_speed := 0.0
 var vehicle_heading := 0.0
 var active := false
 var yaw := 0.0
-var pitch := -0.13
+var pitch := -0.055
 var wet := false
 var night := false
 var stats_timer := 0.0
@@ -84,8 +84,9 @@ func _setup_environment() -> void:
 	atmosphere.radiance_size = Sky.RADIANCE_SIZE_128
 	sky.sky = atmosphere
 	sky.background_mode = Environment.BG_SKY
-	sky.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	sky.ambient_light_energy = 0.65
+	sky.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	sky.ambient_light_color = Color("#c4d2e4")
+	sky.ambient_light_energy = 0.42
 	sky.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	sky.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	sky.adjustment_enabled = true
@@ -96,7 +97,7 @@ func _setup_environment() -> void:
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-42, -35, 0)
 	sun.light_color = Color("#fff1d8")
-	sun.light_energy = 1.35
+	sun.light_energy = 0.92
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 85.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -407,6 +408,14 @@ func _building(b: Dictionary, index: int) -> void:
 	_box(Vector3(c.x,height+0.12,c.y),Vector3(size.x+0.35,0.24,size.y+0.35),roof,0,false,"roofs")
 	_box(Vector3(c.x,0.35,c.y),Vector3(size.x+0.1,0.7,size.y+0.1),concrete,0,false,"plinth")
 
+func _junction_trim(point: Vector2, axis: Vector2, junctions: Dictionary) -> float:
+	var trim := 0.0
+	for edge: Dictionary in junctions.get(point,[]):
+		var other: Vector2 = edge["direction"]
+		if absf(axis.dot(other))<0.7:
+			trim=maxf(trim,float(edge["width"])*0.5+2.35)
+	return trim
+
 func _build_district() -> void:
 	_solid(Vector3(0,-0.5,0),Vector3(308,1,308))
 	var grass := _material("grass",Color("#afbb9a"))
@@ -414,6 +423,17 @@ func _build_district() -> void:
 	var paving := _material("pavement",Color("#d3d0c8"))
 	var paint := _material("paint",Color("#dedcd0"))
 	_surface(Vector3(0,-0.015,0),Vector2(310,310),grass,0,3.0)
+	var junctions: Dictionary = {}
+	for road: Array in roads:
+		if int(road[5])!=1:
+			continue
+		var start := Vector2(float(road[0]),float(road[1]))
+		var finish := Vector2(float(road[2]),float(road[3]))
+		var axis := (finish-start).normalized()
+		for endpoint: Vector2 in [start,finish]:
+			if not junctions.has(endpoint):
+				junctions[endpoint]=[]
+			junctions[endpoint].append({"direction":axis,"width":float(road[4])})
 	for r: Array in roads:
 		var a := Vector2(float(r[0]),float(r[1]))
 		var b := Vector2(float(r[2]),float(r[3]))
@@ -425,13 +445,19 @@ func _build_district() -> void:
 		var right := Vector2(cos(angle),-sin(angle))
 		if drive:
 			_surface(Vector3(c.x,0.016,c.y),Vector2(width,d.length()+0.12),asphalt,angle,4.0)
-			for side in [-1,1]:
-				var p := c+right*float(side)*(width/2+1.15)
-				_surface(Vector3(p.x,0.12,p.y),Vector2(2.3,d.length()),paving,angle,2.0)
-				var edge := c+right*float(side)*(width/2+0.09)
-				_box(Vector3(edge.x,0.07,edge.y),Vector3(0.18,0.14,d.length()),paving,angle,false,"curbs")
-			if d.length()>10:
-				_box(Vector3(c.x,0.023,c.y),Vector3(0.12,0.009,3.2),paint,angle,false,"markings")
+			var axis := d.normalized()
+			var trim_a := _junction_trim(a,axis,junctions)
+			var trim_b := _junction_trim(b,axis,junctions)
+			var clear_len := d.length()-trim_a-trim_b
+			var walk_center := a+axis*(trim_a+clear_len*0.5)
+			if clear_len>0.5:
+				for side in [-1,1]:
+					var p := walk_center+right*float(side)*(width/2+1.15)
+					_surface(Vector3(p.x,0.12,p.y),Vector2(2.3,clear_len),paving,angle,2.0)
+					var edge := walk_center+right*float(side)*(width/2+0.09)
+					_box(Vector3(edge.x,0.07,edge.y),Vector3(0.18,0.14,clear_len),paving,angle,false,"curbs")
+			if clear_len>3.5:
+				_box(Vector3(walk_center.x,0.023,walk_center.y),Vector3(0.12,0.009,minf(3.2,clear_len-0.4)),paint,angle,false,"markings")
 			if rng.randf()<0.26:
 				var p := c+right*(width/2+2.55)
 				if _is_clear(p,0.2):
@@ -459,21 +485,29 @@ func _build_district() -> void:
 				_prop("grass_clump",Vector3(p.x,0,p.y),rng.randf_range(0.16,0.42),rng.randf_range(0,TAU),38.0)
 	# Tree-lined roads, parked cars and urban props.
 	for r: Array in roads:
-		if int(r[5])!=1 or rng.randf()>0.30:
+		if int(r[5])!=1:
+			continue
+		var boulevard := absf(float(r[0]))<35 and absf(float(r[2]))<35
+		if not boulevard and rng.randf()>0.42:
 			continue
 		var a := Vector2(float(r[0]),float(r[1]))
 		var b := Vector2(float(r[2]),float(r[3]))
 		var d := (b-a).normalized()
 		var right := Vector2(d.y,-d.x)
 		var p := (a+b)*0.5+right*(float(r[4])/2+3.1)
-		if _is_clear(p,1.0):
-			var h := rng.randf_range(4.5,7.0)
-			_prop("district_tree_near",Vector3(p.x,0,p.y),h,0,55.0)
-			_prop("district_tree_far",Vector3(p.x,0,p.y),h,0,150.0,55.0)
+		if a.distance_to(b)>9:
+			for side in ([-1,1] if boulevard else [1]):
+				var tree_pos := (a+b)*0.5+right*float(side)*(float(r[4])/2+3.1)
+				if _is_clear(tree_pos,0.9):
+					var h := rng.randf_range(5.2,7.6)
+					var turn := rng.randf_range(0,TAU)
+					_prop("district_tree_near",Vector3(tree_pos.x,0,tree_pos.y),h,turn,45.0)
+					_prop("district_tree_far",Vector3(tree_pos.x,0,tree_pos.y),h,turn,135.0,45.0)
+					_prop("grass_clump",Vector3(tree_pos.x,0,tree_pos.y),0.3,turn,30.0)
 		if parked.size()<24 and rng.randf()<0.48 and absf(p.x)>10:
 			var cp := (a+b)*0.5+right*(float(r[4])/2-1.1)
 			_spawn_car(CAR_NAMES[parked.size()%CAR_NAMES.size()],Vector3(cp.x,0.03,cp.y),atan2(d.x,d.y))
-	_spawn_car("sedan",Vector3(-3.2,0.03,18),0)
+	_spawn_car("sedan",Vector3(-3.2,0.03,-18),0)
 	_spawn_car("scooter",Vector3(-2.2,0.03,7),0)
 	for side in [-1,1]:
 		_solid(Vector3(side*152,2,0),Vector3(1,5,306))
@@ -528,10 +562,12 @@ func _create_city_life() -> void:
 					sidewalk_paths.append({"from":a.lerp(b,0.15)+offset,"to":a.lerp(b,0.85)+offset})
 		else:
 			sidewalk_paths.append({"from":a,"to":b})
+	traffic_roads.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return (Vector2(a["from"])+Vector2(a["to"])).length_squared()<(Vector2(b["from"])+Vector2(b["to"])).length_squared())
+	sidewalk_paths.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return (Vector2(a["from"])+Vector2(a["to"])).length_squared()<(Vector2(b["from"])+Vector2(b["to"])).length_squared())
 	for i in range(12):
 		if traffic_roads.is_empty():
 			break
-		var edge: Dictionary = traffic_roads[(i*19+37)%traffic_roads.size()]
+		var edge: Dictionary = traffic_roads[(i*3 if i<4 else i*19+37)%traffic_roads.size()]
 		var car := _visual(CAR_NAMES[i%CAR_NAMES.size()],1.48)
 		if car==null:
 			continue
@@ -542,7 +578,7 @@ func _create_city_life() -> void:
 	for i in range(14):
 		if sidewalk_paths.is_empty():
 			break
-		var path: Dictionary = sidewalk_paths[(i*29+23)%sidewalk_paths.size()]
+		var path: Dictionary = sidewalk_paths[(i*3 if i<6 else i*29+23)%sidewalk_paths.size()]
 		var a: Vector2 = path["from"]
 		var b: Vector2 = path["to"]
 		var person := _visual("woman" if i%3==0 else "human",1.65 if i%3==0 else 1.78)
@@ -633,6 +669,7 @@ func _create_player() -> void:
 	actor = _visual("human",1.78)
 	assert(actor!=null)
 	actor.position.y = -0.88
+	actor.rotation.y = PI
 	player.add_child(actor)
 	var players := actor.find_children("*","AnimationPlayer",true,false)
 	if not players.is_empty():
@@ -691,9 +728,9 @@ func toggle_weather() -> void:
 
 func toggle_night() -> void:
 	night = not night
-	sun.light_energy = 0.12 if night else 1.35
+	sun.light_energy = 0.12 if night else 0.92
 	sun.light_color = Color("#92a9dc") if night else Color("#fff1d8")
-	sky.ambient_light_energy = 0.24 if night else 0.65
+	sky.ambient_light_energy = 0.24 if night else 0.42
 	sky.background_mode = Environment.BG_COLOR if night else Environment.BG_SKY
 	sky.background_color = Color("#0d1729")
 
@@ -738,7 +775,7 @@ func _physics_process(delta: float) -> void:
 func _update_camera(weight: float) -> void:
 	var target := (vehicle.position+Vector3.UP*1.3) if active else (player.position+Vector3.UP*0.55)
 	var distance := 6.6 if active else 4.8
-	var offset := Vector3(sin(yaw)*cos(pitch),-sin(pitch)+0.25,cos(yaw)*cos(pitch))*distance
+	var offset := Vector3(sin(yaw)*cos(pitch),-sin(pitch)+0.17,cos(yaw)*cos(pitch))*distance
 	var desired := target+offset
 	var q := PhysicsRayQueryParameters3D.create(target,desired)
 	q.exclude = [player.get_rid()]
