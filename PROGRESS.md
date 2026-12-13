@@ -23,3 +23,5 @@ SwiftShader дал 12 и 5 интервалов соответственно. З
 Recovered unstaged city, HUD, vehicle dynamics, street life, stunt ride, encounters, outer city and tests from local checkout. Runtime validation pending.
 
 R6.1: reproduced assertion at tests/street_life.gd:88. After fix /tmp/gt-tools/godot --headless --path /tmp/r6/game --fixed-fps 60 -s tests/street_life.gd exited 0 with STREET_LIFE_OK.
+
+R6.2: 12 tests passed on first run plus street_life after fix. Geometry 1603 lots, 11596 props, 25 skate parks. 20 ragdoll joints. After HDRI/fir change, weather_pbr_test, outer_city, preset_stress exited 0. Mesa Compatibility captured 3 frames, 960x540. Only pixel statistics reviewed.

@@ -14,3 +14,5 @@ Build: replace assets/*.gd from godot/ in /tmp/citybuild/qa.apk via Python zipfi
 Base ebca890 confirmed upstream. Local street_life has newer delivery checks than /tmp/gt5/game. Preserve local game scripts. Run tests against staged assets and verify Android via Actions. Workflow edits remain local (see OAuth note above).
 
 R6.1: street_life.gd distinguishes stunt rides from active delivery vehicles and repopulates mission scooters at setup. CI 49159554862 covers 8359d84 only.
+
+R6.2 uses godot/nature6 for CC0 HDRI and far tree meshes. Temporary test project /tmp/r6/game uses copied assets from /tmp/gt5/game.

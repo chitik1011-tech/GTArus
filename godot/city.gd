@@ -217,7 +217,9 @@ func _setup_environment() -> void:
 	atmosphere.radiance_size = Sky.RADIANCE_SIZE_128
 	sky.sky = atmosphere
 	day_sky=atmosphere
-	var hdr_path := ROOT+"materials/sky.hdr"
+	var hdr_path := "res://nature6/sky.hdr"
+	if not ResourceLoader.exists(hdr_path):
+		hdr_path=ROOT+"materials/sky.hdr"
 	if ResourceLoader.exists(hdr_path):
 		hdr_sky=Sky.new()
 		var panorama := PanoramaSkyMaterial.new()
@@ -365,6 +367,10 @@ func _parts(name: String) -> Dictionary:
 	return value
 
 func _prop(name: String, position: Vector3, height: float, angle: float, range_end: float = 0.0, range_begin: float = 0.0) -> bool:
+	if name=="district_tree_far" and posmod(roundi(position.x+position.z),3)==0:
+		var fir_basis:=Basis(Vector3.UP,angle).scaled(Vector3.ONE*(height/14.0))
+		_instance(preload("res://nature6/fir.obj"),preload("res://nature6/fir_material.tres"),Transform3D(fir_basis,position),name+"_fir",range_end,range_begin)
+		return true
 	var asset := _parts(name)
 	if asset.is_empty():
 		return false
