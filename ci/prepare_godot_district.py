@@ -148,6 +148,7 @@ def main():
         ("grass_medium_01","grass_clump",.05),
         ("fire_hydrant","hydrant",.50),
         ("tree_small_02","hero_tree",.19),
+        ("shrub_03","shrub",.08),
         ("jacaranda_tree","boulevard_tree",.12),
         ("modular_chainlink_fence","chain_fence",.35),
     ]:
@@ -219,7 +220,7 @@ def main():
         raise RuntimeError("New detailed sedan unavailable; refusing old-vehicle-only build")
     try:
         bundle=get("https://models.vinish.dev/street/street.zip")
-        wanted={"bus-stop":"bus_stop","speed-limit-sign":"speed_sign","stop-sign":"stop_sign","vending-machine":"vending","dumpster":"dumpster","bike-rack":"bike_rack","manhole-cover":"manhole","utility-pole":"utility_pole","wheelie-bin":"wheelie_bin"}
+        wanted={"bus-stop":"bus_stop","speed-limit-sign":"speed_sign","stop-sign":"stop_sign","vending-machine":"vending","dumpster":"dumpster","bike-rack":"bike_rack","manhole-cover":"manhole","utility-pole":"utility_pole","wheelie-bin":"wheelie_bin","litter-bin":"litter_bin","parking-meter":"parking_meter","bollard":"bollard","street-name-sign":"street_name_sign"}
         with zipfile.ZipFile(io.BytesIO(bundle)) as archive:
             for filename in archive.namelist():
                 path=Path(filename)
@@ -247,11 +248,11 @@ def main():
     rgba.putalpha(mask.filter(ImageFilter.GaussianBlur(2.2)))
     rgba.save(MAPS/"puddle.png")
     try:
-        raw=get("https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/wide_street_02_1k.hdr")
+        raw=get("https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/hilly_terrain_01_puresky_1k.hdr")
         if not raw.startswith(b"#?"):
             raise ValueError("Invalid HDRI")
-        (MAPS/"street.hdr").write_bytes(raw)
-        credits.append("Wide Street 02 HDRI, Poly Haven CC0 https://polyhaven.com/a/wide_street_02")
+        (MAPS/"sky.hdr").write_bytes(raw)
+        credits.append("Hilly Terrain 01 Pure Sky HDRI, Poly Haven CC0 https://polyhaven.com/a/hilly_terrain_01_puresky")
     except Exception as exc:
         print("HDRI_UNAVAILABLE",str(exc),flush=True)
     (OUT/"credits.txt").write_text("\n".join(credits))

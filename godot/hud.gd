@@ -7,6 +7,7 @@ var stick_origin := Vector2.ZERO
 var stick_pos := Vector2.ZERO
 var last_look := Vector2.ZERO
 var mouse_look := false
+var settings_dialog: AcceptDialog
 var credits_dialog: AcceptDialog
 
 func _ready() -> void:
@@ -15,9 +16,37 @@ func _ready() -> void:
 	credits_dialog.title="GTArus / Asset credits"
 	credits_dialog.dialog_text=FileAccess.get_file_as_string("res://assets/credits.txt")
 	credits_dialog.min_size=Vector2i(640,320)
+	settings_dialog=AcceptDialog.new()
+	settings_dialog.title="Camera / Graphics"
+	var options:=VBoxContainer.new()
+	var label:=Label.new()
+	label.text="Camera sensitivity"
+	options.add_child(label)
+	var slider:=HSlider.new()
+	slider.min_value=0.4
+	slider.max_value=2.0
+	slider.step=0.1
+	slider.value=game.camera_sensitivity
+	slider.custom_minimum_size=Vector2(280,40)
+	slider.value_changed.connect(func(value:float): game.camera_sensitivity=value; game.apply_quality(game.quality))
+	options.add_child(slider)
+	var invert:=CheckButton.new()
+	invert.text="Invert vertical look"
+	invert.button_pressed=game.invert_camera_y
+	invert.toggled.connect(func(value:bool): game.invert_camera_y=value; game.apply_quality(game.quality))
+	options.add_child(invert)
+	var preset:=OptionButton.new()
+	for name in game.quality_names:
+		preset.add_item(name)
+	preset.select(game.quality)
+	preset.item_selected.connect(func(index:int): game.apply_quality(index))
+	options.add_child(preset)
+	settings_dialog.add_child(options)
+	add_child(settings_dialog)
 	add_child(credits_dialog)
 
 func _process(_delta: float) -> void:
+	game.handbrake=Input.is_physical_key_pressed(KEY_SPACE) or (game.active and move.y>0.5 and absf(game.vehicle_speed)>3.0)
 	queue_redraw()
 
 func _buttons() -> Array[Vector2]:
@@ -41,7 +70,7 @@ func _press(p: Vector2) -> bool:
 		game.toggle_view()
 		return true
 	if p.distance_to(buttons[4])<35:
-		game.cycle_quality()
+		settings_dialog.popup_centered(Vector2i(340,230))
 		return true
 	return false
 
@@ -86,6 +115,8 @@ func _input(event: InputEvent) -> void:
 			game.toggle_view()
 		elif event.keycode==KEY_Q:
 			game.cycle_quality()
+		elif event.keycode==KEY_SPACE:
+			game.handbrake=true
 		elif event.keycode==KEY_I:
 			credits_dialog.popup_centered_ratio(0.85)
 
