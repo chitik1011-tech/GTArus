@@ -22,6 +22,11 @@ adb exec-out screencap -p > android-captures/launch.png
 read -r W H < <(python3 -c 'import struct; print(*struct.unpack(">II",open("android-captures/launch.png","rb").read(24)[16:24]))')
 adb shell input keyevent 33
 sleep 5
+adb logcat -d > android-captures/input.txt
+if ! grep -q GTARUS_MOUNT android-captures/input.txt; then
+  adb shell input tap "$((W*904/960))" "$((H*475/540))"
+  sleep 5
+fi
 adb shell input swipe "$((W*94/960))" "$((H*446/540))" "$((W*94/960))" "$((H*385/540))" 2000
 sleep 10
 adb exec-out screencap -p > android-captures/drive.png

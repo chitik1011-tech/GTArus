@@ -7,9 +7,15 @@ var stick_origin := Vector2.ZERO
 var stick_pos := Vector2.ZERO
 var last_look := Vector2.ZERO
 var mouse_look := false
+var credits_dialog: AcceptDialog
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	credits_dialog=AcceptDialog.new()
+	credits_dialog.title="GTArus / Asset credits"
+	credits_dialog.dialog_text=FileAccess.get_file_as_string("res://assets/credits.txt")
+	credits_dialog.min_size=Vector2i(640,320)
+	add_child(credits_dialog)
 
 func _process(_delta: float) -> void:
 	queue_redraw()
@@ -19,6 +25,9 @@ func _buttons() -> Array[Vector2]:
 
 func _press(p: Vector2) -> bool:
 	var buttons := _buttons()
+	if p.distance_to(Vector2(30,77))<20:
+		credits_dialog.popup_centered_ratio(0.85)
+		return true
 	if p.distance_to(buttons[0])<35:
 		game.interact()
 		return true
@@ -77,6 +86,8 @@ func _input(event: InputEvent) -> void:
 			game.toggle_view()
 		elif event.keycode==KEY_Q:
 			game.cycle_quality()
+		elif event.keycode==KEY_I:
+			credits_dialog.popup_centered_ratio(0.85)
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -145,5 +156,7 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	draw_string(font,Vector2(20,31),"NOVOGRAD",HORIZONTAL_ALIGNMENT_LEFT,-1,19,c)
 	draw_string(font,Vector2(20,51),"%d FPS  ·  %s" % [Engine.get_frames_per_second(),game.quality_names[game.quality]],HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color(1,1,1,.65))
+	draw_circle(Vector2(30,77),11,Color(0,0,0,0.45))
+	draw_string(font,Vector2(27,82),"i",HORIZONTAL_ALIGNMENT_LEFT,-1,15,c)
 	if game.active:
 		draw_string(font,Vector2(size.x/2-40,size.y-25),"%d km/h" % roundi(absf(game.vehicle_speed)*3.6),HORIZONTAL_ALIGNMENT_LEFT,-1,19,c)

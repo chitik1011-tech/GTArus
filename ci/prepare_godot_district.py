@@ -121,6 +121,15 @@ def main():
             destination = MAPS / (name+("_normal" if channel=="nor_gl" else "_rough" if channel=="rough" else "")+".jpg")
             photo(slug,channel,destination,required=(name=="asphalt"))
         photo(slug,"ao",MAPS/(name+"_ao.jpg"))
+    for channel,suffix in [("diff",""),("nor_gl","_normal"),("rough","_rough"),("ao","_ao")]:
+        photo("aerial_asphalt_01",channel,MAPS/("asphalt_alt"+suffix+".jpg"))
+    if all((MAPS/("asphalt_alt"+suffix+".jpg")).is_file() for suffix in ("","_normal","_rough")):
+        for suffix in ("","_normal","_rough","_ao"):
+            alt=MAPS/("asphalt_alt"+suffix+".jpg")
+            if alt.is_file():
+                shutil.copyfile(alt,MAPS/("asphalt"+suffix+".jpg"))
+    for alt in MAPS.glob("asphalt_alt*.jpg"):
+        alt.unlink()
     for name in ("human","woman","scooter","house_suburban"):
         if (SRC/(name+".glb")).exists():
             shutil.copyfile(SRC/(name+".glb"),PROPS/(name+".glb"))

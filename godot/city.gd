@@ -30,6 +30,7 @@ var actor_anim: AnimationPlayer
 var camera: Camera3D
 var hud
 var sky: Environment
+var occluders: Array[OccluderInstance3D] = []
 var sun: DirectionalLight3D
 var vehicle: Node3D
 var vehicle_speed := 0.0
@@ -44,8 +45,10 @@ var quality_names := ["Low","Medium","High","Ultra"]
 var quality_scales := [0.65,0.82,1.0,1.0]
 var wheel_angle := 0.0
 var active_wheels: Array[Node3D] = []
+var parked_colliders: Dictionary = {}
 var wheel_base: Array[Vector3] = []
 var hero_visual: Node3D
+var rider_attached := false
 var puddles: Array[Node3D] = []
 var hdr_sky: Sky
 var day_sky: Sky
@@ -295,7 +298,7 @@ func _update_static_stream(observer: Vector3, initial: bool = false) -> void:
 	var pending: Array[Dictionary] = []
 	for key: String in batches:
 		var b: Dictionary = batches[key]
-		var reach := float(b["end"])
+		var reach := float(b["end"])*float([0.65,0.85,1.0,1.18][quality])
 		if reach<=0:
 			continue
 		var cell: Vector2i = b["cell"]
@@ -413,9 +416,19 @@ func _building(b: Dictionary, index: int) -> void:
 	var height := float(b["h"])
 	var kind := str(b["k"])
 	_solid(Vector3(c.x,height/2,c.y),Vector3(size.x,height,size.y))
+	if height>7 and size.x>8 and size.y>8:
+		var occluder:=OccluderInstance3D.new()
+		var volume:=BoxOccluder3D.new()
+		volume.size=Vector3(size.x*0.56,height*0.62,size.y*0.56)
+		occluder.occluder=volume
+		occluder.position=Vector3(c.x,height*0.38,c.y)
+		add_child(occluder)
+		occluders.append(occluder)
 	var imported_name := "panel_building" if kind=="panel" else "brick_building" if height>7 else "private_house" if kind=="house" or kind=="detached" else "garage_building" if kind=="garage" else ""
 	if imported_name!="" and _whole_building(imported_name,c,size,height,float(b.get("front",0.0))):
 		imported_buildings+=1
+		if b.has("shop"):
+			_shopfront(b,c,size)
 		return
 	var brick := _material("brick", Color("#d4c2b5"))
 	var concrete := _material("concrete", Color("#c7c4b8"))
@@ -452,6 +465,28 @@ func _building(b: Dictionary, index: int) -> void:
 			_prop("shutter",center+forward*0.08-Vector3.UP*(height/2),minf(height-0.4,2.5),angle,80.0)
 	_box(Vector3(c.x,height+0.12,c.y),Vector3(size.x+0.35,0.24,size.y+0.35),roof,0,false,"roofs")
 	_box(Vector3(c.x,0.35,c.y),Vector3(size.x+0.1,0.7,size.y+0.1),concrete,0,false,"plinth")
+
+func _shopfront(b: Dictionary, center: Vector2, size: Vector2) -> void:
+	var turn:=deg_to_rad(float(b.get("front",0)))
+	var forward:=Vector3(sin(turn),0,cos(turn))
+	var tangent:=Vector3(cos(turn),0,-sin(turn))
+	var depth:=size.x if absf(sin(turn))>0.5 else size.y
+	var pos:=Vector3(center.x,0,center.y)+forward*(depth/2+0.32)
+	var brick:=_material("brick",Color("#bba399"))
+	_box(pos+Vector3.UP*0.13,Vector3(6.7,0.26,1.4),brick,turn,false,"shop_step")
+	for i in [-1,1]:
+		_prop("shutter",pos+tangent*float(i)*1.6+Vector3.UP*0.26,2.4,turn,45.0)
+	var signmat:=_material("shop_sign",Color("#203e34"),0.55)
+	_box(pos+Vector3.UP*2.99,Vector3(6.3,0.68,0.35),signmat,turn,false,"shop_sign")
+	var label:=Label3D.new()
+	label.text=str(b["shop"])
+	label.font_size=42
+	label.pixel_size=0.012
+	label.modulate=Color("#f5ead0")
+	label.outline_size=3
+	label.rotation.y=turn
+	label.position=pos+Vector3.UP*2.99+forward*0.20
+	add_child(label)
 
 func _junction_trim(point: Vector2, axis: Vector2, junctions: Dictionary) -> float:
 	var trim := 0.0
@@ -645,6 +680,7 @@ func apply_quality(level: int, save: bool = true) -> void:
 	var viewport:=get_viewport()
 	viewport.scaling_3d_scale=quality_scales[quality]
 	viewport.msaa_3d=Viewport.MSAA_2X if quality>=2 else Viewport.MSAA_DISABLED
+	viewport.use_occlusion_culling=RenderingServer.get_current_rendering_method()!="gl_compatibility" and quality>=1
 	sun.shadow_enabled=quality>0
 	sun.directional_shadow_max_distance=[30.0,55.0,85.0,115.0][quality]
 	camera.far=[125.0,165.0,210.0,260.0][quality]
@@ -674,7 +710,7 @@ func look_drag(relative: Vector2) -> void:
 
 func toggle_view() -> void:
 	first_person=not first_person
-	actor.visible=not active and not first_person
+	actor.visible=(not active or rider_attached) and not first_person
 	camera_orbit=0.0
 	print("GTARUS_VIEW first=",first_person)
 
@@ -704,6 +740,15 @@ func _spawn_car(name: String, location: Vector3, heading: float) -> void:
 	car.set_meta("model_name",name)
 	add_child(car)
 	parked.append(car)
+	var collider:=StaticBody3D.new()
+	var shape:=BoxShape3D.new()
+	shape.size=Vector3(0.52,1.05,1.15) if name=="scooter" else Vector3(1.72,1.34,4.35)
+	var collision:=CollisionShape3D.new()
+	collision.shape=shape
+	collision.position.y=shape.size.y/2
+	collider.add_child(collision)
+	car.add_child(collider)
+	parked_colliders[car]=collider
 
 func _link(a: Vector2, b: Vector2, width: float) -> void:
 	if not traffic_graph.has(a):
@@ -776,6 +821,8 @@ func _place_traffic(data: Dictionary) -> void:
 func _tick_city_life(delta: float) -> void:
 	# Bounded ambient simulation: distant actors are hidden and their animations paused.
 	var observer := vehicle.position if active else player.position
+	for candidate in parked:
+		candidate.visible=candidate==vehicle or candidate.position.distance_squared_to(observer)<95.0*95.0
 	for data: Dictionary in moving_cars:
 		var car: Node3D = data["node"]
 		car.visible=car.position.distance_squared_to(observer)<140.0*140.0
@@ -865,14 +912,24 @@ func interact() -> void:
 		var exit_pos := vehicle.position+side*1.65+Vector3.UP
 		var ray:=PhysicsRayQueryParameters3D.create(vehicle.position+Vector3.UP,exit_pos)
 		ray.exclude=[player.get_rid()]
+		if parked_colliders.has(vehicle):
+			ray.exclude.append((parked_colliders[vehicle] as StaticBody3D).get_rid())
 		if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 			exit_pos=vehicle.position-side*1.65+Vector3.UP
+		if rider_attached:
+			actor.reparent(player,false)
+			actor.position=Vector3(0,-0.88,0)
+			actor.rotation.y=0
+			rider_attached=false
 		player.position=exit_pos
 		player.visible=true
 		actor.visible=not first_person
 		if hero_visual!=null:
 			hero_visual.queue_free()
 			hero_visual=null
+			var key:=str(vehicle.get_meta("model_name","sedan"))+"_hero"
+			model_cache.erase(key)
+			model_cache.erase(key+"_parts")
 			for child in vehicle.get_children():
 				if child is Node3D and not child.is_queued_for_deletion():
 					child.visible=true
@@ -900,7 +957,13 @@ func interact() -> void:
 		player.visible=false
 		player.velocity=Vector3.ZERO
 		var name:=str(vehicle.get_meta("model_name","sedan"))
-		if not bool(vehicle.get_meta("scooter",false)):
+		if bool(vehicle.get_meta("scooter",false)):
+			actor.reparent(vehicle,false)
+			actor.position=Vector3(0,0.16,-0.18)
+			actor.rotation.y=0
+			actor.visible=not first_person
+			rider_attached=true
+		else:
 			hero_visual=_visual(name+"_hero",1.5)
 			if hero_visual!=null:
 				for child in vehicle.get_children():
@@ -952,6 +1015,8 @@ func _physics_process(delta: float) -> void:
 		var next := vehicle.position+Vector3(sin(vehicle_heading),0,cos(vehicle_heading))*vehicle_speed*delta
 		var query := PhysicsRayQueryParameters3D.create(vehicle.position+Vector3.UP*0.65,next+Vector3.UP*0.65)
 		query.exclude = [player.get_rid()]
+		if parked_colliders.has(vehicle):
+			query.exclude.append((parked_colliders[vehicle] as StaticBody3D).get_rid())
 		if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
 			vehicle_speed = 0
 		else:
@@ -1009,6 +1074,8 @@ func _update_camera(weight: float) -> void:
 	if not first_person:
 		var q:=PhysicsRayQueryParameters3D.create(target,desired)
 		q.exclude=[player.get_rid()]
+		if active and parked_colliders.has(vehicle):
+			q.exclude.append((parked_colliders[vehicle] as StaticBody3D).get_rid())
 		var hit:=get_world_3d().direct_space_state.intersect_ray(q)
 		if not hit.is_empty():
 			desired=hit.position+hit.normal*0.18

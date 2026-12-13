@@ -63,12 +63,18 @@ jobs:
           mkdir -p "$HOME/.local/share/godot/export_templates"
           mv "$RUNNER_TEMP/godot-templates/templates" "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
           test -s "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_debug.apk"
+      - name: Restore development signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: gtarus-godot-development-signing-v1
       - name: Configure SDK and debug signing
         shell: bash
         run: |
           mkdir -p "$HOME/.config/godot" "$HOME/.android"
-          rm -f "$HOME/.android/debug.keystore"
-          keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          if [ ! -s "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
           cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
 
@@ -104,6 +110,12 @@ jobs:
           godot --version
           godot --headless --path godot --editor --import 2>&1 | tee "$RUNNER_TEMP/godot-import.log"
           if grep -E 'SCRIPT ERROR|Parse Error' "$RUNNER_TEMP/godot-import.log"; then exit 1; fi
+      - name: Import mobile GPU textures with mipmaps
+        shell: bash
+        run: |
+          python3 ci/godot_texture_import.py
+          godot --headless --path godot --editor --import 2>&1 | tee "$RUNNER_TEMP/godot-textures.log"
+          if grep -E 'SCRIPT ERROR|Parse Error' "$RUNNER_TEMP/godot-textures.log"; then exit 1; fi
       - name: Headless startup smoke test
         shell: bash
         run: |
