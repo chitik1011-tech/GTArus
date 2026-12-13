@@ -80,7 +80,7 @@ func _setup_environment() -> void:
 	sky.background_mode = Environment.BG_SKY
 	sky.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	sky.ambient_light_energy = 0.65
-	sky.reflected_light_source = Environment.REFLECTED_SOURCE_SKY
+	sky.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	sky.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	sky.adjustment_enabled = true
 	sky.adjustment_saturation = 0.93
@@ -138,7 +138,7 @@ func _instance(mesh: Mesh, material: Material, t: Transform3D, group: String, ra
 	batches[key]["transforms"].append(t)
 
 func _box(center: Vector3, dimensions: Vector3, mat: Material, angle: float = 0.0, solid: bool = false, group: String = "solid") -> void:
-	var t := Transform3D(Basis(Vector3.UP, angle).scaled_local(dimensions), center)
+	var t := Transform3D(Basis(Vector3.UP, angle) * Basis.from_scale(dimensions), center)
 	_instance(unit_box, mat, t, group)
 	if solid:
 		_solid(center, dimensions, angle)
@@ -207,7 +207,7 @@ func _prop(name: String, position: Vector3, height: float, angle: float, range_e
 	var s := height / bounds.size.y
 	var center := bounds.get_center()
 	var origin := Vector3(center.x, bounds.position.y, center.z)
-	var t := Transform3D(Basis(Vector3.UP, angle).scaled_local(Vector3.ONE * s),position)
+	var t := Transform3D(Basis(Vector3.UP, angle) * Basis.from_scale(Vector3.ONE * s),position)
 	t = t.translated_local(-origin)
 	for part: Dictionary in asset["parts"]:
 		_instance(part["mesh"],part["material"],t * part["transform"],name,range_end,range_begin)
@@ -274,7 +274,7 @@ func _apartment_module(position: Vector3, angle: float, width: float, height: fl
 	var chosen: Dictionary = candidates[posmod(variant,candidates.size())]
 	var bounds: AABB = chosen["bounds"]
 	var center := bounds.get_center()
-	var t := Transform3D(Basis(Vector3.UP,angle).scaled_local(Vector3(width/bounds.size.x,height/bounds.size.y,0.65)),position)
+	var t := Transform3D(Basis(Vector3.UP,angle) * Basis.from_scale(Vector3(width/bounds.size.x,height/bounds.size.y,0.65)),position)
 	t = t.translated_local(-Vector3(center.x,center.y,bounds.position.z))
 	_instance(chosen["mesh"],chosen["material"],t * chosen["transform"],"facade_module",70.0)
 	return true
