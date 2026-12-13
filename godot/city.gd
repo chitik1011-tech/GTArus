@@ -331,7 +331,7 @@ func _surface(center: Vector3, size: Vector2, mat: StandardMaterial3D, angle: fl
 
 func _get_scene(name: String) -> PackedScene:
 	var path := ROOT + "models/" + name + ".glb"
-	if name.begins_with("street7/") or name.begins_with("urban8/"):
+	if name.begins_with("street7/") or name.begins_with("urban8/") or name.begins_with("canopy/"):
 		path="res://"+name+".glb"
 	elif name.trim_suffix("_hero") in ["saloon", "suv", "compact", "muscle"]:
 		path="res://urban8/"+name+".glb"
@@ -371,6 +371,10 @@ func _parts(name: String) -> Dictionary:
 	return value
 
 func _prop(name: String, position: Vector3, height: float, angle: float, range_end: float = 0.0, range_begin: float = 0.0) -> bool:
+	if name in ["district_tree_near", "boulevard_tree"]:
+		var variant := posmod(roundi(position.x + position.z), 3)
+		if variant != 0:
+			name = "canopy/crown" + str(variant)
 	if name=="district_tree_far" and posmod(roundi(position.x+position.z),3)==0:
 		var fir_basis:=Basis(Vector3.UP,angle).scaled(Vector3.ONE*(height/14.0))
 		_instance(preload("res://nature6/fir.obj"),preload("res://nature6/fir_material.tres"),Transform3D(fir_basis,position),name+"_fir",range_end,range_begin)
@@ -1225,7 +1229,8 @@ func _create_city_life() -> void:
 		var path: Dictionary = sidewalk_paths[(i*3 if i<6 else i*29+23)%sidewalk_paths.size()]
 		var a: Vector2 = path["from"]
 		var b: Vector2 = path["to"]
-		var person := _visual("woman" if i%3==0 else "human",(1.65 if i%3==0 else 1.78)+0.028*(i%5-2))
+		var model: String = ["canopy/harper", "canopy/jordan", "human", "woman", "canopy/jordan", "canopy/harper", "human", "woman"][i%8]
+		var person := _visual(model,(1.65 if model in ["woman", "canopy/harper"] else 1.78)+0.028*(i%5-2))
 		if person==null:
 			continue
 		add_child(person)
@@ -1234,7 +1239,7 @@ func _create_city_life() -> void:
 		var walk:="Walk_Carry" if i%4==1 else ("Walk_Brisk" if pace>1.2 else "Walk_Relaxed")
 		var tops:=["#b3c8dc","#deac86","#929e81","#e3ded2","#9c7488"]
 		for mesh in person.find_children("*","MeshInstance3D",true,false):
-			if mesh.name=="Phone":
+			if mesh.name in ["Phone", "Briefcase"]:
 				mesh.visible=walk=="Walk_Carry"
 			if not str(mesh.name).contains("casualsuit"):
 				continue
