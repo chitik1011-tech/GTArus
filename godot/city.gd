@@ -1002,6 +1002,74 @@ func _traffic_clear(pos: Vector3, heading: float, self_car: Node3D, gap: float) 
 			return false
 	return true
 
+func _traffic_pose_clear(car: Node3D, destination: Vector3, heading: float) -> bool:
+	# Probe the whole short motion, including intermediate rotated poses.
+	var distance := car.position.distance_to(destination)
+	var angle := angle_difference(car.rotation.y, heading)
+	var count := maxi(1, maxi(ceili(distance / 0.4), ceili(absf(angle) / 0.12)))
+	for i in range(1, count + 1):
+		var t := float(i) / float(count)
+		if not _traffic_clear(car.position.lerp(destination,t), lerp_angle(car.rotation.y,heading,t),car,0.0):
+			return false
+	return true
+
+func _advance_traffic(data: Dictionary, delta: float, observer: Vector3) -> void:
+	# Bound work and avoid a large jump after a paused or stalled frame.
+	delta=clampf(delta,0.0,0.1)
+	var car: Node3D = data["node"]
+	var edge: Dictionary = data["edge"]
+	var a: Vector2 = edge["from"]
+	var b: Vector2 = edge["to"]
+	var direction := (b-a).normalized()
+	var speed := float(data["speed"])
+	var lookahead := car.position + Vector3(sin(car.rotation.y),0,cos(car.rotation.y))*2.8
+	if not _traffic_clear(lookahead,car.rotation.y,car,0.5):
+		speed=0.0
+	var offset := Vector2(observer.x-car.position.x,observer.z-car.position.z)
+	if offset.length()<5 and offset.dot(direction)>0 and absf(offset.cross(direction))<2.1:
+		speed=0.0
+	data["actual_speed"] = move_toward(float(data["actual_speed"]),speed,delta*5.0)
+	var travel := float(data["actual_speed"])*delta
+	if travel <= 0.0:
+		return
+	if data.has("transition"):
+		var turn: Dictionary = data["transition"]
+		var progress := minf(1.0, float(turn["progress"]) + travel / maxf(float(turn["length"]),0.01))
+		var destination: Vector3 = (turn["start"] as Vector3).lerp(turn["end"],progress)
+		var heading := lerp_angle(float(turn["heading_start"]),float(turn["heading_end"]),progress)
+		if not _traffic_pose_clear(car,destination,heading):
+			data["actual_speed"]=0.0
+			return
+		car.position=destination
+		car.rotation.y=heading
+		turn["progress"]=progress
+		if progress>=1.0:
+			data["edge"]=turn["edge"]
+			data["t"]=0.0
+			data.erase("transition")
+		return
+	var next_t := minf(1.0,float(data["t"])+travel/maxf(a.distance_to(b),0.1))
+	var p := a.lerp(b,next_t)+Vector2(direction.y,-direction.x)*float(edge["width"])*0.24
+	var destination := Vector3(p.x,0.03,p.y)
+	var heading := atan2(direction.x,direction.y)
+	if not _traffic_pose_clear(car,destination,heading):
+		data["actual_speed"]=0.0
+		return
+	car.position=destination
+	car.rotation.y=heading
+	data["t"]=next_t
+	if next_t>=1.0:
+		var options: Array = traffic_graph.get(b,[])
+		var choices: Array = []
+		for candidate: Dictionary in options:
+			if candidate["to"]!=a:
+				choices.append(candidate)
+		var next_edge: Dictionary = {"from":b,"to":a,"width":edge["width"]} if choices.is_empty() else choices[rng.randi_range(0,choices.size()-1)]
+		var next_direction := (Vector2(next_edge["to"])-b).normalized()
+		var next_pos := b+Vector2(next_direction.y,-next_direction.x)*float(next_edge["width"])*0.24
+		var end := Vector3(next_pos.x,0.03,next_pos.y)
+		data["transition"]={"start":car.position,"end":end,"heading_start":car.rotation.y,"heading_end":atan2(next_direction.x,next_direction.y),"length":maxf(car.position.distance_to(end),0.01),"progress":0.0,"edge":next_edge}
+
 func _tick_city_life(delta: float) -> void:
 	# Bounded ambient simulation: distant actors are hidden and their animations paused.
 	var observer := vehicle.position if active else player.position
@@ -1012,41 +1080,7 @@ func _tick_city_life(delta: float) -> void:
 	for data: Dictionary in moving_cars:
 		var car: Node3D = data["node"]
 		car.visible=car.position.distance_squared_to(observer)<traffic_reach*traffic_reach
-		var edge: Dictionary = data["edge"]
-		var a: Vector2 = edge["from"]
-		var b: Vector2 = edge["to"]
-		var direction := (b-a).normalized()
-		var speed := float(data["speed"])
-		var lookahead:=car.position+Vector3(direction.x,0,direction.y)*2.8
-		if not _traffic_clear(lookahead,car.rotation.y,car,0.5):
-			speed=0.0
-		var offset := Vector2(observer.x-car.position.x,observer.z-car.position.z)
-		if offset.length()<5 and offset.dot(direction)>0 and absf(offset.cross(direction))<2.1:
-			speed=0
-		var old_t:=float(data["t"])
-		var old_edge:=edge.duplicate()
-		var old_position:=car.position
-		var old_heading:=car.rotation.y
-		data["actual_speed"]=move_toward(float(data["actual_speed"]),speed,delta*5.0)
-		data["t"]=old_t+float(data["actual_speed"])*delta/maxf(a.distance_to(b),0.1)
-		if float(data["t"])>=1.0:
-			var options: Array=traffic_graph.get(b,[])
-			var choices: Array=[]
-			for candidate: Dictionary in options:
-				if candidate["to"]!=a:
-					choices.append(candidate)
-			if choices.is_empty():
-				data["edge"]={"from":b,"to":a,"width":edge["width"]}
-			else:
-				data["edge"]=choices[rng.randi_range(0,choices.size()-1)]
-			data["t"]=0.0
-		_place_traffic(data)
-		if not _traffic_clear(car.position,car.rotation.y,car,0.0):
-			data["edge"]=old_edge
-			data["t"]=old_t
-			data["actual_speed"]=0.0
-			car.position=old_position
-			car.rotation.y=old_heading
+		_advance_traffic(data,delta,observer)
 	for data: Dictionary in pedestrians:
 		var person: Node3D=data["node"]
 		var a: Vector2=data["a"]
