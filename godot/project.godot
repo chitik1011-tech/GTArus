@@ -23,6 +23,3 @@ textures/default_filters/use_nearest_mipmap_filter=false
 
 lights_and_shadows/directional_shadow/size=2048
 textures/default_filters/anisotropic_filtering_level=2
-; Compatibility shader budget for Android GLES drivers. The district uses one
-; directional sun and no per-object point/spot lights.
-limits/opengl/max_lights_per_object=1
