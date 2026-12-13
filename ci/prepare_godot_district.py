@@ -8,6 +8,7 @@ import shutil
 import struct
 import subprocess
 import tempfile
+import zipfile
 from urllib.request import Request, urlopen
 from PIL import Image
 from optimize_mobile_textures import optimize
@@ -119,6 +120,7 @@ def main():
         for channel in ("diff","nor_gl","rough"):
             destination = MAPS / (name+("_normal" if channel=="nor_gl" else "_rough" if channel=="rough" else "")+".jpg")
             photo(slug,channel,destination,required=(name=="asphalt"))
+        photo(slug,"ao",MAPS/(name+"_ao.jpg"))
     for name in ("human","woman","scooter","house_suburban"):
         if (SRC/(name+".glb")).exists():
             shutil.copyfile(SRC/(name+".glb"),PROPS/(name+".glb"))
@@ -136,6 +138,8 @@ def main():
         ("rollershutter_window_01","shutter",.85),
         ("grass_medium_01","grass_clump",.05),
         ("fire_hydrant","hydrant",.50),
+        ("tree_small_02","hero_tree",.19),
+        ("modular_chainlink_fence","chain_fence",.35),
     ]:
         try:
             model(args.gltfpack,name,target,ratio)
@@ -152,13 +156,85 @@ def main():
     for required in ("human","scooter","sedan","district_tree_near","district_tree_far","street_lamp_02"):
         if not (PROPS/(required+".glb")).is_file():
             raise ValueError("Missing essential model: "+required)
-    shutil.copyfile("ci/district_city.json",OUT/"district.json")
+    shutil.copyfile("ci/godot_boulevard.json",OUT/"district.json")
     credits = ["Poly Haven CC0: https://polyhaven.com/license", "Asphalt Track, Tree Small 02, Street Lamp 02, Concrete Road Barrier 02, photographs"]+imported
     for path in (SRC/"vehicles"/"credits.txt",SRC/"dressing"/"credits.txt",SRC/"surface-credits.txt"):
         if path.exists():
             credits.append(path.read_text())
     credits.append("Original actor/scooter imports: Innerscene CC0 library; see ci/fetch_assets.py. House: kayquer CC0 kit.")
     credits.extend(mint_credits)
+
+    # Separate licensed hero cars (full interiors, independent wheel nodes).
+    for target,slug,title in [
+        ("sedan","executive-sedan","Executive Sedan"),
+        ("saloon","sport-sedan","Sport Sedan"),
+        ("coupe","rear-engine-sports-coupe","Rear-Engine Sports Coupe"),
+        ("compact","hot-hatchback","Hot Hatchback"),
+    ]:
+        try:
+            raw=get("https://models.vinish.dev/realistic-cars/"+slug+".glb")
+            if raw[:4]!=b"glTF" or len(raw)>20*1024*1024:
+                raise ValueError("Invalid vehicle GLB")
+            with tempfile.TemporaryDirectory() as work:
+                work=Path(work)
+                source=work/"source.glb"
+                source.write_bytes(raw)
+                normalized=work/"normalized.glb"
+                subprocess.run(["blender","-b","--factory-startup","--python-exit-code","1","--python","ci/blender_vehicle_import.py","--",str(source),str(normalized)],check=True,timeout=150)
+                products=[]
+                for suffix,ratio,limit in [("_hero",.48,1024),("",.095,512)]:
+                    result=work/(target+suffix+".glb")
+                    subprocess.run([args.gltfpack,"-i",str(normalized),"-o",str(result),"-noq","-si",str(ratio),"-se","0.1","-sa","-kn","-km"],check=True)
+                    optimize(result,limit)
+                    glb=result.read_bytes()
+                    doc=json.loads(glb[20:20+struct.unpack_from("<I",glb,12)[0]])
+                    tris=sum(doc["accessors"][p["indices"]]["count"]//3 for m in doc["meshes"] for p in m["primitives"])
+                    if tris>(85000 if suffix else 24000):
+                        raise ValueError("Vehicle LOD over budget")
+                    products.append(result)
+                    print("BOULEVARD_CAR_OK",result.name,tris,len(glb),flush=True)
+                for result in products:
+                    shutil.copyfile(result,PROPS/result.name)
+            credits.append(title+" by vinish.dev https://vinish.dev/free-3d-models/realistic-cars CC BY 4.0; Blender normalized, simplified LODs.")
+        except Exception as exc:
+            print("BOULEVARD_CAR_UNAVAILABLE",target,str(exc),flush=True)
+    try:
+        bundle=get("https://models.vinish.dev/street/street.zip")
+        wanted={"bus-stop":"bus_stop","speed-limit-sign":"speed_sign","stop-sign":"stop_sign","vending-machine":"vending","dumpster":"dumpster","bike-rack":"bike_rack","manhole-cover":"manhole","utility-pole":"utility_pole","wheelie-bin":"wheelie_bin"}
+        with zipfile.ZipFile(io.BytesIO(bundle)) as archive:
+            for filename in archive.namelist():
+                path=Path(filename)
+                if path.suffix==".glb" and path.stem in wanted:
+                    data=archive.read(filename)
+                    if data[:4]!=b"glTF" or len(data)>4*1024*1024:
+                        raise ValueError("Invalid prop")
+                    (PROPS/(wanted[path.stem]+".glb")).write_bytes(data)
+                    print("BOULEVARD_PROP_OK",path.stem,flush=True)
+        credits.append("Street Props by vinish.dev https://vinish.dev/free-3d-models/street-props CC BY 4.0.")
+    except Exception as exc:
+        print("BOULEVARD_PROPS_UNAVAILABLE",str(exc),flush=True)
+    from PIL import ImageDraw, ImageFilter
+    mask=Image.new("L",(128,128))
+    draw=ImageDraw.Draw(mask)
+    import math,random
+    rng=random.Random(243)
+    points=[]
+    for i in range(48):
+        angle=i*math.tau/48
+        rad=45+7*math.sin(3*angle)+rng.uniform(-4,4)
+        points.append((64+math.cos(angle)*rad,64+math.sin(angle)*rad))
+    draw.polygon(points,fill=235)
+    rgba=Image.new("RGBA",mask.size,(255,255,255,0))
+    rgba.putalpha(mask.filter(ImageFilter.GaussianBlur(2.2)))
+    rgba.save(MAPS/"puddle.png")
+    try:
+        raw=get("https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/wide_street_02_1k.hdr")
+        if not raw.startswith(b"#?"):
+            raise ValueError("Invalid HDRI")
+        (MAPS/"street.hdr").write_bytes(raw)
+        credits.append("Wide Street 02 HDRI, Poly Haven CC0 https://polyhaven.com/a/wide_street_02")
+    except Exception as exc:
+        print("HDRI_UNAVAILABLE",str(exc),flush=True)
     (OUT/"credits.txt").write_text("\n".join(credits))
     print("GODOT_ASSETS_READY", len(list(PROPS.glob("*.glb"))), len(list(MAPS.glob("*.jpg"))), flush=True)
 

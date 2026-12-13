@@ -7,12 +7,15 @@ on:
       - '.github/workflows/godot-android.yml'
       - 'ci/**'
   workflow_dispatch:
+concurrency:
+  group: godot-boulevard-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 55
     env:
       GODOT_VERSION: '4.4.1'
     steps:
@@ -83,6 +86,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y blender
           python3 -m pip install Pillow==11.3.0
           curl -fsSL --retry 3 https://github.com/zeux/meshoptimizer/releases/download/v0.25/gltfpack-ubuntu.zip -o "$RUNNER_TEMP/gltfpack.zip"
           echo "78fe884c216cf14434b11d932940891e891b9fa021082e4eeb6460e633d90d12  $RUNNER_TEMP/gltfpack.zip" | sha256sum --check
