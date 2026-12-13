@@ -14,7 +14,8 @@ def excluded(obj):
     while node:
         names.append(node.name.lower())
         node=node.parent
-    return any(term in name for name in names for term in remove_terms)
+    # A parent named Ground Floor or Street Facade is architecture, not terrain.
+    return any(term in name.replace('ground_floor','').replace('ground floor','').replace('groundfloor','').replace('street','') for name in names for term in remove_terms)
 for obj in list(bpy.context.scene.objects):
     if obj.type=="MESH" and excluded(obj):
         bpy.data.objects.remove(obj,do_unlink=True)
@@ -34,7 +35,7 @@ for mat in bpy.data.materials:
         continue
     nodes=mat.node_tree.nodes
     shader=next((n for n in nodes if n.type=="BSDF_PRINCIPLED"),None)
-    if shader is None:
+    if shader is None or shader.inputs["Base Color"].is_linked:
         continue
     def image_node(suffix,noncolor=False):
         f=maps/(material_type+suffix+".jpg")

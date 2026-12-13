@@ -9,7 +9,70 @@ from pathlib import Path
 import tempfile
 from urllib.request import Request, urlopen
 
-import bpy
+import math
+import random
+
+
+def courtyard_layout(district):
+    """Reserve metre-sized plots before scattering plants around the amenities."""
+    obstacles = []
+    for building in district['buildings']:
+        (x, z), _, (u, v), _ = building['p']
+        obstacles.append((x-1, z-1, u+1, v+1))
+    for lot in district['parking']:
+        x, z = lot['x'], lot['z']
+        w, d = lot['w']/2+.5, lot['d']/2+.5
+        obstacles.append((x-w, z-d, x+w, z+d))
+    for x, z, u, v, width, drive, *_ in district['roads']:
+        r = width/2 + (2.4 if drive else .15)
+        obstacles.append((min(x,u)-r, min(z,v)-r, max(x,u)+r, max(z,v)+r))
+    for prop in district['props']:
+        x, z = prop['x'], prop['z']
+        obstacles.append((x-1.5, z-1.5, x+1.5, z+1.5))
+
+    result = []
+    for index, plot in enumerate(district['green']):
+        (left, top), _, (right, bottom), _ = plot['p']
+        rng = random.Random(5071 + index)
+        busy = [b for b in obstacles if b[0]<right and b[2]>left and b[1]<bottom and b[3]>top]
+        items = []
+
+        def place(kind, w, d, h, angle=0, attempts=40):
+            if w > right-left or d > bottom-top:
+                return False
+            for _ in range(attempts):
+                x = round(rng.uniform(left+w/2, right-w/2), 2)
+                z = round(rng.uniform(top+d/2, bottom-d/2), 2)
+                rect = (x-w/2, z-d/2, x+w/2, z+d/2)
+                if any(a<rect[2] and c>rect[0] and b<rect[3] and e>rect[1] for a,b,c,e in busy):
+                    continue
+                items.append([kind, x, z, round(h, 2), round(angle, 4)])
+                busy.append(rect)
+                obstacles.append(rect)
+                return True
+            return False
+
+        # Keep a walk through plots without an authored footway.
+        mid = (left+right)/2
+        if not any(a<mid+1 and c>mid-1 for a,b,c,e in busy):
+            busy.append((mid-1, top, mid+1, bottom))
+            items.append(['path', mid, (top+bottom)/2, bottom-top, 0])
+        theme = ('sandbox', 'pergola', 'bars', 'garden')[index % 4]
+        if not place(theme, 4.6, 4, 1, attempts=100):
+            place('garden', 2.6, 1.6, 1)
+        place('seat', 3.6, 1.8, .85, math.pi if index%2 else 0)
+        if index%3 == 0:
+            place('bike_rack', 3.2, 2, .9)
+        if index%2:
+            place('street_lamp_02', 1.6, 1.6, 4.2)
+        area = (right-left)*(bottom-top)
+        for _ in range(min(10, 2+int(area/90))):
+            place('tree', 4, 4, rng.uniform(4.8, 7.6), rng.uniform(0, math.tau))
+        for kind, n, span, low, high in [('shrub', 7, 1.35, .45, .9), ('grass_clump', 13, .6, .16, .35)]:
+            for _ in range(n):
+                place(kind, span, span, rng.uniform(low, high), rng.uniform(0, math.tau), 8)
+        result.append(items)
+    return result
 
 ASSETS = {
     "street_lamp_02": (1200, "94023fbd7e6392d9276d91ca36c00144"),
@@ -83,8 +146,10 @@ def bake_asset(model, triangle_budget, output):
     print(f"{model.stem}: {initial} -> {final} triangles, {output.stat().st_size} bytes")
 
 
-OUT.mkdir(parents=True, exist_ok=True)
-for name, (budget, digest) in ASSETS.items():
-    with tempfile.TemporaryDirectory() as name_directory:
-        model = source(name, digest, Path(name_directory))
-        bake_asset(model, budget, OUT / f"{name}.glb")
+if __name__ == '__main__':
+    import bpy
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name, (budget, digest) in ASSETS.items():
+        with tempfile.TemporaryDirectory() as name_directory:
+            model = source(name, digest, Path(name_directory))
+            bake_asset(model, budget, OUT / f"{name}.glb")

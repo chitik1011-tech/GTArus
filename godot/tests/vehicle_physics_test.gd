@@ -58,5 +58,43 @@ func run_checks() -> void:
 		push_error("Vehicle did not stop at the wall as expected")
 		quit(1)
 		return
+	var dry:=slide(game,false,false)
+	var rain:=slide(game,true,false)
+	var drift:=slide(game,false,true)
+	var slow:=course(game,30)
+	var fast:=course(game,120)
+	print("CHECK lateral dry=",dry," wet=",rain," handbrake=",drift," course30=",slow," course120=",fast)
+	if not (rain>dry and drift>dry and slow.distance_to(fast)<0.35 and slow.y>8 and slow.z>5):
+		push_error("Grip, coasting or time step regression")
+		quit(1)
+		return
 	print("VEHICLE_FIXTURE_OK")
 	quit()
+
+func reset_car(game) -> void:
+	game.vehicle.position=Vector3.ZERO
+	game.vehicle_heading=0.0
+	game.vehicle_speed=0.0
+	game.steering=0.0
+	game.car_velocity=Vector3.ZERO
+	game.chase_distance=5.2
+	game.wet=false
+	game.handbrake=false
+
+func slide(game, wet:bool, brake:bool) -> float:
+	reset_car(game)
+	game.wet=wet
+	game.handbrake=brake
+	game.vehicle_speed=14.0
+	game.car_velocity=Vector3(0,0,14)
+	for i in 24:
+		game._drive(1.0/60,Vector2(1,0))
+	return absf(game.car_velocity.dot(game.vehicle.basis.x))
+
+func course(game, hz:int) -> Vector3:
+	reset_car(game)
+	for i in 2*hz:
+		game._drive(1.0/hz,Vector2.UP)
+	for i in hz/2:
+		game._drive(1.0/hz,Vector2.ZERO)
+	return Vector3(game.vehicle.position.z,game.vehicle_speed,game.chase_distance)

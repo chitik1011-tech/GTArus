@@ -6,6 +6,13 @@ adb shell am force-stop com.gtarus.godot || true
 adb install -r "${1:-dist/GTArus-Godot-debug.apk}"
 adb shell settings put secure immersive_mode_confirmations confirmed || true
 adb shell input keyevent 82 || true
+# Settle landscape configuration before Godot initializes the render thread.
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+adb shell wm size 540x960
+adb shell wm density 200
+adb shell am wait-for-broadcast-idle >/dev/null
+sleep 3
 adb logcat -c
 adb shell am start -W -n com.gtarus.godot/com.godot.game.GodotApp
 for i in $(seq 1 60); do
@@ -13,7 +20,7 @@ for i in $(seq 1 60); do
   if grep -q GTARUS_CITY_READY android-captures/startup.txt; then break; fi
   sleep 2
 done
-adb logcat -d | grep GTARUS_CITY_READY
+grep GTARUS_CITY_READY android-captures/startup.txt
 # Preserve a real device frame even if the renderer stalls immediately afterward.
 adb exec-out screencap -p > android-captures/launch.png
 read -r W H < <(python3 -c 'import struct; print(*struct.unpack(">II",open("android-captures/launch.png","rb").read(24)[16:24]))')
