@@ -2,6 +2,7 @@
 set -euo pipefail
 mkdir -p android-captures
 trap 'adb logcat -d > android-captures/logcat.txt || true' EXIT
+adb shell am force-stop com.gtarus.godot || true
 adb install -r "${1:-dist/GTArus-Godot-debug.apk}"
 adb shell settings put secure immersive_mode_confirmations confirmed || true
 adb shell input keyevent 82 || true
@@ -13,6 +14,9 @@ for i in $(seq 1 60); do
   sleep 2
 done
 adb logcat -d | grep GTARUS_CITY_READY
+# Preserve a real device frame even if the renderer stalls immediately afterward.
+adb exec-out screencap -p > android-captures/launch.png
+read -r W H < <(python3 -c 'import struct; print(*struct.unpack(">II",open("android-captures/launch.png","rb").read(24)[16:24]))')
 # Wait for a rendered main-loop sample, not just asset initialization.
 for i in $(seq 1 60); do
   adb logcat -d > android-captures/gameplay.txt
@@ -20,8 +24,6 @@ for i in $(seq 1 60); do
   sleep 2
 done
 grep GTARUS_SAMPLE android-captures/gameplay.txt
-adb exec-out screencap -p > android-captures/launch.png
-read -r W H < <(python3 -c 'import struct; print(*struct.unpack(">II",open("android-captures/launch.png","rb").read(24)[16:24]))')
 adb shell uiautomator dump /sdcard/gtarus-window.xml >/dev/null 2>&1 || true
 adb pull /sdcard/gtarus-window.xml android-captures/window.xml >/dev/null 2>&1 || true
 python3 - <<'PY'
