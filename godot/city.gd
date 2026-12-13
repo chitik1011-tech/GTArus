@@ -38,6 +38,9 @@ var actor: Node3D
 var actor_anim: AnimationPlayer
 var camera: Camera3D
 var hud
+var life
+var stunts
+var encounters
 var sky: Environment
 var occluders: Array[OccluderInstance3D] = []
 var sun: DirectionalLight3D
@@ -60,6 +63,7 @@ var car_velocity := Vector3.ZERO
 var chase_heading := 0.0
 var chase_target := Vector3.ZERO
 var chase_distance := 5.2
+var chase_speed := 0.0
 var chase_initialized := false
 var camera_sensitivity := 1.0
 var camera_manual_timer := 0.0
@@ -124,11 +128,21 @@ func _ready() -> void:
 		camera_sensitivity=clampf(float(config.get_value("camera","sensitivity",1.0)),0.4,2.0)
 	apply_quality(quality,false)
 	var layer := CanvasLayer.new()
+	layer.layer=50
 	add_child(layer)
 	hud = HUD_SCRIPT.new()
 	hud.game = self
 	layer.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	stunts=preload("res://stunt_ride.gd").new()
+	add_child(stunts)
+	stunts.setup(self)
+	life=preload("res://street_life.gd").new()
+	add_child(life)
+	life.setup(self)
+	encounters=preload("res://street_encounters.gd").new()
+	add_child(encounters)
+	encounters.setup(self)
 	screenshot_mode = OS.has_environment("GTARUS_CAPTURE_DIR")
 	print("GTARUS_CITY_READY buildings=", footprints.size(), " imported=", imported_buildings, " roads=", roads.size(), " batches=", batches.size())
 	if OS.has_environment("GTARUS_SELFTEST"):
@@ -277,7 +291,7 @@ func _solid(center: Vector3, size: Vector3, angle: float = 0.0) -> void:
 	shape.size = size
 	col.shape = shape
 	body.add_child(col)
-	add_child(body)
+	(district_chunk if district_chunk != null else self).add_child(body)
 
 func _instance(mesh: Mesh, material: Material, t: Transform3D, group: String, range_end: float = 0.0, range_begin: float = 0.0) -> void:
 	# Batches are spatially split so the engine culls by block, not by entire city.
@@ -385,8 +399,8 @@ func _make_batch(key: String) -> void:
 	_apply_batch_quality(item)
 	if b["group"] in ["ground","grass_clump","district_tree_far","shrub","aircon","wires","manhole","litter_bin","parking_meter","road_marks"] or float(b["begin"])>0:
 		item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(item)
-	if float(b["end"])>0:
+	(district_chunk if district_chunk != null else self).add_child(item)
+	if district_chunk == null and float(b["end"])>0:
 		streamed_nodes[key]=item
 
 func _flush_batches() -> void:
@@ -400,6 +414,9 @@ func _update_static_stream(observer: Vector3, initial: bool = false) -> void:
 	# Bounded GPU instance buffers; the shared source mesh cache stays resident.
 	# Distant batches are released; a 30m hysteresis prevents repeated rebuilds.
 	var here := Vector2(observer.x,observer.z)
+	suburbs.stream(self,here,initial)
+	if not initial:
+		suburbs.recycle(self,here)
 	var budget := 10000 if initial else 16
 	var pending: Array[Dictionary] = []
 	for key: String in batches:
@@ -445,7 +462,7 @@ func _wall(center: Vector3, width: float, height: float, angle: float, material:
 	item.material_override = mat
 	item.position = center
 	item.rotation.y = angle
-	add_child(item)
+	(district_chunk if district_chunk != null else self).add_child(item)
 
 func _apartment_module(position: Vector3, angle: float, width: float, height: float, variant: int) -> bool:
 	# Source is a modular facade kit, not a finished building. Pick individual
@@ -528,8 +545,9 @@ func _building(b: Dictionary, index: int) -> void:
 		volume.size=Vector3(size.x*0.56,height*0.62,size.y*0.56)
 		occluder.occluder=volume
 		occluder.position=Vector3(c.x,height*0.38,c.y)
-		add_child(occluder)
-		occluders.append(occluder)
+		(district_chunk if district_chunk != null else self).add_child(occluder)
+		if district_chunk == null:
+			occluders.append(occluder)
 	var imported_name := "panel_building" if kind=="panel" else "brick_building" if height>7 else "private_house" if kind=="house" or kind=="detached" else "garage_building" if kind=="garage" else ""
 	if height>7 and kind=="stalinka" and index%3==0 and _get_scene("walkup_building")!=null:
 		imported_name="walkup_building"
@@ -562,7 +580,9 @@ func _building(b: Dictionary, index: int) -> void:
 				for edge in [-1.0,1.0]:
 					_detail_box(face+axis*edge*(span/2-0.3)+Vector3.UP*height*0.48,Vector3(0.14,height*0.95,0.15),steel,turn)
 	if imported_name!="" and _whole_building(imported_name,c,size,height,float(b.get("front",0.0))):
-		imported_buildings+=1
+		if district_chunk == null or not b.has("counted"):
+			imported_buildings+=1
+			b["counted"]=true
 		return
 	var brick := _material("brick", Color("#d4c2b5"))
 	var concrete := _material("concrete", Color("#c7c4b8"))
@@ -628,7 +648,7 @@ func _shopfront(b: Dictionary, center: Vector2, size: Vector2) -> void:
 	label.outline_size=3
 	label.rotation.y=turn
 	label.position=pos+Vector3.UP*2.99+forward*0.20
-	add_child(label)
+	(district_chunk if district_chunk != null else self).add_child(label)
 
 func _junction_trim(point: Vector2, axis: Vector2, junctions: Dictionary) -> float:
 	var trim := 0.0
@@ -638,28 +658,20 @@ func _junction_trim(point: Vector2, axis: Vector2, junctions: Dictionary) -> flo
 			trim=maxf(trim,float(edge["width"])*0.5+2.35)
 	return trim
 
-func _build_district() -> void:
-	# Reserve starting vehicles before any random parking or traffic is created.
-	_spawn_car("sedan",Vector3(-4.4,0.03,6.5),PI)
-	_spawn_car("scooter",Vector3(-0.2,0.03,10.0),PI)
-	_solid(Vector3(0,-0.5,0),Vector3(308,1,308))
-	var grass := _material("grass",Color("#9fae80"))
-	var asphalt := _material("asphalt",Color("#d2d0ca"),0.88)
-	var paving := _material("pavement",Color("#d3d0c8"))
-	var paint := _material("paint",Color("#dedcd0"))
-	_surface(Vector3(0,-0.015,0),Vector2(310,310),grass,0,3.0)
-	var junctions: Dictionary = {}
-	for road: Array in roads:
-		if int(road[5])!=1:
-			continue
-		var start := Vector2(float(road[0]),float(road[1]))
-		var finish := Vector2(float(road[2]),float(road[3]))
-		var axis := (finish-start).normalized()
-		for endpoint: Vector2 in [start,finish]:
-			if not junctions.has(endpoint):
-				junctions[endpoint]=[]
-			junctions[endpoint].append({"direction":axis,"width":float(road[4])})
-	for r: Array in roads:
+var suburbs := preload("res://outer_city.gd").new()
+var district_chunk: Node3D
+
+# Extend the tangent planes through the outside of each curved joint.
+func _joint_overlap(a:Vector2,b:Vector2) -> float:
+	if a.x!=b.x and a.y!=b.y and maxf(absf(a.x),absf(a.y))>200:
+		return 0.85
+	return 0.06
+
+func _draw_roads(segments: Array, junctions: Dictionary, outer := false) -> void:
+	var asphalt := _material("asphalt")
+	var paving := _material("pavement")
+	var paint := _material("paint")
+	for r: Array in segments:
 		var a := Vector2(float(r[0]),float(r[1]))
 		var b := Vector2(float(r[2]),float(r[3]))
 		var d := b-a
@@ -669,7 +681,7 @@ func _build_district() -> void:
 		var drive := int(r[5])==1
 		var right := Vector2(cos(angle),-sin(angle))
 		if drive:
-			_surface(Vector3(c.x,0.016,c.y),Vector2(width,d.length()+0.12),asphalt,angle,4.0)
+			_surface(Vector3(c.x,0.016,c.y),Vector2(width,d.length()+2*_joint_overlap(a,b)),asphalt,angle,4.0)
 			var axis := d.normalized()
 			var trim_a := _junction_trim(a,axis,junctions)
 			var trim_b := _junction_trim(b,axis,junctions)
@@ -683,7 +695,10 @@ func _build_district() -> void:
 					_box(Vector3(edge.x,0.07,edge.y),Vector3(0.18,0.14,clear_len),paving,angle,false,"curbs")
 			if clear_len>3.5:
 				if width>=8:
-					_box(Vector3(walk_center.x,0.023,walk_center.y),Vector3(0.12,0.009,minf(3.2,clear_len-0.4)),paint,angle,false,"markings")
+					var dashes := maxi(1,roundi(clear_len/7.0))
+					for i in dashes:
+						var dash := a+axis*(trim_a+clear_len*(i+0.5)/dashes)
+						_box(Vector3(dash.x,0.023,dash.y),Vector3(0.12,0.009,minf(3.2,clear_len-0.4)),paint,angle,false,"markings")
 				for side in [-1,1]:
 					var edge_mark := walk_center+right*float(side)*(width/2-0.16)
 					if width>=10:
@@ -692,12 +707,37 @@ func _build_district() -> void:
 					for strip in range(-4,5):
 						var cross := a+axis*(trim_a-0.9)+right*float(strip)*0.95
 						_box(Vector3(cross.x,0.025,cross.y),Vector3(0.55,0.008,2.4),paint,angle,false,"markings")
-			if rng.randf()<0.26:
+			if not outer and rng.randf()<0.26:
 				var p := c+right*(width/2+2.55)
 				if _is_clear(p,0.2):
 					_prop("street_lamp_02",Vector3(p.x,0,p.y),5.5,angle)
 		else:
 			_surface(Vector3(c.x,0.035,c.y),Vector2(width,d.length()),paving,angle,2.0)
+
+func _build_district() -> void:
+	# Reserve starting vehicles before any random parking or traffic is created.
+	_spawn_car("sedan",Vector3(-4.4,0.03,6.5),PI)
+	_spawn_car("scooter",Vector3(-0.2,0.03,10.0),PI)
+	_solid(Vector3(0,-0.5,0),Vector3(2000,1,2000))
+	var grass := _material("grass",Color("#9fae80"))
+	var asphalt := _material("asphalt",Color("#d2d0ca"),0.88)
+	var paving := _material("pavement",Color("#d3d0c8"))
+	var paint := _material("paint",Color("#dedcd0"))
+	_surface(Vector3(0,-0.015,0),Vector2(2020,2020),grass,0,3.0)
+	var inner_roads := roads.duplicate()
+	suburbs.layout(roads)
+	var junctions: Dictionary = suburbs.junctions
+	for road: Array in roads:
+		if int(road[5])!=1:
+			continue
+		var start := Vector2(float(road[0]),float(road[1]))
+		var finish := Vector2(float(road[2]),float(road[3]))
+		var axis := (finish-start).normalized()
+		for endpoint: Vector2 in [start,finish]:
+			if not junctions.has(endpoint):
+				junctions[endpoint]=[]
+			junctions[endpoint].append({"direction":axis,"width":float(road[4])})
+	_draw_roads(inner_roads,junctions)
 	for i in range(footprints.size()):
 		_building(footprints[i],i)
 	for yard: Array in map.get("courtyards",[]):
@@ -721,7 +761,7 @@ func _build_district() -> void:
 			else:
 				_prop("grass_clump",Vector3(p.x,0,p.y),rng.randf_range(0.16,0.42),rng.randf_range(0,TAU),38.0)
 	# Tree-lined roads, parked cars and urban props.
-	for r: Array in roads:
+	for r: Array in inner_roads:
 		if int(r[5])!=1:
 			continue
 		var boulevard := absf(float(r[0]))<35 and absf(float(r[2]))<35
@@ -789,11 +829,10 @@ func _build_district() -> void:
 			var basis:=Basis.looking_at(axis,Vector3.UP)*Basis(Vector3.RIGHT,PI/2)
 			_instance(cable,cable_mat,Transform3D(basis,(a+b)*0.5),"wires",65.0)
 	_make_puddles()
-	
-	
+	footprints.append_array(suburbs.lots)
 	for side in [-1,1]:
-		_solid(Vector3(side*152,2,0),Vector3(1,5,306))
-		_solid(Vector3(0,2,side*152),Vector3(306,5,1))
+		_solid(Vector3(side*1000.5,2,0),Vector3(1,5,2001))
+		_solid(Vector3(0,2,side*1000.5),Vector3(2001,5,1))
 
 func _detail_box(pos: Vector3, size: Vector3, mat: Material, turn: float = 0.0) -> void:
 	var basis := Basis(Vector3.UP,turn)*Basis.from_scale(size)
@@ -916,11 +955,51 @@ func _apply_batch_quality(item: MultiMeshInstance3D) -> void:
 	item.visibility_range_begin=begin*factor
 	item.visible=not (item.get_meta("kind","")=="grass_clump" and quality==0)
 
+var street_probe:ReflectionProbe
+var probe_age:=0.0
+
+func _refresh_probe(force:=false) -> void:
+	if quality!=3 or player==null:
+		if street_probe:
+			street_probe.queue_free()
+			street_probe=null
+		return
+	var focus:Vector3=(vehicle.position if active else player.position)
+	focus.y=2.8
+	if not street_probe:
+		street_probe=ReflectionProbe.new()
+		street_probe.size=Vector3(85,35,85)
+		street_probe.max_distance=72
+		street_probe.box_projection=true
+		street_probe.enable_shadows=false
+		street_probe.update_mode=ReflectionProbe.UPDATE_ONCE
+		street_probe.intensity=0.85
+		street_probe.position=focus
+		add_child(street_probe)
+	elif force or (probe_age>1.8 and focus.distance_to(street_probe.position)>18):
+		street_probe.position=focus
+		street_probe.update_mode=ReflectionProbe.UPDATE_ONCE
+		probe_age=0
+
 func apply_quality(level: int, save: bool = true) -> void:
 	quality=clampi(level,0,3)
 	var viewport:=get_viewport()
 	viewport.scaling_3d_scale=quality_scales[quality]
-	viewport.msaa_3d=Viewport.MSAA_2X if quality>=2 else Viewport.MSAA_DISABLED
+	viewport.msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][quality]
+	var ultra:=quality==3
+	sky.tonemap_mode=Environment.TONE_MAPPER_ACES if ultra else Environment.TONE_MAPPER_FILMIC
+	sky.tonemap_exposure=1.12 if ultra else 1.0
+	sky.glow_enabled=ultra
+	sky.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
+	sky.glow_intensity=0.48
+	sky.glow_strength=0.84
+	sky.glow_hdr_threshold=1.12
+	sky.glow_hdr_scale=1.35
+	sky.glow_bloom=0.035
+	sky.fog_sun_scatter=0.32 if ultra else 0.0
+	sky.fog_aerial_perspective=0.45 if ultra else 0.0
+	sky.ambient_light_source=Environment.AMBIENT_SOURCE_SKY if ultra and not night else Environment.AMBIENT_SOURCE_COLOR
+	_refresh_probe(true)
 	viewport.use_occlusion_culling=RenderingServer.get_current_rendering_method()!="gl_compatibility" and quality>=1
 	sun.shadow_enabled=quality>0
 	sun.directional_shadow_max_distance=[30.0,55.0,85.0,115.0][quality]
@@ -930,7 +1009,7 @@ func apply_quality(level: int, save: bool = true) -> void:
 	sun.directional_shadow_split_1=0.12 if quality>=2 else 0.28
 	sun.directional_shadow_split_2=0.30
 	sun.directional_shadow_split_3=0.60
-	RenderingServer.directional_shadow_atlas_set_size([1024,2048,2048,4096][quality],true)
+	RenderingServer.directional_shadow_atlas_set_size([1024,2048,2048,2048][quality],true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([0,2,3,4][quality])
 	sky.fog_enabled=quality>0
 	sky.fog_light_color=Color("#becdd9")
@@ -944,11 +1023,14 @@ func apply_quality(level: int, save: bool = true) -> void:
 	for puddle in puddles:
 		puddle.visible=wet and quality>0
 	if save:
-		var cfg:=ConfigFile.new()
-		cfg.set_value("graphics","preset",quality)
-		cfg.set_value("camera","sensitivity",camera_sensitivity)
-		cfg.save("user://quality.cfg")
+		save_settings()
 	print("GTARUS_QUALITY ",quality_names[quality])
+
+func save_settings() -> void:
+	var cfg:=ConfigFile.new()
+	cfg.set_value("graphics","preset",quality)
+	cfg.set_value("camera","sensitivity",camera_sensitivity)
+	cfg.save("user://quality.cfg")
 
 func cycle_quality() -> void:
 	apply_quality((quality+1)%4)
@@ -957,7 +1039,7 @@ func look_drag(relative: Vector2) -> void:
 	# Screen Y grows downward; negative drag must raise the view.
 	var dy:=relative.y*camera_sensitivity
 	if active:
-		camera_orbit=wrapf(camera_orbit+relative.x*0.006*camera_sensitivity,-PI,PI)
+		camera_orbit=wrapf(camera_orbit-relative.x*0.006*camera_sensitivity,-PI,PI)
 		camera_pitch=clampf(camera_pitch-dy*0.004,-0.65 if first_person else -0.35,0.65 if first_person else 0.30)
 		camera_manual_timer=1.5
 	else:
@@ -973,6 +1055,46 @@ func toggle_view() -> void:
 	camera_manual_timer=0.0
 	print("GTARUS_VIEW first=",first_person)
 
+func _finish_vehicle(model:Node3D) -> void:
+	# Keep imported maps and shared meshes intact. Overrides live with this car.
+	var finishes:={}
+	for node in model.find_children("*","MeshInstance3D",true,false):
+		var part:=node as MeshInstance3D
+		for i in part.mesh.get_surface_count():
+			var source:=part.get_active_material(i) as StandardMaterial3D
+			if source==null:
+				continue
+			if finishes.has(source):
+				part.set_surface_override_material(i,finishes[source])
+				continue
+			var label:=source.resource_name.get_slice("_",0).to_lower()
+			if label not in ["paint","glass","lens","chrome","steel","rubber","tread","led"]:
+				continue
+			var mat:=source.duplicate() as StandardMaterial3D
+			match label:
+				"paint":
+					mat.metallic=0.52
+					mat.roughness=0.29
+					mat.clearcoat_enabled=true
+					mat.clearcoat=0.9
+					mat.clearcoat_roughness=0.09
+				"glass","lens":
+					mat.metallic=0.0
+					mat.roughness=0.055
+					mat.metallic_specular=0.68
+				"chrome","steel":
+					mat.metallic=1.0
+					mat.roughness=0.14 if label=="chrome" else 0.34
+				"rubber","tread":
+					mat.metallic=0.0
+					mat.roughness=0.82
+				"led":
+					mat.emission_enabled=true
+					mat.emission=mat.albedo_color
+					mat.emission_energy_multiplier=1.35
+			finishes[source]=mat
+			part.set_surface_override_material(i,mat)
+
 func _visual(name: String, height: float) -> Node3D:
 	var scene := _get_scene(name)
 	if scene==null:
@@ -986,6 +1108,7 @@ func _visual(name: String, height: float) -> Node3D:
 		var is_car := CAR_NAMES.has(name.trim_suffix("_hero"))
 		var scale_factor := 1.0 if is_car else height/maxf(0.01,bounds.size.y)
 		if is_car:
+			_finish_vehicle(model)
 			root.set_meta("body_size",CAR_SIZE[name.trim_suffix("_hero")])
 		model.scale *= scale_factor
 		var center := bounds.get_center()
@@ -1020,6 +1143,7 @@ func _link(a: Vector2, b: Vector2, width: float) -> void:
 	if not traffic_graph.has(a):
 		traffic_graph[a]=[]
 	traffic_graph[a].append({"from":a,"to":b,"width":width})
+	suburbs.index_lane(traffic_graph[a].back())
 
 func _create_city_life() -> void:
 	var traffic_roads: Array[Dictionary] = []
@@ -1036,7 +1160,10 @@ func _create_city_life() -> void:
 			for side in [-1,1]:
 				var offset := right * float(side) * (width/2+1.15)
 				if a.distance_to(b)>8:
-					sidewalk_paths.append({"from":a.lerp(b,0.15)+offset,"to":a.lerp(b,0.85)+offset})
+					var trim := minf(0.4,maxf(0.15,8.4/a.distance_to(b)))
+					var path := {"from":a.lerp(b,trim)+offset,"to":a.lerp(b,1-trim)+offset}
+					if (a+b).length()<250:
+						sidewalk_paths.append(path)
 		else:
 			sidewalk_paths.append({"from":a,"to":b})
 	traffic_roads.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return (Vector2(a["from"])+Vector2(a["to"])).length_squared()<(Vector2(b["from"])+Vector2(b["to"])).length_squared())
@@ -1228,6 +1355,7 @@ func _advance_traffic(data: Dictionary, delta: float, observer: Vector3) -> void
 		data["transition"]={"start":car.position,"end":end,"heading_start":car.rotation.y,"heading_end":atan2(next_direction.x,next_direction.y),"length":maxf(car.position.distance_to(end),0.01),"progress":0.0,"edge":next_edge}
 
 func _tick_city_life(delta: float) -> void:
+	suburbs.load_next(self)
 	# Bounded ambient simulation: distant actors are hidden and their animations paused.
 	var observer := vehicle.position if active else player.position
 	var parked_reach: float = [32.0,48.0,65.0,90.0][quality]
@@ -1298,6 +1426,8 @@ func _create_player() -> void:
 	_update_camera(0.016)
 
 func interact() -> void:
+	if stunts and stunts.is_riding:
+		return
 	if active:
 		var side := vehicle.global_transform.basis.x
 		var exit_pos := vehicle.position+side*1.65+Vector3.UP
@@ -1391,6 +1521,10 @@ func interact() -> void:
 		ride.reset()
 		print("GTARUS_MOUNT model=",name," wheels=",active_wheels.size())
 
+const VehicleDynamics = preload("res://vehicle_dynamics.gd")
+var dynamics: VehicleDynamics
+var contact_surfaces: Dictionary = {}
+
 func _prepare_wheels(root: Node3D) -> void:
 	# Unscaled vehicle-space axle pivots: keep authored mesh transforms and centers.
 	var candidates:=root.find_children("Wheel_*","Node3D",true,false)
@@ -1435,7 +1569,63 @@ func _prepare_wheels(root: Node3D) -> void:
 		active_wheels.append(pivot)
 		wheel_spin.append(spin)
 		wheel_radii.append(clampf(maxf(bounds.size.y,bounds.size.z)*0.5,0.17,0.55))
-		wheel_base.append(Vector3(1 if bounds.get_center().z>0 else 0,0,0))
+		wheel_base.append(bounds.get_center())
+	_reset_dynamics()
+
+func _reset_dynamics() -> void:
+	dynamics=VehicleDynamics.new(str(vehicle.get_meta("model_name","sedan")),wheel_base,wheel_radii)
+	if vehicle_body_visual:
+		dynamics.body_rest=vehicle_body_visual.position
+	if contact_surfaces.is_empty() and not roads.is_empty():
+		_index_wheel_surfaces()
+
+func _index_wheel_surfaces() -> void:
+	# The pavement is batched geometry, so a ray hits only flat ground.
+	# Match the district's junction trimming and cache by 12 m cell.
+	var junctions: Dictionary = {}
+	for r: Array in roads:
+		if int(r[5])!=1:
+			continue
+		var a:=Vector2(r[0],r[1])
+		var b:=Vector2(r[2],r[3])
+		for point in [a,b]:
+			if not junctions.has(point):
+				junctions[point]=[]
+			junctions[point].append({"direction":(b-a).normalized(),"width":float(r[4])})
+	for r: Array in roads:
+		var a:=Vector2(r[0],r[1])
+		var b:=Vector2(r[2],r[3])
+		var axis:=(b-a).normalized()
+		var half:=float(r[4])*0.5
+		var length:=a.distance_to(b)
+		var segment:=[a,axis,length,half,int(r[5])==1,_junction_trim(a,axis,junctions),length-_junction_trim(b,axis,junctions),_joint_overlap(a,b)]
+		var pad:=Vector2.ONE*(half+2.5)
+		var low:=((a.min(b)-pad)/12.0).floor()
+		var high:=((a.max(b)+pad)/12.0).floor()
+		for x in range(int(low.x),int(high.x)+1):
+			for y in range(int(low.y),int(high.y)+1):
+				var cell:=Vector2(x,y)
+				if not contact_surfaces.has(cell):
+					contact_surfaces[cell]=[]
+				contact_surfaces[cell].append(segment)
+
+func _wheel_surface(point: Vector2) -> Vector2:
+	# Height relative to asphalt, and friction multiplier.
+	var surface:=Vector2(-0.031+0.013*sin(point.x*3.1)*sin(point.y*2.3),0.58)
+	for segment: Array in contact_surfaces.get((point/12.0).floor(),[]):
+		var offset:Vector2=point-segment[0]
+		var along:=offset.dot(segment[1])
+		if along < -segment[7] or along>segment[2]+segment[7]:
+			continue
+		var edge:float=absf(offset.cross(segment[1]))-segment[3]
+		if not segment[4]:
+			if edge<=0.0 and surface.x<0.019:
+				surface=Vector2(0.019,0.88)
+		elif edge<=0.0:
+			return Vector2(0.003*sin(point.x*2.3+point.y*1.8),1.0)
+		elif edge<2.3 and along>=segment[5] and along<=segment[6]:
+			surface=Vector2(0.124 if edge<0.18 else 0.104,0.84)
+	return surface
 
 func _vehicle_query(car: Node3D, at: Vector3, heading: float, movement: Vector3) -> PhysicsShapeQueryParameters3D:
 	var q:=PhysicsShapeQueryParameters3D.new()
@@ -1454,71 +1644,60 @@ func _vehicle_query(car: Node3D, at: Vector3, heading: float, movement: Vector3)
 	return q
 
 func _drive(delta: float, direction: Vector2) -> void:
-	var scooter:=bool(vehicle.get_meta("scooter",false))
-	var limit:=9.0 if scooter else 27.0
-	var throttle:=clampf(-direction.y,-1.0,1.0)
-	var braking:=handbrake or throttle*vehicle_speed<0.0
-	var requested:=0.0 if braking or absf(throttle)<0.05 else throttle*(limit if throttle>0 else 6.0)
+	if dynamics==null or (dynamics.last_position.is_finite() and dynamics.last_position!=vehicle.position):
+		_reset_dynamics()
 	var previous_speed:=vehicle_speed
-	var speed_ratio:=clampf(absf(vehicle_speed)/limit,0.0,1.0)
-	var accel:=5.6-2.8*speed_ratio*speed_ratio
-	if braking:
-		accel=(10.0 if handbrake else 11.5)*(0.75 if wet else 1.0)
-	elif absf(requested)<absf(vehicle_speed):
-		accel=1.2+1.8*speed_ratio*speed_ratio
-	vehicle_speed=move_toward(vehicle_speed,requested,delta*accel)
-	steering=move_toward(steering,direction.x,delta*4.4)
-	var turn:=-steering*lerpf(0.45,0.15,speed_ratio)
-	# +Z forward: screen right is -X. Limit lateral acceleration at high speed.
-	var yaw_rate:=tan(turn)*vehicle_speed/(1.1 if scooter else 2.65)
-	var max_rate:=(13.0 if wet else 17.0)/maxf(absf(vehicle_speed),1.0)
-	if handbrake and not scooter:
-		max_rate*=1.6
-	var next_heading:=vehicle_heading+clampf(yaw_rate,-max_rate,max_rate)*delta
-	var old_lateral:=Vector3(cos(vehicle_heading),0,-sin(vehicle_heading))
-	var momentum:=Vector3(sin(vehicle_heading),0,cos(vehicle_heading))*vehicle_speed+old_lateral*car_velocity.dot(old_lateral)
+	var limit:=dynamics.limit
+	if not contact_surfaces.is_empty():
+		for tire in dynamics.tires:
+			var point:=vehicle.to_global(tire.center)
+			var surface:=_wheel_surface(Vector2(point.x,point.z))
+			tire.ground=surface.x
+			tire.grip=surface.y
+	dynamics.velocity=car_velocity
+	dynamics.heading=vehicle_heading
+	dynamics.steering=steering
+	dynamics.step(delta,direction,wet,handbrake)
+	steering=dynamics.steering
+	car_velocity=dynamics.velocity
 	var space:=get_world_3d().direct_space_state
-	if space.intersect_shape(_vehicle_query(vehicle,vehicle.position,next_heading,Vector3.ZERO),1).is_empty():
-		vehicle_heading=next_heading
+	if space.intersect_shape(_vehicle_query(vehicle,vehicle.position,dynamics.heading,Vector3.ZERO),1).is_empty():
+		vehicle_heading=dynamics.heading
+	else:
+		dynamics.yaw_rate=0.0
 	var forward:=Vector3(sin(vehicle_heading),0,cos(vehicle_heading))
-	var lateral:=Vector3(cos(vehicle_heading),0,-sin(vehicle_heading))
-	vehicle_speed=momentum.dot(forward)
-	var grip:=9.0 if scooter else (2.1 if handbrake else (4.0 if wet else 7.5))
-	grip=lerpf(14.0,grip,clampf(absf(vehicle_speed)/4.0,0.0,1.0))
-	car_velocity=forward*vehicle_speed+lateral*momentum.dot(lateral)*exp(-grip*delta)
-	var displacement:=car_velocity*delta
+	var displacement:=dynamics.distance
 	var fraction:=space.cast_motion(_vehicle_query(vehicle,vehicle.position,vehicle_heading,displacement))
 	var safe:=1.0 if fraction.is_empty() else clampf(fraction[0],0.0,1.0)
 	vehicle.position+=displacement*safe
 	vehicle.rotation.y=vehicle_heading
-	if safe<0.98:
+	if safe<1.0:
+		var probe:=_vehicle_query(vehicle,vehicle.position+displacement*maxf(0.01,fraction[1]-safe),vehicle_heading,Vector3.ZERO)
+		var contact:=space.get_rest_info(probe)
+		var normal:Vector3=contact.get("normal",-displacement.normalized())
+		normal.y=0.0
+		normal=normal.normalized()
+		if normal.dot(car_velocity)>=0:
+			normal=-car_velocity.normalized()
+		# Discard only the incoming normal component on glancing hits.
+		car_velocity=car_velocity.slide(normal)*0.93
+		dynamics.yaw_rate*=0.3
 		if OS.has_environment("GTARUS_SELFTEST") and not vehicle.has_meta("selftest_collision_logged"):
 			vehicle.set_meta("selftest_collision_logged",true)
-			var probe:=_vehicle_query(vehicle,vehicle.position+displacement*maxf(0.01, fraction[1]-safe),vehicle_heading,Vector3.ZERO)
-			var contact:=space.get_rest_info(probe)
-			var obstacle:=instance_from_id(int(contact.get("collider_id",0)))
-			var obstacle_path:=str((obstacle as Node).get_path()) if obstacle is Node else "unknown"
-			print("GTARUS_SELFTEST_COLLISION position=",vehicle.position," speed=",vehicle_speed," motion=",displacement," fraction=",fraction," collider=",obstacle_path," contact=",contact)
-		vehicle_speed*=0.35
-		car_velocity*=0.2
-	var traveled:=displacement.dot(forward)*safe
+			print("GTARUS_SELFTEST_COLLISION position=",vehicle.position," motion=",displacement," fraction=",fraction," contact=",contact)
+	vehicle_speed=car_velocity.dot(forward)
+	dynamics.last_position=vehicle.position
 	for index in range(active_wheels.size()):
+		var tire:=dynamics.tires[index]
 		var pivot:=active_wheels[index]
-		pivot.rotation.y=turn if wheel_base[index].x>0.5 else 0.0
-		wheel_spin[index].rotate_x(traveled/wheel_radii[index])
+		pivot.rotation.y=tire.steer
+		pivot.position.y=wheel_base[index].y+tire.ground
+		wheel_spin[index].rotate_x(tire.angular_speed*delta*safe)
 	if vehicle_body_visual!=null:
-		var longitudinal:float=(vehicle_speed-previous_speed)/maxf(delta,0.001)
-		visual_pitch=lerpf(visual_pitch,clampf(-longitudinal*0.003,-0.045,0.045),1.0-exp(-delta/0.11))
-		var lateral_load:=clampf(yaw_rate,-max_rate,max_rate)*vehicle_speed
-		visual_roll=lerpf(visual_roll,clampf(-lateral_load*0.004,-0.075,0.075),1.0-exp(-delta/0.14))
+		visual_pitch=clampf(dynamics.pitch,-0.10,0.10)
+		visual_roll=clampf(dynamics.roll,-0.15,0.15)
+		vehicle_body_visual.position=dynamics.body_rest+Vector3.UP*dynamics.heave
 		vehicle_body_visual.rotation=vehicle_body_rest+Vector3(visual_pitch,0,visual_roll)
-		# Wheels are independent of body roll. Compress the loaded axle and outer side.
-		for index in range(active_wheels.size()):
-			var pivot:=active_wheels[index]
-			if not pivot.has_meta("ride_height"):
-				pivot.set_meta("ride_height",pivot.position.y)
-			var compression:=visual_pitch*pivot.position.z-visual_roll*pivot.position.x
-			pivot.position.y=float(pivot.get_meta("ride_height"))+clampf(compression,-0.045,0.045)
 	yaw=wrapf(vehicle_heading+PI,-PI,PI)
 	camera_manual_timer=maxf(0.0,camera_manual_timer-delta)
 	if not first_person and camera_manual_timer<=0.0 and absf(vehicle_speed)>2.0:
@@ -1545,6 +1724,8 @@ func toggle_night() -> void:
 	sky.ambient_light_energy = 0.24 if night else 0.70
 	sky.background_mode = Environment.BG_COLOR if night else Environment.BG_SKY
 	sky.background_color = Color("#0d1729")
+	sky.ambient_light_source=Environment.AMBIENT_SOURCE_SKY if quality==3 and not night else Environment.AMBIENT_SOURCE_COLOR
+	_refresh_probe(true)
 
 func _physics_process(delta: float) -> void:
 	if player==null:
@@ -1585,14 +1766,21 @@ func _update_camera(delta: float) -> void:
 	if active:
 		var f:=Vector3(sin(vehicle_heading),0,cos(vehicle_heading))
 		var side:=Vector3(cos(vehicle_heading),0,-sin(vehicle_heading))
-		var focus:=vehicle.position+f*0.85+Vector3.UP*0.95
+		var speed:=absf(vehicle_speed)
+		var focus:=vehicle.position+f*0.55+Vector3.UP*0.86
 		if not chase_initialized:
 			chase_heading=vehicle_heading
 			chase_target=focus
-			chase_distance=5.2
+			chase_distance=4.55
+			chase_speed=speed
 			chase_initialized=true
-		chase_heading=vehicle_heading
-		chase_target=chase_target.lerp(focus,1.0-exp(-delta/0.14))
+		var acceleration:=clampf((speed-chase_speed)/0.25,-10,8)
+		chase_speed=lerpf(chase_speed,speed,1.0-exp(-delta/0.25))
+		var extension:=smoothstep(0.0,32.0,speed)*0.78+acceleration*0.032
+		chase_distance=lerpf(chase_distance,4.55+extension,1.0-exp(-delta/0.23))
+		chase_heading=lerp_angle(chase_heading,vehicle_heading,1.0-exp(-delta/0.085))
+		# Bound displacement in metres so the car stays framed at motorway speeds.
+		chase_target=focus+(chase_target-focus).limit_length(0.65)*exp(-delta/0.075)
 		if first_person:
 			desired=vehicle.position+Vector3.UP*(1.46 if bool(vehicle.get_meta("scooter",false)) else 1.20)-side*0.32+f*0.32
 			var view_angle:=vehicle_heading+camera_orbit
@@ -1603,8 +1791,10 @@ func _update_camera(delta: float) -> void:
 			var back:=Vector3(-sin(angle),0,-cos(angle))
 			var slip:=clampf(car_velocity.dot(side)*0.17,-0.75,0.75)
 			target=chase_target
-			desired=chase_target+back*chase_distance+Vector3.UP*(1.12-tan(camera_pitch)*chase_distance)+side*slip
-		camera.fov=lerpf(camera.fov,74.0 if first_person else 66.0+clampf(absf(vehicle_speed)/27,0,1)*10.0,weight)
+			desired=chase_target+back*chase_distance+Vector3.UP*(0.88-tan(camera_pitch)*chase_distance)+side*slip
+			var vibration:=smoothstep(20.0,45.0,speed)*0.012
+			desired+=vibration*(side*sin(elapsed*37.0)+Vector3.UP*sin(elapsed*53.0))
+		camera.fov=lerpf(camera.fov,74.0 if first_person else 65.0+clampf(speed/34,0,1)*12.0+maxf(acceleration,0)*0.22,weight)
 	else:
 		var forward:=Vector3(-sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch))
 		if first_person:
@@ -1649,10 +1839,12 @@ func _process(delta: float) -> void:
 	if active:
 		ride.tick(Time.get_ticks_usec())
 	elapsed += delta
+	probe_age+=delta
 	stream_clock += delta
 	metric_clock += delta
 	if stream_clock>=0.5 and player!=null:
 		stream_clock=0.0
+		_refresh_probe()
 		_update_static_stream(vehicle.position if active else player.position)
 	if metric_clock>=5.0:
 		metric_clock=0.0
@@ -1665,9 +1857,9 @@ func _process(delta: float) -> void:
 		stats_timer=0
 		var viewport := get_viewport()
 		var scale_factor := viewport.scaling_3d_scale
-		if average_dt>0.041:
-			viewport.scaling_3d_scale=maxf(0.55,scale_factor-0.05)
-		elif average_dt<0.028:
+		if average_dt>0.019:
+			viewport.scaling_3d_scale=maxf(0.76 if quality==3 else 0.55,scale_factor-0.05)
+		elif average_dt<0.0169:
 			viewport.scaling_3d_scale=minf(float(quality_scales[quality]),scale_factor+0.05)
 	if screenshot_mode and elapsed>8.0 and not capture_done:
 		capture_done=true

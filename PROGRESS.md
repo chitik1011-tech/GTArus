@@ -18,3 +18,6 @@ CI 49150441509 прошёл экспорт и проверку подписей.
 ## Проверенная сборка 2bf7a8d
 [CI 49151557314](https://github.com/chitik1011-tech/GTArus/actions/runs/49151557314) завершён с кодом 0. Оба debug APK прошли apksigner verify --verbose (v2) и sha256sum -c SHA256SUMS.txt. [Архив](https://github.com/chitik1011-tech/GTArus/actions/runs/49151557314/artifacts/16691833037). ПК прошёл захват, Android API 35 вернул compatibility=0 mobile=0. Оба режима зарегистрировали посадку, итог поездки и выход. На GLES ANGLE 1792 цвета в тестовой выборке, Vulkan Forward Mobile 1637. Ошибок шейдеров и QueuePresentKHR в проверке нет.
 SwiftShader дал 12 и 5 интервалов соответственно. Значение -1 для P95/P99 означает превышение секунды. Производительность ARM64 и визуальное качество на устройстве требуют отдельного теста. Качество графики не снижалось.
+
+## R6 recovery
+Recovered unstaged city, HUD, vehicle dynamics, street life, stunt ride, encounters, outer city and tests from local checkout. Runtime validation pending.

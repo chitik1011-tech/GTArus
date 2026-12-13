@@ -7,40 +7,89 @@ var stick_origin := Vector2.ZERO
 var stick_pos := Vector2.ZERO
 var last_look := Vector2.ZERO
 var mouse_look := false
-var settings_dialog: AcceptDialog
+var settings_dialog := ColorRect.new()
+var slider:=HSlider.new()
+var presets:Array[Button]=[]
+var pending_quality:=0
 var credits_dialog: AcceptDialog
 
 func _ready() -> void:
+	process_mode=Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	settings_dialog.mouse_filter=Control.MOUSE_FILTER_STOP
 	credits_dialog=AcceptDialog.new()
 	credits_dialog.title="GTArus / Asset credits"
 	credits_dialog.dialog_text=FileAccess.get_file_as_string("res://assets/credits.txt")
 	credits_dialog.min_size=Vector2i(640,320)
-	settings_dialog=AcceptDialog.new()
-	settings_dialog.title="Camera / Graphics"
+	# Keep settings on the HUD canvas. Opening it never creates another Window.
+	add_child(settings_dialog)
+	settings_dialog.hide()
+	settings_dialog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	settings_dialog.color=Color(0.02,0.03,0.05,0.78)
+	var center:=CenterContainer.new()
+	settings_dialog.add_child(center)
+	center.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var options:=VBoxContainer.new()
+	center.add_child(options)
+	options.add_theme_constant_override("separation",12)
 	var label:=Label.new()
-	label.text="Camera sensitivity"
+	label.text="Чувствительность камеры"
 	options.add_child(label)
-	var slider:=HSlider.new()
 	slider.min_value=0.4
 	slider.max_value=2.0
 	slider.step=0.1
 	slider.value=game.camera_sensitivity
 	slider.custom_minimum_size=Vector2(280,40)
-	slider.value_changed.connect(func(value:float): game.camera_sensitivity=value; game.apply_quality(game.quality))
 	options.add_child(slider)
-	var preset:=OptionButton.new()
-	for name in game.quality_names:
-		preset.add_item(name)
-	preset.select(game.quality)
-	preset.item_selected.connect(func(index:int): game.apply_quality(index))
-	options.add_child(preset)
-	settings_dialog.add_child(options)
-	add_child(settings_dialog)
+	var row:=HBoxContainer.new()
+	options.add_child(row)
+	var group:=ButtonGroup.new()
+	for i in game.quality_names.size():
+		var button:=Button.new()
+		button.text=game.quality_names[i]
+		button.toggle_mode=true
+		button.button_group=group
+		button.custom_minimum_size=Vector2(82,48)
+		button.pressed.connect(func(): pending_quality=i)
+		row.add_child(button)
+		presets.append(button)
+	for apply in [true,false]:
+		var button:=Button.new()
+		button.text="Применить" if apply else "Отмена"
+		button.custom_minimum_size.y=48
+		button.pressed.connect(_close_settings.bind(apply))
+		options.add_child(button)
 	add_child(credits_dialog)
 
+func _open_settings() -> void:
+	game.handbrake=false
+	get_tree().paused=true
+	move=Vector2.ZERO
+	joystick_id=-1
+	look_id=-1
+	mouse_look=false
+	pending_quality=game.quality
+	presets[pending_quality].button_pressed=true
+	slider.value=game.camera_sensitivity
+	settings_dialog.show()
+	print("GTARUS_SETTINGS open ",game.quality)
+
+func _close_settings(apply:bool) -> void:
+	menu_finger=-1
+	settings_dialog.hide()
+	get_tree().paused=false
+	if apply:
+		game.camera_sensitivity=slider.value
+		if pending_quality!=game.quality:
+			game.apply_quality(pending_quality)
+		else:
+			game.save_settings()
+	print("GTARUS_SETTINGS close ",game.quality)
+
 func _process(_delta: float) -> void:
+	if get_tree().paused:
+		return
 	game.handbrake=Input.is_physical_key_pressed(KEY_SPACE) or (game.active and move.y>0.5 and game.vehicle_speed>3.0)
 	queue_redraw()
 
@@ -65,15 +114,53 @@ func _press(p: Vector2) -> bool:
 		game.toggle_view()
 		return true
 	if p.distance_to(buttons[4])<35:
-		settings_dialog.popup_centered(Vector2i(340,230))
+		_open_settings()
 		return true
 	return false
 
+var menu_finger:=-1
+
+# Only the modal UI needs mouse emulation. Keep gameplay multi-touch native.
+func _menu_touch(event:InputEvent) -> void:
+	if event is InputEventScreenTouch and event.pressed and menu_finger==-1:
+		menu_finger=event.index
+	if event.index!=menu_finger:
+		return
+	var mouse:InputEventMouse
+	if event is InputEventScreenTouch:
+		var click:=InputEventMouseButton.new()
+		click.button_index=MOUSE_BUTTON_LEFT
+		click.pressed=event.pressed
+		click.canceled=event.canceled
+		if not click.pressed:
+			menu_finger=-1
+		mouse=click
+	else:
+		var motion:=InputEventMouseMotion.new()
+		motion.relative=event.relative
+		mouse=motion
+	mouse.position=event.position
+	mouse.global_position=event.position
+	mouse.button_mask=MOUSE_BUTTON_MASK_LEFT if menu_finger!=-1 else 0
+	get_viewport().push_input(mouse,true)
+
 func _input(event: InputEvent) -> void:
+	if get_tree().paused and not settings_dialog.visible:
+		return
+	if settings_dialog.visible:
+		if event is InputEventScreenTouch or event is InputEventScreenDrag:
+			_menu_touch(event)
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("ui_cancel"):
+			_close_settings(false)
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventScreenTouch:
 		var t := event as InputEventScreenTouch
 		if t.pressed:
 			if _press(t.position):
+				get_viewport().set_input_as_handled()
 				return
 			if t.position.x<size.x*0.45 and t.position.y>size.y*0.5 and joystick_id==-1:
 				joystick_id=t.index
@@ -117,6 +204,7 @@ func _input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		menu_finger=-1
 		joystick_id=-1
 		look_id=-1
 		move=Vector2.ZERO

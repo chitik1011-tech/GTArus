@@ -4,3 +4,11 @@
 В ci/smoke_godot_district.sh используется ANGLE только для теста Compatibility. В godot/project.godot отключение Swappy ограничено Android x86_64, включая физические x86_64. ARM64 сохраняет штатную синхронизацию. Локальная правка workflow не опубликована из-за ограничения OAuth. Успешный прогон использовал прежний workflow.
 
 Следующий шаг на ARM64 — проверить сначала Mobile, затем Compatibility на одном маршруте. Сравнить GTARUS_RIDE, память и эффекты после выхода. В эмуляторе проверены непустые кадры, визуальная оценка и длительная поездка на телефоне остаются открытыми.
+
+## R3 — Godot 4.4.1, local ebca890 + working tree
+Request: 2 km square city, touch settings, dynamics, camera, licensed art, streaming, Android APK/frames and Medium benchmark.
+Build: replace assets/*.gd from godot/ in /tmp/citybuild/qa.apk via Python zipfile, zipalign -p 4 /tmp/gt3/base.apk /tmp/gt3/aligned.apk, sign with local debug key using apksigner, verify --verbose and zipalign -c -p 4 (exit 0). No fresh Android export. Output /sdcard/Download/DSH-Go/GTArus-r3/GTArus.apk SHA256 1b478afa7b913600993095a73edf40dbefe424f60cccebb60d32828f101baa2e
+/tmp/gt-tools/godot --headless --path /tmp/gt3/game --fixed-fps 60 -s tests/NAME.gd (exit 0 for touch_settings, fleet, dynamics, vehicle_physics_test, camera_directions, outer_city, traffic_regression, weather_pbr_test, preset_stress). touch.log before fix, touch_settings.log after. Mesa snap.gd exited 0. Frames not visually reviewed. No new third party assets. Next: install on authorized Android target, test slider, presets, exit, drive to perimeter and record native frame times and RSS. No adb available here. Review remaining traffic and distant geometry, asset LOD and memory on target.
+
+## Recovery R6
+Base ebca890 confirmed upstream. Local street_life has newer delivery checks than /tmp/gt5/game. Preserve local game scripts. Run tests against staged assets and verify Android via Actions. Workflow edits remain local (see OAuth note above).

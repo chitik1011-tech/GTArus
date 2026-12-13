@@ -26,14 +26,15 @@ func reset_mode(in_car: bool, first_person: bool) -> void:
 func check_mode(label: String, in_car: bool, first_person: bool) -> bool:
 	reset_mode(in_car, first_person)
 	var baseline := settle()
+	var screen_right:Vector3=game.camera.global_basis.x
 	game.look_drag(Vector2(24, -24))
 	var up_right := settle()
-	if not (up_right.y > baseline.y + 0.02 and up_right.x > baseline.x + 0.02):
+	if not (up_right.y > baseline.y + 0.02 and up_right.dot(screen_right) > 0.02):
 		push_error(label + ": up/right swipe has incorrect direction")
 		return false
 	game.look_drag(Vector2(-48, 48))
 	var down_left := settle()
-	if not (down_left.y < baseline.y - 0.02 and down_left.x < baseline.x - 0.02):
+	if not (down_left.y < baseline.y - 0.02 and down_left.dot(screen_right) < -0.02):
 		push_error(label + ": down/left swipe has incorrect direction")
 		return false
 	print("PASS ", label)
@@ -46,10 +47,10 @@ func check_motion() -> bool:
 		game._drive(1.0/60,Vector2.UP)
 		game._update_camera(1.0/60)
 		await physics_frame
-	var lag:float=(game.vehicle.position.z+0.85-arm.position.z)/game.vehicle_speed
+	var lag:float=(game.vehicle.position.z+0.55-arm.position.z)/game.vehicle_speed
 	var length_at_speed:float=arm.get_hit_length()
 	var fov:float=game.camera.fov
-	if lag<0.10 or lag>0.2 or length_at_speed<5.35 or fov<67:
+	if lag<0.035 or lag>0.09 or length_at_speed<4.65 or length_at_speed>5.25 or fov<67:
 		push_error("Lag, extension or FOV out of range: %s" % [Vector3(lag,length_at_speed,fov)])
 		return false
 	var initial_y:float=-game.camera.global_basis.z.y
