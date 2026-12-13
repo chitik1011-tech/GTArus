@@ -81,6 +81,30 @@ func _circle(p: Vector2, radius: float) -> void:
 	draw_circle(p,radius,Color(0.07,0.10,0.12,0.42))
 	draw_arc(p,radius,0,TAU,48,Color(1,1,1,0.30),1.5,true)
 
+func _minimap() -> void:
+	if game==null or game.player==null:
+		return
+	var position := Vector2(game.vehicle.position.x,game.vehicle.position.z) if game.active else Vector2(game.player.position.x,game.player.position.z)
+	var origin := Vector2(size.x-140,94)
+	var radius := 63.0
+	var scale_m := 0.63
+	draw_circle(origin,radius,Color(0.04,0.06,0.08,0.72))
+	for r: Array in game.roads:
+		if int(r[5])!=1:
+			continue
+		var a := (Vector2(float(r[0]),float(r[1]))-position)*scale_m
+		var b := (Vector2(float(r[2]),float(r[3]))-position)*scale_m
+		if a.length()<radius-5 and b.length()<radius-5:
+			draw_line(origin+a,origin+b,Color(0.68,0.74,0.78,0.65),maxf(1.0,float(r[4])*scale_m*0.55),true)
+	for car in game.moving_cars:
+		var node: Node3D=car["node"]
+		var delta := (Vector2(node.position.x,node.position.z)-position)*scale_m
+		if delta.length()<radius-4:
+			draw_circle(origin+delta,2.0,Color("#bbc0b6"))
+	var direction := Vector2(sin(game.yaw),-cos(game.yaw))
+	draw_colored_polygon(PackedVector2Array([origin+direction*9,origin-direction*5+direction.orthogonal()*5,origin-direction*5-direction.orthogonal()*5]),Color("#f7d893"))
+	draw_arc(origin,radius,0,TAU,60,Color(1,1,1,0.32),1.5,true)
+
 func _draw() -> void:
 	var c := Color(0.96,0.98,1,0.86)
 	var base := stick_origin if joystick_id!=-1 else Vector2(94,size.y-94)
@@ -102,6 +126,7 @@ func _draw() -> void:
 	for i in range(8):
 		var d:=Vector2.from_angle(i*TAU/8)
 		draw_line(p+d*14,p+d*19,c,2,true)
+	_minimap()
 	var font := ThemeDB.fallback_font
 	draw_string(font,Vector2(20,31),"NOVOGRAD",HORIZONTAL_ALIGNMENT_LEFT,-1,19,c)
 	draw_string(font,Vector2(20,51),"%d FPS" % Engine.get_frames_per_second(),HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color(1,1,1,.65))

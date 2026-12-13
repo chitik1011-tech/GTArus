@@ -14,6 +14,10 @@ var roads: Array = []
 var footprints: Array = []
 var parked: Array[Node3D] = []
 var moving_cars: Array[Dictionary] = []
+var pedestrians: Array[Dictionary] = []
+var traffic_graph: Dictionary = {}
+var sidewalk_paths: Array[Dictionary] = []
+var ai_time := 0.0
 var player: CharacterBody3D
 var actor: Node3D
 var actor_anim: AnimationPlayer
@@ -38,7 +42,7 @@ var rng := RandomNumberGenerator.new()
 var unit_box := BoxMesh.new()
 var actor_walk := ""
 var actor_idle := ""
-var spawn := Vector3(3.5, 1.0, 10.0)
+var spawn := Vector3(-4.5, 1.0, 10.0)
 
 func _ready() -> void:
 	rng.seed = 7319
@@ -50,6 +54,7 @@ func _ready() -> void:
 	_build_district()
 	_flush_batches()
 	_create_player()
+	_create_city_life()
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud = HUD_SCRIPT.new()
@@ -270,7 +275,7 @@ func _apartment_module(position: Vector3, angle: float, width: float, height: fl
 	var bounds: AABB = chosen["bounds"]
 	var center := bounds.get_center()
 	var t := Transform3D(Basis(Vector3.UP,angle).scaled_local(Vector3(width/bounds.size.x,height/bounds.size.y,0.65)),position)
-	t = t.translated_local(-Vector3(center.x,center.y,bounds.end.z))
+	t = t.translated_local(-Vector3(center.x,center.y,bounds.position.z))
 	_instance(chosen["mesh"],chosen["material"],t * chosen["transform"],"facade_module",70.0)
 	return true
 
@@ -385,8 +390,8 @@ func _build_district() -> void:
 		if parked.size()<24 and rng.randf()<0.48 and absf(p.x)>10:
 			var cp := (a+b)*0.5+right*(float(r[4])/2-1.1)
 			_spawn_car(CAR_NAMES[parked.size()%CAR_NAMES.size()],Vector3(cp.x,0.03,cp.y),atan2(d.x,d.y))
-	_spawn_car("sedan",Vector3(3.5,0.03,18),0)
-	_spawn_car("scooter",Vector3(3.5,0.03,5),0)
+	_spawn_car("sedan",Vector3(-3.2,0.03,18),0)
+	_spawn_car("scooter",Vector3(-2.2,0.03,7),0)
 	for side in [-1,1]:
 		_solid(Vector3(side*152,2,0),Vector3(1,5,306))
 		_solid(Vector3(0,2,side*152),Vector3(306,5,1))
@@ -417,6 +422,120 @@ func _spawn_car(name: String, location: Vector3, heading: float) -> void:
 	add_child(car)
 	parked.append(car)
 
+func _link(a: Vector2, b: Vector2, width: float) -> void:
+	if not traffic_graph.has(a):
+		traffic_graph[a]=[]
+	traffic_graph[a].append({"from":a,"to":b,"width":width})
+
+func _create_city_life() -> void:
+	var traffic_roads: Array[Dictionary] = []
+	for r: Array in roads:
+		var a := Vector2(float(r[0]),float(r[1]))
+		var b := Vector2(float(r[2]),float(r[3]))
+		var width := float(r[4])
+		if int(r[5])==1:
+			_link(a,b,width)
+			_link(b,a,width)
+			if a.distance_to(b)>10 and (a+b).length()<250:
+				traffic_roads.append({"from":a,"to":b,"width":width})
+			var right := (b-a).normalized().orthogonal()
+			for side in [-1,1]:
+				var offset := right * float(side) * (width/2+1.15)
+				if a.distance_to(b)>8:
+					sidewalk_paths.append({"from":a.lerp(b,0.15)+offset,"to":a.lerp(b,0.85)+offset})
+		else:
+			sidewalk_paths.append({"from":a,"to":b})
+	for i in range(12):
+		if traffic_roads.is_empty():
+			break
+		var edge: Dictionary = traffic_roads[(i*19+37)%traffic_roads.size()]
+		var car := _visual(CAR_NAMES[i%CAR_NAMES.size()],1.48)
+		if car==null:
+			continue
+		add_child(car)
+		var data := {"node":car,"edge":edge,"t":0.25+float(i%3)*0.20,"speed":rng.randf_range(4.0,7.0)}
+		moving_cars.append(data)
+		_place_traffic(data)
+	for i in range(14):
+		if sidewalk_paths.is_empty():
+			break
+		var path: Dictionary = sidewalk_paths[(i*29+23)%sidewalk_paths.size()]
+		var a: Vector2 = path["from"]
+		var b: Vector2 = path["to"]
+		var person := _visual("woman" if i%3==0 else "human",1.65 if i%3==0 else 1.78)
+		if person==null:
+			continue
+		add_child(person)
+		person.position=Vector3(a.x,0.12,a.y)
+		var anims := person.find_children("*","AnimationPlayer",true,false)
+		if not anims.is_empty():
+			var animation := anims[0] as AnimationPlayer
+			for clip in animation.get_animation_list():
+				if str(clip).to_lower().contains("walk"):
+					animation.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+					animation.play(clip)
+					break
+		pedestrians.append({"node":person,"a":a,"b":b,"t":float(i%5)/5,"sign":1.0,"speed":rng.randf_range(0.9,1.4)})
+	print("GTARUS_LIFE_READY traffic=",moving_cars.size()," pedestrians=",pedestrians.size())
+
+func _place_traffic(data: Dictionary) -> void:
+	var edge: Dictionary = data["edge"]
+	var a: Vector2 = edge["from"]
+	var b: Vector2 = edge["to"]
+	var direction := (b-a).normalized()
+	var p := a.lerp(b,float(data["t"]))+Vector2(direction.y,-direction.x)*float(edge["width"])*0.24
+	var car: Node3D = data["node"]
+	car.position=Vector3(p.x,0.03,p.y)
+	car.rotation.y=atan2(direction.x,direction.y)
+
+func _tick_city_life(delta: float) -> void:
+	# Bounded ambient simulation: distant actors are hidden and their animations paused.
+	var observer := vehicle.position if active else player.position
+	for data: Dictionary in moving_cars:
+		var car: Node3D = data["node"]
+		car.visible=car.position.distance_squared_to(observer)<140.0*140.0
+		var edge: Dictionary = data["edge"]
+		var a: Vector2 = edge["from"]
+		var b: Vector2 = edge["to"]
+		var direction := (b-a).normalized()
+		var speed := float(data["speed"])
+		var offset := Vector2(observer.x-car.position.x,observer.z-car.position.z)
+		if offset.length()<5 and offset.dot(direction)>0 and absf(offset.cross(direction))<2.1:
+			speed=0
+		data["t"]=float(data["t"])+speed*delta/maxf(a.distance_to(b),0.1)
+		if float(data["t"])>=1.0:
+			var options: Array=traffic_graph.get(b,[])
+			var choices: Array=[]
+			for candidate: Dictionary in options:
+				if candidate["to"]!=a:
+					choices.append(candidate)
+			if choices.is_empty():
+				data["edge"]={"from":b,"to":a,"width":edge["width"]}
+			else:
+				data["edge"]=choices[rng.randi_range(0,choices.size()-1)]
+			data["t"]=0.0
+		_place_traffic(data)
+	for data: Dictionary in pedestrians:
+		var person: Node3D=data["node"]
+		var a: Vector2=data["a"]
+		var b: Vector2=data["b"]
+		var nearby := person.position.distance_squared_to(observer)<65.0*65.0
+		if person.visible!=nearby:
+			person.visible=nearby
+			for anim in person.find_children("*","AnimationPlayer",true,false):
+				(anim as AnimationPlayer).active=nearby
+		data["t"]=float(data["t"])+float(data["sign"])*float(data["speed"])*delta/maxf(a.distance_to(b),0.1)
+		if float(data["t"])>=1:
+			data["t"]=1.0
+			data["sign"]=-1.0
+		elif float(data["t"])<=0:
+			data["t"]=0.0
+			data["sign"]=1.0
+		var p := a.lerp(b,float(data["t"]))
+		person.position=Vector3(p.x,0.12,p.y)
+		var d := (b-a)*float(data["sign"])
+		person.rotation.y=atan2(d.x,d.y)
+
 func _create_player() -> void:
 	player = CharacterBody3D.new()
 	player.position = spawn
@@ -442,7 +561,10 @@ func _create_player() -> void:
 			if actor_walk=="" and lower.contains("walk"):
 				actor_walk = clip
 		if actor_idle!="":
+			actor_anim.get_animation(actor_idle).loop_mode=Animation.LOOP_LINEAR
 			actor_anim.play(actor_idle)
+		if actor_walk!="":
+			actor_anim.get_animation(actor_walk).loop_mode=Animation.LOOP_LINEAR
 	camera = Camera3D.new()
 	camera.fov = 70
 	camera.near = 0.08
@@ -522,6 +644,10 @@ func _physics_process(delta: float) -> void:
 			var clip := actor_walk if move.length_squared()>0.01 else actor_idle
 			if clip!="" and actor_anim.current_animation!=clip:
 				actor_anim.play(clip,0.18)
+	ai_time += delta
+	if ai_time>=0.05:
+		_tick_city_life(ai_time)
+		ai_time=0.0
 	_update_camera(1.0-exp(-9*delta))
 
 func _update_camera(weight: float) -> void:
