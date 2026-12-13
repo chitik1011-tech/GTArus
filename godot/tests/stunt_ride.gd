@@ -70,5 +70,38 @@ func run() -> void:
 	assert(ride.score>600)
 	tap(0)
 	assert(game.is_physics_processing() and not ride.is_riding and game.hud.move==Vector2.ZERO)
+	tap(0)
+	for kind in [3,4]:
+		tap(1)
+		tap(3)
+		assert(ride.airborne==kind)
+		for tick in 60:
+			await physics_frame
+			if tick==25 and kind==3:
+				assert(ride.steering.basis.x.x< -0.8)
+	assert(ride.combo==2)
+	ride.speed=5
+	touch(4,true)
+	for i in 45:
+		await physics_frame
+	assert(ride.manual< -15 and ride.banner.text.contains("Nose manual"))
+	game.hud.move=Vector2.DOWN
+	for i in 5:
+		await physics_frame
+	assert(ride.banner.text.contains("Stoppie"))
+	touch(4,false)
+	game.hud.move=Vector2.ZERO
+	for i in 30:
+		await physics_frame
+	assert(ride.manual==0 and ride.combo==3)
+	touch(2,true)
+	var lean:=InputEventScreenDrag.new()
+	lean.index=3
+	lean.position=ride.buttons[2].get_global_rect().get_center()+Vector2.DOWN*65
+	root.push_input(lean,true)
+	assert(ride.weight==1)
+	for i in 110:
+		await physics_frame
+	assert(not ride.is_riding and game.is_physics_processing() and ride.combo==0)
 	print("STUNT_RIDE_PASS score=",ride.score," tricks=",ride.tricks)
 	quit()

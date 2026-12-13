@@ -1,7 +1,7 @@
 extends Node3D
 
 signal landed(kind:int, points:int)
-const TRICKS := ["Прыжок", "Tailwhip", "180°"]
+const TRICKS := ["Bunny hop", "Tailwhip", "180°", "Barspin", "360°"]
 const FLIGHT := 11.0/12.0
 var game
 var is_riding:bool=false
@@ -18,6 +18,18 @@ var airborne:=-1
 var age:=0.0
 var manual:=0.0
 var balance:=0.0
+var tilt_speed:=0.0
+var weight:=0.0
+var anchor_y:=0.0
+var balance_id:=-2
+var nose:=false
+var front:Vector3
+var impact:=0.0
+var falling:=0.0
+var cam_height:=0.0
+var cam_range:=3.8
+var last_move:=""
+var banner:=Label.new()
 var manual_time:=0.0
 var pedal:=0.0
 var rig:Node3D
@@ -45,7 +57,7 @@ func setup(city) -> void:
 	var layer:=CanvasLayer.new()
 	layer.layer=49
 	add_child(layer)
-	for i in 4:
+	for i in 5:
 		var b:=Button.new()
 		layer.add_child(b)
 		b.focus_mode=Control.FOCUS_NONE
@@ -54,14 +66,24 @@ func setup(city) -> void:
 		b.size=Vector2(124,48)
 		b.position=game.hud.size-Vector2(365-(i%2)*132,78+floori(i/2.0)*55)
 		buttons.append(b)
+	layer.add_child(banner)
+	banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	banner.position=Vector2(game.hud.size.x/2-205,10)
+	banner.size=Vector2(410,54)
+	banner.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	banner.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	banner.add_theme_constant_override("outline_size",6)
+	banner.add_theme_color_override("font_outline_color",Color("101723"))
 	_refresh()
 
 func _refresh() -> void:
 	buttons[0].text="Сойти" if is_riding else "Самокат"
 	buttons[1].text=TRICKS[selected]+" ›" if is_riding else "Велосипед"
-	buttons[2].text="Вилли" if bicycle else "Manual"
+	buttons[2].text="Wheelie ↕"
+	buttons[4].text="Nose ↕"
+	banner.visible=is_riding
 	buttons[3].text="Трюк ×%d" % maxi(1,combo)
-	for i in 4:
+	for i in 5:
 		buttons[i].visible=not game.active and (i<2 or is_riding)
 
 func _process(_dt:float) -> void:
@@ -71,9 +93,10 @@ func _process(_dt:float) -> void:
 func _notification(what:int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_PAUSED:
 		fingers.clear()
+		balance_id=-2
 
 func _input(e:InputEvent) -> void:
-	if not game or game.active or game.hud.settings_dialog.visible:
+	if not game or game.active or game.hud.settings_dialog.visible or game.hud.credits_dialog.visible:
 		return
 	if e is InputEventKey and is_riding and e.keycode==KEY_E:
 		get_viewport().set_input_as_handled()
@@ -81,6 +104,8 @@ func _input(e:InputEvent) -> void:
 			dismount()
 		return
 	if e is InputEventScreenDrag:
+		if e.index==balance_id:
+			weight=clampf((e.position.y-anchor_y)/65.0,-1,1)
 		if fingers.has(e.index):
 			get_viewport().set_input_as_handled()
 		return
@@ -88,6 +113,8 @@ func _input(e:InputEvent) -> void:
 		return
 	var id:int=e.index if e is InputEventScreenTouch else -1
 	if not e.pressed:
+		if id==balance_id:
+			balance_id=-2
 		if fingers.erase(id):
 			get_viewport().set_input_as_handled()
 		return
@@ -106,8 +133,13 @@ func _input(e:InputEvent) -> void:
 	elif action==0:
 		dismount()
 	elif action==1:
-		selected=(selected+1)%3
+		selected=(selected+1)%TRICKS.size()
 		_refresh()
+	elif action in [2,4] and balance_id==-2:
+		balance_id=id
+		anchor_y=e.position.y
+		weight=0
+		nose=action==4
 	elif action==3:
 		jump()
 
@@ -164,6 +196,14 @@ func dismount() -> void:
 	push=0
 	brake=0
 	fingers.clear()
+	balance_id=-2
+	weight=0
+	tilt_speed=0
+	falling=0
+	impact=0
+	cam_height=0
+	cam_range=3.8
+	last_move=""
 	manual=0
 	manual_time=0
 	balance=0
@@ -179,7 +219,7 @@ func _exit_tree() -> void:
 		dismount()
 
 func jump() -> bool:
-	if not is_riding or airborne!=-1 or not game.player.is_on_floor():
+	if not is_riding or falling>0 or airborne!=-1 or not game.player.is_on_floor():
 		return false
 	airborne=selected
 	age=0
@@ -188,9 +228,21 @@ func jump() -> bool:
 func _physics_process(dt:float) -> void:
 	if not is_riding:
 		return
+	if falling>0:
+		falling+=dt
+		var roll:=smoothstep(0,0.52,falling)
+		rig.rotation.z=roll*1.45
+		rig.position.y=lerpf(rig.position.y,-0.73,roll)
+		game.actor.transform=Transform3D(Basis(Vector3.UP,heading)*Basis(Vector3.BACK,-roll*1.41),Vector3(-sin(roll)*0.44,-0.88+0.13*roll,0))
+		game._update_camera(dt)
+		if falling>0.92:
+			dismount()
+		return
 	var input:Vector2=game.hud.move
 	var throttle:=maxf(-input.y,0)
 	speed=move_toward(speed,throttle*(6.5 if bicycle else 8.5),dt*(9 if input.y>0.2 else (4 if throttle>0 else 1.6)))
+	if manual< -8 and input.y>0.2:
+		speed=move_toward(speed,0,dt*1.8)
 	var turn:=-input.x*minf(1,speed/2.0)*1.95*dt
 	heading+=turn
 	game.yaw+=turn
@@ -206,43 +258,35 @@ func _physics_process(dt:float) -> void:
 		pedal=fmod(pedal+dt*(speed*1.5*throttle if bicycle else 6+speed*0.55),TAU)
 	for wheel in wheels:
 		wheel.rotate_object_local(Vector3.RIGHT,-speed*dt/rear.y)
-	var lifting:=fingers.values().has(2) and speed>0.75 and airborne==-1
-	manual=move_toward(manual,lerpf(23,43,throttle) if lifting else 0.0,dt*(70 if lifting else 100))
-	if lifting and manual>16:
-		manual_time+=dt
-	else:
-		if manual_time>0.5:
-			score+=int(120*manual_time)
-		manual_time=0
-	balance=balance+dt if lifting and manual>38 and throttle>0.92 else maxf(0,balance-dt*2)
-	if balance>2.6:
-		dismount()
+	_update_balance(dt,throttle,input.x)
+	if not is_riding or falling>0:
 		return
 	combo_time=maxf(0,combo_time-dt)
 	if combo_time==0 and combo>0:
 		combo=0
+		last_move=""
 		_refresh()
 	if airborne>=0:
 		age+=dt
-		if age>=FLIGHT:
+		if age>=FLIGHT and body.is_on_floor():
 			if airborne==2:
 				heading+=PI
 				game.yaw+=PI
 				speed=0
-			combo=mini(combo+1,5)
-			combo_time=4
-			score+=100*combo
-			money+=10*combo
-			tricks+=1
 			var kind:=airborne
 			airborne=-1
-			_refresh()
-			if game.get("life"):
-				game.life.record_trick(100*combo)
-			landed.emit(kind,100*combo)
+			impact=1
+			_award(kind,TRICKS[kind],150 if kind>=3 else 100)
 			if not is_riding:
 				return
-	var phase:=age/FLIGHT if airborne>=0 else 0.0
+	var title:String=TRICKS[airborne] if airborne>=0 else last_move
+	var hint:="Удерживай ↕ и смещай вес"
+	if absf(manual)>5 and airborne<0:
+		title=_ground_name(throttle)
+		var marker:=clampi(roundi(8+balance*8),0,16)
+		hint="Вперёд  ["+"·".repeat(marker)+"◆"+"·".repeat(16-marker)+"]  Назад"
+	banner.text="%s   ×%d    %d очк.\n%s"%[title,maxi(1,combo),score,hint]
+	var phase:=minf(1,age/FLIGHT) if airborne>=0 else 0.0
 	_pose(phase,input.x)
 	game.ai_time+=dt
 	if game.ai_time>=0.05:
@@ -258,33 +302,88 @@ func _physics_process(dt:float) -> void:
 				speed*=0.68
 				if game.get("life"):
 					game.life.record_npc(0,npc)
+	cam_height=lerpf(cam_height,0.52*speed/8.5+0.62*sin(PI*phase)+absf(manual)*0.006-impact*0.12,1-exp(-dt*9))
+	cam_range=lerpf(cam_range,(3.3 if bicycle else 3.05)+0.13*speed+0.48*sin(PI*phase),1-exp(-dt*6))
 	game._update_camera(dt)
-	var arm:=game.camera.get_parent() as SpringArm3D
-	if arm:
-		arm.position.y+=rig.position.y+0.88+(0.1 if not bicycle else -0.12)
-	game.camera.fov+=speed*0.45*(1-exp(-dt/0.1))
+
+func _ground_name(throttle:float) -> String:
+	if manual<0:
+		return "Stoppie" if brake>0.15 else "Nose manual"
+	return "Wheelie" if throttle>0.15 else "Manual"
+
+func _award(kind:int,title:String,base:int) -> void:
+	combo=mini(combo+1,5)
+	combo_time=4
+	var points:=base*combo
+	score+=points
+	money+=10*combo
+	tricks+=1
+	last_move=title+" +"+str(points)
+	_refresh()
+	if game.get("life"):
+		game.life.record_trick(points)
+	landed.emit(kind,points)
+
+func _update_balance(dt:float,throttle:float,turn:float) -> void:
+	impact=move_toward(impact,0,dt*3.8)
+	if balance_id==-2:
+		weight=move_toward(weight,0,dt*5)
+	var lifting:bool=balance_id!=-2 and speed>0.75 and airborne<0 and game.player.is_on_floor()
+	var target:=0.0
+	if lifting:
+		var direction:=-1.0 if nose else 1.0
+		if manual*direction>14:
+			manual_time+=dt
+			var drive:float=-brake if nose else throttle
+			balance+=dt*(balance*0.85+weight*1.95+drive*0.26+direction*(0.08+absf(turn)*0.3)+0.12*sin(pedal))
+			if absf(balance)>=1:
+				falling=dt
+				combo=0
+				banner.text="Падение"
+				return
+		target=direction*(24 if nose else 31)+balance*19+weight*5
+	else:
+		if manual_time>0.45:
+			var title:=_ground_name(throttle)
+			_award(5+["Wheelie","Manual","Nose manual","Stoppie"].find(title),title,int(120*manual_time))
+		manual_time=0
+		balance=0
+	# Damped pitch response in degrees, with a small compression at contact.
+	var previous:=manual
+	var rate:=11.0 if lifting else 16.0
+	tilt_speed+=dt*(rate*rate*(target-manual)-1.72*rate*tilt_speed)
+	manual+=tilt_speed*dt
+	if not lifting and (manual*previous<=0 or absf(manual)<0.3):
+		if absf(tilt_speed)>2:
+			impact=maxf(impact,0.42)
+		manual=0
+		tilt_speed=0
 
 func _pose(phase:float,steer:float) -> void:
 	# GLBs face -Z. Movement heading and Sam's rest pose face +Z.
 	var arc:=sin(PI*phase)
 	var lift:=6*FLIGHT*FLIGHT*phase*(1-phase)
-	var yaw:=heading+PI+(PI*smoothstep(0,1,phase) if airborne==2 else 0.0)
+	var spin:=PI if airborne==2 else (TAU if airborne==4 else 0.0)
+	var yaw:=heading+PI+spin*smoothstep(0,1,phase)
 	var pitch:=deg_to_rad(manual+arc*(22*cos(PI*phase)+7))
 	var facing:=Basis(Vector3.UP,yaw)
 	rig.basis=facing*Basis(Vector3.BACK,-steer*speed*0.034)*Basis(Vector3.RIGHT,pitch)
-	rig.position=Vector3.UP*(lift-0.88)+facing*rear-rig.basis*rear
-	steering.rotation.y=bar
+	var pivot:=front if pitch<0 else rear
+	rig.position=Vector3.UP*(lift-0.88)+facing*pivot-rig.basis*pivot
+	steering.rotation.y=bar+(TAU*smoothstep(0.14,0.86,phase) if airborne==3 else 0.0)
 	frame.rotation.y=TAU*smoothstep(0.16,0.84,phase) if airborne==1 else 0.0
 	if bicycle:
 		crank.rotation.x=-pedal
 		for p in pedals:
 			p.rotation.x=pedal
-	var tuck:=maxf(manual/43,arc)
+	var tuck:=maxf(absf(manual)/43,arc)+impact*0.75
 	var hip:=Vector3(0,0.885-0.105*tuck-0.05*brake-0.06*push,0.066+0.055*tuck)
 	if bicycle:
 		hip=Vector3(0,0.987-0.038*tuck,0.20-0.08*tuck)
-	var lean:=(1.04 if bicycle else 0.48)+0.17*brake+0.13*tuck
-	var torso:=Basis(Vector3.UP,PI)*Basis(Vector3.RIGHT,lean)
+	hip.z+=weight*0.11+manual*0.002
+	hip.y-=impact*0.065
+	var lean:=-weight*0.24+pitch*0.42+(1.04 if bicycle else 0.48)+0.17*brake+0.13*tuck
+	var torso:=Basis(Vector3.UP,PI+0.22*sin(TAU*phase)*minf(spin,1))*Basis(Vector3.RIGHT,lean)
 	game.actor.transform=rig.transform*Transform3D(torso,hip-torso*Vector3(0,0.884,-0.1244))
 	var neck:=skeleton.find_bone("neck_01")
 	var head:=skeleton.get_bone_global_rest(neck)
@@ -308,7 +407,12 @@ func _pose(phase:float,steer:float) -> void:
 		_limb("thigh","calf","foot",suffix,local*foot,local*Vector3(0.2*side,0.56,-0.48),flat)
 		var grip:=rig.to_local(grips[i].global_position)
 		var wrist:=grip+steering.basis*Vector3(0,0.067,0.086)
-		var palm:=local.basis.orthonormalized()*steering.basis*Basis(Vector3.UP,PI)*Basis(Vector3.UP,side*0.48)
+		var hand_basis:=steering.basis
+		if airborne==3:
+			var release:=smoothstep(0.08,0.28,phase)*(1-smoothstep(0.72,0.94,phase))
+			wrist=wrist.lerp(steering.position+grips[i].position+Vector3(side*0.09,0.18,0.16+side*0.075*sin(TAU*phase)),release)
+			hand_basis=hand_basis.slerp(Basis(Vector3.UP,bar),release)
+		var palm:=local.basis.orthonormalized()*hand_basis*Basis(Vector3.UP,PI)*Basis(Vector3.UP,side*0.48)
 		_limb("upperarm","lowerarm","hand",suffix,local*wrist,local*Vector3(0.43*side,0.87,0.23),palm)
 
 # Solve both segments in skeleton space. Feet are roots, hands inherit forearm motion.
@@ -344,6 +448,7 @@ func _build() -> void:
 	steering=rig.get_node("Steering")
 	wheels.append(steering.get_node("FrontWheel"))
 	wheels.append(frame.get_node("RearWheel"))
+	front=rig.to_local(wheels[0].global_position)
 	rear=rig.to_local(wheels[1].global_position)
 	for side in ["L","R"]:
 		grips.append(steering.get_node("Grip"+side))

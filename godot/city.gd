@@ -1825,13 +1825,19 @@ func _update_camera(delta: float) -> void:
 		camera.fov=lerpf(camera.fov,74.0 if first_person else 65.0+clampf(speed/34,0,1)*12.0+maxf(acceleration,0)*0.22,weight)
 	else:
 		var forward:=Vector3(-sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch))
-		if first_person:
+		if stunts and stunts.is_riding:
+			target=player.position+Vector3.UP*(0.35+stunts.cam_height)
+			desired=target-forward*stunts.cam_range+Vector3.UP*0.58
+			if first_person:
+				desired=target+Vector3.UP*0.34+forward*0.24
+				target=desired+forward*10
+		elif first_person:
 			desired=player.position+Vector3.UP*0.72
 			target=desired+forward*10
 		else:
 			target=player.position+Vector3.UP*0.55
 			desired=target-forward*3.8+Vector3.UP*0.65
-		camera.fov=lerpf(camera.fov,75.0 if first_person else 68.0,weight)
+		camera.fov=lerpf(camera.fov,75.0 if first_person else (65.0+stunts.speed*1.1 if stunts and stunts.is_riding else 68.0),weight)
 	var arm:=camera.get_parent() as SpringArm3D
 	if arm==null:
 		arm=SpringArm3D.new()
