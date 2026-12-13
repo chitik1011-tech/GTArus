@@ -1105,9 +1105,10 @@ func interact() -> void:
 		var side := vehicle.global_transform.basis.x
 		var exit_pos := vehicle.position+side*1.65+Vector3.UP
 		var ray:=PhysicsRayQueryParameters3D.create(vehicle.position+Vector3.UP,exit_pos)
-		ray.exclude=[player.get_rid()]
+		var excluded: Array[RID]=[player.get_rid()]
 		if parked_colliders.has(vehicle):
-			ray.exclude.append((parked_colliders[vehicle] as StaticBody3D).get_rid())
+			excluded.append((parked_colliders[vehicle] as StaticBody3D).get_rid())
+		ray.exclude=excluded
 		if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 			exit_pos=vehicle.position-side*1.65+Vector3.UP
 		if rider_attached:
@@ -1241,11 +1242,12 @@ func _vehicle_query(car: Node3D, at: Vector3, heading: float, movement: Vector3)
 	q.transform=Transform3D(Basis(Vector3.UP,heading),at+Vector3.UP*(0.62 if scooter else 0.72))
 	q.motion=movement
 	q.margin=0.025
-	q.exclude=[player.get_rid()]
+	var excluded: Array[RID]=[player.get_rid()]
 	if parked_colliders.has(car):
-		q.exclude.append((parked_colliders[car] as StaticBody3D).get_rid())
+		excluded.append((parked_colliders[car] as StaticBody3D).get_rid())
 	if traffic_colliders.has(car):
-		q.exclude.append((traffic_colliders[car] as StaticBody3D).get_rid())
+		excluded.append((traffic_colliders[car] as StaticBody3D).get_rid())
+	q.exclude=excluded
 	return q
 
 func _drive(delta: float, direction: Vector2) -> void:
@@ -1392,9 +1394,10 @@ func _update_camera(delta: float) -> void:
 		q.shape=camera_shape
 		q.transform=Transform3D(Basis.IDENTITY,target)
 		q.motion=desired-target
-		q.exclude=[player.get_rid()]
+		var excluded: Array[RID]=[player.get_rid()]
 		if active and parked_colliders.has(vehicle):
-			q.exclude.append((parked_colliders[vehicle] as StaticBody3D).get_rid())
+			excluded.append((parked_colliders[vehicle] as StaticBody3D).get_rid())
+		q.exclude=excluded
 		var hit:=get_world_3d().direct_space_state.cast_motion(q)
 		if not hit.is_empty():
 			var safe:=clampf(hit[0]-0.025,0.0,1.0)
