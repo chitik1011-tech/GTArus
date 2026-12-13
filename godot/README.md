@@ -1,0 +1,5 @@
+# GTArus Godot Mobile district
+
+Independent migration based on district-300m; Java source remains unchanged. Godot 4.4.1 mobile renderer, arm64 and x86_64 Android export. CI fetches licensed real meshes, stages photographic textures, and captures desktop and Android outputs. Touch joystick, drag camera, enter/exit nearby vehicle, toggle road wetness and time of day. Arrow keys / E / R / N on desktop.
+
+This is a work-in-progress port, not full Java gameplay parity. The original actor animations and vehicle visuals are imported; vehicle handling is simplified. Footprint geometry and roofs are authored from map dimensions; facade kit pieces are selected from imported models, and some facades may still use photo walls with generated window geometry. No claim of GTA V fidelity, real device FPS, or completed mission/police/traffic systems. Performance reports identify desktop software-rendered data separately from Android emulator data. Assets optional where external provider fails; essential actor, vehicle and tree imports fail the build if absent. No Unity license required.

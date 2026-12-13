@@ -1,0 +1,109 @@
+extends Control
+var game
+var move := Vector2.ZERO
+var joystick_id := -1
+var look_id := -1
+var stick_origin := Vector2.ZERO
+var stick_pos := Vector2.ZERO
+var last_look := Vector2.ZERO
+var mouse_look := false
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+func _buttons() -> Array[Vector2]:
+	return [Vector2(size.x-56,size.y-65),Vector2(size.x-56,size.y-142),Vector2(size.x-56,60)]
+
+func _press(p: Vector2) -> bool:
+	var buttons := _buttons()
+	if p.distance_to(buttons[0])<35:
+		game.interact()
+		return true
+	if p.distance_to(buttons[1])<35:
+		game.toggle_weather()
+		return true
+	if p.distance_to(buttons[2])<35:
+		game.toggle_night()
+		return true
+	return false
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var t := event as InputEventScreenTouch
+		if t.pressed:
+			if _press(t.position):
+				return
+			if t.position.x<size.x*0.45 and t.position.y>size.y*0.5 and joystick_id==-1:
+				joystick_id=t.index
+				stick_origin=t.position
+				stick_pos=t.position
+			elif look_id==-1:
+				look_id=t.index
+				last_look=t.position
+		else:
+			if t.index==joystick_id:
+				joystick_id=-1
+				move=Vector2.ZERO
+			if t.index==look_id:
+				look_id=-1
+	elif event is InputEventScreenDrag:
+		var t := event as InputEventScreenDrag
+		if t.index==joystick_id:
+			move=((t.position-stick_origin)/56.0).limit_length()
+			stick_pos=stick_origin+move*56
+		elif t.index==look_id:
+			game.yaw-=t.relative.x*0.006
+			game.pitch=clampf(game.pitch-t.relative.y*0.004,-0.65,0.35)
+	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT:
+		mouse_look=event.pressed
+	elif event is InputEventMouseMotion and mouse_look:
+		game.yaw-=event.relative.x*0.006
+		game.pitch=clampf(game.pitch-event.relative.y*0.004,-0.65,0.35)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode==KEY_E:
+			game.interact()
+		elif event.keycode==KEY_R:
+			game.toggle_weather()
+		elif event.keycode==KEY_N:
+			game.toggle_night()
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		joystick_id=-1
+		look_id=-1
+		move=Vector2.ZERO
+		mouse_look=false
+
+func _circle(p: Vector2, radius: float) -> void:
+	draw_circle(p,radius,Color(0.07,0.10,0.12,0.42))
+	draw_arc(p,radius,0,TAU,48,Color(1,1,1,0.30),1.5,true)
+
+func _draw() -> void:
+	var c := Color(0.96,0.98,1,0.86)
+	var base := stick_origin if joystick_id!=-1 else Vector2(94,size.y-94)
+	_circle(base,62)
+	draw_circle(stick_pos if joystick_id!=-1 else base,23,Color(0.92,0.96,1,0.28))
+	var b := _buttons()
+	for point in b:
+		_circle(point,29)
+	# Car / enter, water droplet, day-night icon.
+	var p := b[0]
+	draw_rect(Rect2(p-Vector2(13,5),Vector2(26,12)),c,false,2)
+	draw_polyline(PackedVector2Array([p+Vector2(-10,-5),p+Vector2(-6,-12),p+Vector2(6,-12),p+Vector2(10,-5)]),c,2,true)
+	draw_circle(p+Vector2(-8,8),3,c)
+	draw_circle(p+Vector2(8,8),3,c)
+	p=b[1]
+	draw_polyline(PackedVector2Array([p+Vector2(0,-13),p+Vector2(-9,0),p+Vector2(-8,7),p+Vector2(0,12),p+Vector2(8,7),p+Vector2(9,0),p+Vector2(0,-13)]),c,2,true)
+	p=b[2]
+	draw_arc(p,10,0,TAU,32,c,2,true)
+	for i in range(8):
+		var d:=Vector2.from_angle(i*TAU/8)
+		draw_line(p+d*14,p+d*19,c,2,true)
+	var font := ThemeDB.fallback_font
+	draw_string(font,Vector2(20,31),"NOVOGRAD",HORIZONTAL_ALIGNMENT_LEFT,-1,19,c)
+	draw_string(font,Vector2(20,51),"%d FPS" % Engine.get_frames_per_second(),HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color(1,1,1,.65))
+	if game.active:
+		draw_string(font,Vector2(size.x/2-40,size.y-25),"%d km/h" % roundi(absf(game.vehicle_speed)*3.6),HORIZONTAL_ALIGNMENT_LEFT,-1,19,c)
