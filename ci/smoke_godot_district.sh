@@ -3,6 +3,8 @@ set -euo pipefail
 mkdir -p android-captures
 trap 'adb logcat -d > android-captures/logcat.txt || true' EXIT
 adb install -r "${1:-dist/GTArus-Godot-debug.apk}"
+adb shell settings put secure immersive_mode_confirmations confirmed || true
+adb shell input keyevent 82 || true
 adb logcat -c
 adb shell am start -W -n com.gtarus.godot/com.godot.game.GodotApp
 for i in $(seq 1 60); do
@@ -20,6 +22,19 @@ done
 grep GTARUS_SAMPLE android-captures/gameplay.txt
 adb exec-out screencap -p > android-captures/launch.png
 read -r W H < <(python3 -c 'import struct; print(*struct.unpack(">II",open("android-captures/launch.png","rb").read(24)[16:24]))')
+adb shell uiautomator dump /sdcard/gtarus-window.xml >/dev/null 2>&1 || true
+adb pull /sdcard/gtarus-window.xml android-captures/window.xml >/dev/null 2>&1 || true
+python3 - <<'PY'
+import pathlib,re,subprocess,xml.etree.ElementTree as ET
+p=pathlib.Path("android-captures/window.xml")
+if p.exists():
+    for node in ET.parse(p).iter("node"):
+        if node.attrib.get("text") in ("Got it","OK") and "android" in node.attrib.get("package",""):
+            vals=list(map(int,re.findall(r"\d+",node.attrib.get("bounds",""))))
+            if len(vals)==4:
+                subprocess.run(["adb","shell","input","tap",str((vals[0]+vals[2])//2),str((vals[1]+vals[3])//2)],check=True)
+PY
+sleep 2
 adb shell input keyevent 33
 sleep 5
 adb logcat -d > android-captures/input.txt

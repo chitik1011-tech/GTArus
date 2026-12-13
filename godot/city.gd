@@ -59,6 +59,10 @@ var body_shape := BoxShape3D.new()
 var camera_shape := SphereShape3D.new()
 var traffic_colliders: Dictionary = {}
 var traffic_wait := 0.0
+var vehicle_body_visual: Node3D
+var vehicle_body_rest:=Vector3.ZERO
+var visual_roll:=0.0
+var visual_pitch:=0.0
 var active_wheels: Array[Node3D] = []
 var parked_colliders: Dictionary = {}
 var wheel_base: Array[Vector3] = []
@@ -107,6 +111,50 @@ func _ready() -> void:
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	screenshot_mode = OS.has_environment("GTARUS_CAPTURE_DIR")
 	print("GTARUS_CITY_READY buildings=", footprints.size(), " imported=", imported_buildings, " roads=", roads.size(), " batches=", batches.size())
+	if OS.has_environment("GTARUS_SELFTEST"):
+		call_deferred("_selftest")
+
+func _selftest() -> void:
+	# Desktop simulation regression, independent of graphical driver and Android input.
+	for i in range(10):
+		await get_tree().physics_frame
+	interact()
+	assert(active and str(vehicle.get_meta("model_name"))=="sedan","Starting sedan mount")
+	assert(active_wheels.size()==4 and wheel_spin.size()==4,"Four independent wheel pivots")
+	var start:=vehicle.position
+	Input.action_press("ui_up")
+	for i in range(100):
+		await get_tree().physics_frame
+	Input.action_release("ui_up")
+	assert(vehicle.position.distance_to(start)>0.75,"Vehicle must move")
+	assert(absf(vehicle_speed)>0.1,"Vehicle must accelerate")
+	var speed_before:=absf(vehicle_speed)
+	# Use opposite input to brake, not rely on touch-only handbrake.
+	Input.action_press("ui_down")
+	for i in range(30):
+		await get_tree().physics_frame
+	Input.action_release("ui_down")
+	assert(absf(vehicle_speed)<speed_before+0.5,"Brake must slow vehicle")
+	toggle_view()
+	assert(first_person,"First-person mode")
+	toggle_view()
+	interact()
+	assert(not active and player.visible,"Dismount restores pedestrian")
+	for parked_car in parked:
+		if bool(parked_car.get_meta("scooter",false)):
+			player.position=parked_car.position+Vector3(0,1.0,1.1)
+			break
+	for i in range(3):
+		await get_tree().physics_frame
+	interact()
+	assert(active and bool(vehicle.get_meta("scooter",false)) and rider_attached,"Scooter mount")
+	interact()
+	assert(not active and actor.get_parent()==player,"Scooter dismount")
+	for i in range(4):
+		apply_quality(i,false)
+		assert(quality==i,"Graphics preset")
+	print("GTARUS_SELFTEST_OK mount wheels drive brake first_person dismount scooter presets")
+	get_tree().quit()
 
 func _setup_environment() -> void:
 	var world := WorldEnvironment.new()
@@ -448,9 +496,13 @@ func _building(b: Dictionary, index: int) -> void:
 		add_child(occluder)
 		occluders.append(occluder)
 	var imported_name := "panel_building" if kind=="panel" else "brick_building" if height>7 else "private_house" if kind=="house" or kind=="detached" else "garage_building" if kind=="garage" else ""
+	if height>7 and kind=="stalinka" and index%3==0 and _get_scene("walkup_building")!=null:
+		imported_name="walkup_building"
+	if height>7 and b.has("shop") and _get_scene("corner_building")!=null:
+		imported_name="corner_building"
 	if imported_name!="" and _whole_building(imported_name,c,size,height,float(b.get("front",0.0))):
 		imported_buildings+=1
-		if b.has("shop"):
+		if b.has("shop") and imported_name!="corner_building":
 			_shopfront(b,c,size)
 		return
 	var brick := _material("brick", Color("#d4c2b5"))
@@ -520,6 +572,9 @@ func _junction_trim(point: Vector2, axis: Vector2, junctions: Dictionary) -> flo
 	return trim
 
 func _build_district() -> void:
+	# Reserve starting vehicles before any random parking or traffic is created.
+	_spawn_car("sedan",Vector3(-4.4,0.03,6.5),PI)
+	_spawn_car("scooter",Vector3(-0.2,0.03,10.0),PI)
 	_solid(Vector3(0,-0.5,0),Vector3(308,1,308))
 	var grass := _material("grass",Color("#9fae80"))
 	var asphalt := _material("asphalt",Color("#d2d0ca"),0.88)
@@ -662,8 +717,8 @@ func _build_district() -> void:
 			var basis:=Basis.looking_at(axis,Vector3.UP)*Basis(Vector3.RIGHT,PI/2)
 			_instance(cable,cable_mat,Transform3D(basis,(a+b)*0.5),"wires",65.0)
 	_make_puddles()
-	_spawn_car("sedan",Vector3(-4.4,0.03,6.5),PI)
-	_spawn_car("scooter",Vector3(-2.2,0.03,7),0)
+	
+	
 	for side in [-1,1]:
 		_solid(Vector3(side*152,2,0),Vector3(1,5,306))
 		_solid(Vector3(0,2,side*152),Vector3(306,5,1))
@@ -1053,6 +1108,9 @@ func interact() -> void:
 		car_velocity=Vector3.ZERO
 		chase_initialized=false
 		active=false
+		vehicle_body_visual=null
+		player.collision_layer=1
+		player.collision_mask=1
 		vehicle_speed=0.0
 		vehicle=null
 		print("GTARUS_DISMOUNT")
@@ -1075,6 +1133,8 @@ func interact() -> void:
 		steering=0.0
 		active=true
 		player.visible=false
+		player.collision_layer=0
+		player.collision_mask=0
 		player.velocity=Vector3.ZERO
 		var name:=str(vehicle.get_meta("model_name","sedan"))
 		if bool(vehicle.get_meta("scooter",false)):
@@ -1091,6 +1151,12 @@ func interact() -> void:
 						child.visible=false
 				vehicle.add_child(hero_visual)
 		var search_root:=hero_visual if hero_visual!=null else vehicle
+		vehicle_body_visual=null
+		if hero_visual!=null and hero_visual.get_child_count()>0:
+			vehicle_body_visual=hero_visual.get_child(0) as Node3D
+			vehicle_body_rest=vehicle_body_visual.rotation
+		visual_roll=0.0
+		visual_pitch=0.0
 		_prepare_wheels(search_root)
 		wheel_angle=0.0
 		print("GTARUS_MOUNT model=",name," wheels=",active_wheels.size())
@@ -1167,7 +1233,7 @@ func _drive(delta: float, direction: Vector2) -> void:
 	var previous_speed:=vehicle_speed
 	vehicle_speed=move_toward(vehicle_speed,requested,delta*accel)
 	steering=move_toward(steering,direction.x,delta*4.4)
-	var turn:=steering*lerpf(0.45,0.15,clampf(absf(vehicle_speed)/limit,0,1))
+	var turn:=-steering*lerpf(0.45,0.15,clampf(absf(vehicle_speed)/limit,0,1))
 	# +Z is the car's forward axis. Positive steering rotates towards +X.
 	var next_heading:=vehicle_heading+tan(turn)*vehicle_speed*delta/(1.1 if scooter else 2.65)
 	var space:=get_world_3d().direct_space_state
@@ -1191,7 +1257,11 @@ func _drive(delta: float, direction: Vector2) -> void:
 		var pivot:=active_wheels[index]
 		pivot.rotation.y=turn if wheel_base[index].x>0.5 else 0.0
 		wheel_spin[index].rotate_x(traveled/wheel_radii[index])
-	# Body roll is applied to body meshes only when separate suspension is available.
+	if vehicle_body_visual!=null:
+		var longitudinal:float=(vehicle_speed-previous_speed)/maxf(delta,0.001)
+		visual_pitch=lerpf(visual_pitch,clampf(-longitudinal*0.003,-0.045,0.045),1.0-exp(-delta/0.11))
+		visual_roll=lerpf(visual_roll,clampf(-turn*absf(vehicle_speed)*0.012,-0.075,0.075),1.0-exp(-delta/0.14))
+		vehicle_body_visual.rotation=vehicle_body_rest+Vector3(visual_pitch,0,visual_roll)
 	yaw=wrapf(vehicle_heading+PI,-PI,PI)
 	camera_orbit=move_toward(camera_orbit,0.0,delta*0.85 if absf(vehicle_speed)>2 else 0.0)
 	chase_distance=lerpf(chase_distance,4.85+clampf(absf(vehicle_speed)/limit,0,1)*1.55+clampf((absf(vehicle_speed)-absf(previous_speed))*0.9,-0.35,0.45),1.0-exp(-delta/0.18))

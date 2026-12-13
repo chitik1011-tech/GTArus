@@ -233,6 +233,35 @@ def main():
         credits.append("Street Props by vinish.dev https://vinish.dev/free-3d-models/street-props CC BY 4.0.")
     except Exception as exc:
         print("BOULEVARD_PROPS_UNAVAILABLE",str(exc),flush=True)
+
+    # A few authored architectural variants; strip embedded terrain and vehicles
+    # before placing the building in our existing block footprints.
+    for target,slug,title in [
+        ("walkup_building","walk-up-apartments","Walk-Up Apartments"),
+        ("corner_building","corner-apartments-with-shops","Corner Apartments with Shops"),
+    ]:
+        try:
+            raw=get("https://vinish-models.pages.dev/apartment-buildings/"+slug+".glb")
+            if raw[:4]!=b"glTF" or len(raw)>6*1024*1024:
+                raise ValueError("Invalid architecture model")
+            with tempfile.TemporaryDirectory() as work:
+                work=Path(work)
+                source=work/"source.glb"
+                source.write_bytes(raw)
+                normalized=work/"normalized.glb"
+                subprocess.run(["blender","-b","--factory-startup","--python-exit-code","1","--python","ci/blender_building_import.py","--",str(source),str(normalized)],check=True,timeout=90)
+                products=[]
+                for name,ratio in [(target,.85),(target+"_far",.25)]:
+                    result=work/(name+".glb")
+                    subprocess.run([args.gltfpack,"-i",str(normalized),"-o",str(result),"-noq","-si",str(ratio),"-se","0.1","-sa","-km"],check=True)
+                    optimize(result,1024 if name==target else 512)
+                    products.append(result)
+                for result in products:
+                    shutil.copyfile(result,PROPS/result.name)
+            credits.append(title+" by vinish.dev https://vinish.dev/free-3d-models/apartment-buildings CC BY 4.0; plot dressing removed, LODs generated.")
+            print("ARCH_VARIANT_OK",target,flush=True)
+        except Exception as exc:
+            print("ARCH_VARIANT_UNAVAILABLE",target,str(exc),flush=True)
     from PIL import ImageDraw, ImageFilter
     mask=Image.new("L",(128,128))
     draw=ImageDraw.Draw(mask)

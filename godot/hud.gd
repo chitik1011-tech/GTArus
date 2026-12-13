@@ -46,7 +46,7 @@ func _ready() -> void:
 	add_child(credits_dialog)
 
 func _process(_delta: float) -> void:
-	game.handbrake=Input.is_physical_key_pressed(KEY_SPACE) or (game.active and move.y>0.5 and absf(game.vehicle_speed)>3.0)
+	game.handbrake=Input.is_physical_key_pressed(KEY_SPACE) or (game.active and move.y>0.5 and game.vehicle_speed>3.0)
 	queue_redraw()
 
 func _buttons() -> Array[Vector2]:

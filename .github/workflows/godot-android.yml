@@ -122,6 +122,13 @@ jobs:
           godot --headless --path godot --quit-after 10 2>&1 | tee "$RUNNER_TEMP/godot-smoke.log"
           grep -F 'GTARUS_CITY_READY' "$RUNNER_TEMP/godot-smoke.log"
           if grep -E 'SCRIPT ERROR|Parse Error' "$RUNNER_TEMP/godot-smoke.log"; then exit 1; fi
+      - name: Vehicle camera and interaction regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          GTARUS_SELFTEST=1 timeout 80 godot --headless --path godot 2>&1 | tee "$RUNNER_TEMP/vehicle-regression.log"
+          grep -F 'GTARUS_SELFTEST_OK' "$RUNNER_TEMP/vehicle-regression.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|Assertion failed' "$RUNNER_TEMP/vehicle-regression.log"; then exit 1; fi
       - name: Export Android APK
         shell: bash
         run: |
