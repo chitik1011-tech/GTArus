@@ -51,14 +51,22 @@ def model(tool, name, target, ratio, max_size=512):
                 raise ValueError("Checksum mismatch: " + filename)
             path.write_bytes(data)
         out = PROPS / (target + ".glb")
-        subprocess.run([tool, "-i", str(src), "-o", str(out), "-noq", "-si", str(ratio),
-                        "-se", "0.05", "-kn", "-km"], check=True)
+        source=json.loads(src.read_text())
+        source_tris=sum(source["accessors"][part.get("indices",part["attributes"]["POSITION"])]["count"]//3 for mesh in source["meshes"] for part in mesh["primitives"])
+        is_plant=target in ("hero_tree","boulevard_tree","shrub")
+        budget=44000 if target in ("hero_tree","boulevard_tree") else 3200 if target=="shrub" else 180000
+        if is_plant:
+            ratio=min(ratio,budget*.80/max(1,source_tris))
+        args=[tool,"-i",str(src),"-o",str(out),"-noq","-si",str(ratio),"-se","0.20" if is_plant else "0.05","-km"]
+        if is_plant:
+            args.append("-sa")
+        subprocess.run(args,check=True)
         optimize(out, max_size)
         raw = out.read_bytes()
         doc = json.loads(raw[20:20+struct.unpack_from("<I",raw,12)[0]])
         count = sum(doc["accessors"][p["indices"]]["count"]//3 for m in doc["meshes"] for p in m["primitives"])
         print("GODOT_MODEL_OK", target, count, len(raw), flush=True)
-        if count > 180000 or len(raw)>35*1024*1024:
+        if count > budget or len(raw)>35*1024*1024:
             out.unlink()
             raise ValueError("Mobile asset exceeds safety budget")
 
@@ -147,9 +155,9 @@ def main():
         ("rollershutter_window_01","shutter",.85),
         ("grass_medium_01","grass_clump",.05),
         ("fire_hydrant","hydrant",.50),
-        ("tree_small_02","hero_tree",.19),
+        ("tree_small_02","hero_tree",.04),
         ("shrub_03","shrub",.08),
-        ("jacaranda_tree","boulevard_tree",.12),
+        ("jacaranda_tree","boulevard_tree",.04),
         ("modular_chainlink_fence","chain_fence",.35),
     ]:
         try:

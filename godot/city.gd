@@ -120,6 +120,8 @@ func _selftest() -> void:
 		await get_tree().physics_frame
 	interact()
 	assert(active and str(vehicle.get_meta("model_name"))=="sedan","Starting sedan mount")
+	assert(_obb_overlap(Vector2.ZERO,0.0,Vector2(0.9,2.2),Vector2(1.7,1.0),PI/2,Vector2(0.9,2.2),0.0),"Crossing collision")
+	assert(not _obb_overlap(Vector2.ZERO,0.0,Vector2(0.9,2.2),Vector2(3.0,0.0),0.0,Vector2(0.9,2.2),0.0),"Adjacent lane clearance")
 	assert(active_wheels.size()==4 and wheel_spin.size()==4,"Four independent wheel pivots")
 	var start:=vehicle.position
 	Input.action_press("ui_up")
@@ -153,7 +155,7 @@ func _selftest() -> void:
 	for i in range(4):
 		apply_quality(i,false)
 		assert(quality==i,"Graphics preset")
-	print("GTARUS_SELFTEST_OK mount wheels drive brake first_person dismount scooter presets")
+	print("GTARUS_SELFTEST_OK mount wheels drive brake crossing_collision first_person dismount scooter presets")
 	get_tree().quit()
 
 func _setup_environment() -> void:
@@ -681,8 +683,10 @@ func _build_district() -> void:
 		var angle := float(p["angle"])
 		var name := str(p["name"])
 		if name=="tree":
-			if not _prop("boulevard_tree",pos,h,angle,48.0) and not _prop("hero_tree",pos,h,angle,48.0):
+			if not _prop("boulevard_tree",pos,h,angle,32.0) and not _prop("hero_tree",pos,h,angle,32.0):
 				_prop("district_tree_near",pos,h,angle,48.0)
+			else:
+				_prop("district_tree_near",pos,h,angle,48.0,32.0)
 			_prop("district_tree_far",pos,h,angle,140.0,48.0)
 			for i in range(5):
 				_prop("grass_clump",pos+Vector3(sin(i*1.3)*0.7,0,cos(i*1.3)*0.7),0.24,angle+i,32.0)
@@ -855,6 +859,7 @@ func _spawn_car(name: String, location: Vector3, heading: float) -> void:
 		return
 	car.position = location
 	car.rotation.y = heading
+	car.set_meta("scooter",name=="scooter")
 	if not _traffic_clear(location,heading,car,0.35):
 		car.free()
 		return
@@ -952,21 +957,37 @@ func _place_traffic(data: Dictionary) -> void:
 	car.position=Vector3(p.x,0.03,p.y)
 	car.rotation.y=atan2(direction.x,direction.y)
 
+func _vehicle_half_extents(car: Node3D) -> Vector2:
+	return Vector2(0.30,0.65) if bool(car.get_meta("scooter",false)) else Vector2(0.91,2.25)
+
+func _obb_overlap(a:Vector2, angle_a:float, size_a:Vector2, b:Vector2, angle_b:float, size_b:Vector2, gap:float) -> bool:
+	var fa:=Vector2(sin(angle_a),cos(angle_a))
+	var ra:=Vector2(fa.y,-fa.x)
+	var fb:=Vector2(sin(angle_b),cos(angle_b))
+	var rb:=Vector2(fb.y,-fb.x)
+	var offset:=b-a
+	for axis:Vector2 in [fa,ra,fb,rb]:
+		var radius_a:=absf(axis.dot(ra))*size_a.x+absf(axis.dot(fa))*size_a.y
+		var radius_b:=absf(axis.dot(rb))*size_b.x+absf(axis.dot(fb))*size_b.y
+		if absf(offset.dot(axis))>=radius_a+radius_b+gap:
+			return false
+	return true
+
 func _traffic_clear(pos: Vector3, heading: float, self_car: Node3D, gap: float) -> bool:
-	var forward:=Vector2(sin(heading),cos(heading))
-	var side:=Vector2(forward.y,-forward.x)
+	var origin:=Vector2(pos.x,pos.z)
+	var half_size:=_vehicle_half_extents(self_car)
 	for other in parked:
 		if other==self_car:
 			continue
-		var offset:=Vector2(other.position.x-pos.x,other.position.z-pos.z)
-		if absf(offset.dot(forward))<4.5+gap and absf(offset.dot(side))<2.1+gap:
+		var p:=Vector2(other.position.x,other.position.z)
+		if origin.distance_squared_to(p)<64.0 and _obb_overlap(origin,heading,half_size,p,other.rotation.y,_vehicle_half_extents(other),gap):
 			return false
 	for data:Dictionary in moving_cars:
 		var other:Node3D=data["node"]
 		if other==self_car:
 			continue
-		var offset:=Vector2(other.position.x-pos.x,other.position.z-pos.z)
-		if absf(offset.dot(forward))<4.5+gap and absf(offset.dot(side))<2.1+gap:
+		var p:=Vector2(other.position.x,other.position.z)
+		if origin.distance_squared_to(p)<64.0 and _obb_overlap(origin,heading,half_size,p,other.rotation.y,_vehicle_half_extents(other),gap):
 			return false
 	return true
 
@@ -1318,7 +1339,7 @@ func _physics_process(delta: float) -> void:
 func _update_camera(delta: float) -> void:
 	var target:Vector3
 	var desired:Vector3
-	var weight:=1.0-exp(-delta/0.15)
+	var weight:=1.0-exp(-delta/0.10)
 	if active:
 		var f:=Vector3(sin(vehicle_heading),0,cos(vehicle_heading))
 		var side:=Vector3(cos(vehicle_heading),0,-sin(vehicle_heading))
@@ -1349,6 +1370,7 @@ func _update_camera(delta: float) -> void:
 			target=player.position+Vector3.UP*0.55
 			desired=target-forward*3.8+Vector3.UP*0.65
 		camera.fov=lerpf(camera.fov,75.0 if first_person else 68.0,weight)
+	var blocked:=false
 	if not first_person:
 		var q:=PhysicsShapeQueryParameters3D.new()
 		q.shape=camera_shape
@@ -1360,10 +1382,13 @@ func _update_camera(delta: float) -> void:
 		var hit:=get_world_3d().direct_space_state.cast_motion(q)
 		if not hit.is_empty():
 			var safe:=clampf(hit[0]-0.025,0.0,1.0)
-			desired=target+(desired-target)*safe
+			blocked=hit[0]<0.995
+			if blocked:
+				desired=target+(desired-target)*safe
 	# Immediate collision pull-in; smoother recovery when obstacle clears.
-	var next_position:=camera.position.lerp(desired,1.0 if first_person else weight)
-	if not first_person and next_position.distance_to(target)>desired.distance_to(target)+0.1:
+	var next_position:=camera.position.lerp(desired,1.0 if first_person or not camera.has_meta("initialized") else weight)
+	camera.set_meta("initialized",true)
+	if blocked and next_position.distance_to(target)>desired.distance_to(target)+0.1:
 		next_position=desired
 	camera.position=next_position
 	if camera.position.distance_squared_to(target)>0.01:

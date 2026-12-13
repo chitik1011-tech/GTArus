@@ -8,7 +8,7 @@ on:
       - 'ci/**'
   workflow_dispatch:
 concurrency:
-  group: godot-boulevard-04-${{ github.ref }}
+  group: godot-boulevard-04-visual-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
