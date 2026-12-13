@@ -27,3 +27,5 @@ R6.1: reproduced assertion at tests/street_life.gd:88. After fix /tmp/gt-tools/g
 R6.2: 12 tests passed on first run plus street_life after fix. Geometry 1603 lots, 11596 props, 25 skate parks. 20 ragdoll joints. After HDRI/fir change, weather_pbr_test, outer_city, preset_stress exited 0. Mesa Compatibility captured 3 frames, 960x540. Only pixel statistics reviewed.
 
 R6.3: tests/stunt_ride.gd on new meshes passed score=692 tricks=3. Local staged copy reports fallback texture paths for old imported models.
+
+R6.4: Progressive bump stop and slip curve, consolidated camera distance. dynamics, vehicle_physics_test, camera_directions, traffic_regression all exited 0.

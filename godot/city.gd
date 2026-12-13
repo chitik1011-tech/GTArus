@@ -1652,8 +1652,6 @@ func _vehicle_query(car: Node3D, at: Vector3, heading: float, movement: Vector3)
 func _drive(delta: float, direction: Vector2) -> void:
 	if dynamics==null or (dynamics.last_position.is_finite() and dynamics.last_position!=vehicle.position):
 		_reset_dynamics()
-	var previous_speed:=vehicle_speed
-	var limit:=dynamics.limit
 	if not contact_surfaces.is_empty():
 		for tire in dynamics.tires:
 			var point:=vehicle.to_global(tire.center)
@@ -1708,9 +1706,6 @@ func _drive(delta: float, direction: Vector2) -> void:
 	camera_manual_timer=maxf(0.0,camera_manual_timer-delta)
 	if not first_person and camera_manual_timer<=0.0 and absf(vehicle_speed)>2.0:
 		camera_orbit=lerp_angle(camera_orbit,0.0,1.0-exp(-delta/1.2))
-	var speed_change:=(absf(vehicle_speed)-absf(previous_speed))/maxf(delta,0.001)
-	var extension:=clampf(speed_change*0.055,-0.45,0.40)
-	chase_distance=lerpf(chase_distance,4.85+clampf(absf(vehicle_speed)/limit,0,1)*1.55+extension,1.0-exp(-delta/0.18))
 
 func toggle_weather() -> void:
 	wet = not wet
@@ -1782,8 +1777,8 @@ func _update_camera(delta: float) -> void:
 			chase_initialized=true
 		var acceleration:=clampf((speed-chase_speed)/0.25,-10,8)
 		chase_speed=lerpf(chase_speed,speed,1.0-exp(-delta/0.25))
-		var extension:=smoothstep(0.0,32.0,speed)*0.78+acceleration*0.032
-		chase_distance=lerpf(chase_distance,4.55+extension,1.0-exp(-delta/0.23))
+		var extension:=smoothstep(0.0,34.0,speed)*1.25+acceleration*0.042
+		chase_distance=lerpf(chase_distance,4.70+extension,1.0-exp(-delta/0.23))
 		chase_heading=lerp_angle(chase_heading,vehicle_heading,1.0-exp(-delta/0.085))
 		# Bound displacement in metres so the car stays framed at motorway speeds.
 		chase_target=focus+(chase_target-focus).limit_length(0.65)*exp(-delta/0.075)

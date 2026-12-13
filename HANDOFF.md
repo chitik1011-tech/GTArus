@@ -18,3 +18,5 @@ R6.1: street_life.gd distinguishes stunt rides from active delivery vehicles and
 R6.2 uses godot/nature6 for CC0 HDRI and far tree meshes. Temporary test project /tmp/r6/game uses copied assets from /tmp/gt5/game.
 
 R6.3: Blender ARM64 4.0.2 via source /tmp/r6/blenv. Processed jeremy CC BY 3.0 GLBs in godot/micromobility. See README and license there.
+
+R6.4: camera extension now calculated in _update_camera only. Latest physics is newer than CI 49160516021.

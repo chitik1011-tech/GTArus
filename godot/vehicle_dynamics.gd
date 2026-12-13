@@ -111,8 +111,10 @@ func _suspension(t: Tire, dt: float) -> void:
 	if not scooter:
 		transfer -= acceleration.x*height*signf(t.center.x)/(2.0*track)
 	var compression := clampf(t.ground-t.offset,-0.12,0.14)
+	# Progressive bump stops soften the transition into the travel limit.
+	var bump := maxf(compression-0.08,0.0)
 	var damping := 15.0 if compression>t.compression else 19.0
-	var spring := 142.0*compression + damping*clampf((compression-t.compression)/dt,-1.6,1.6)
+	var spring := 142.0*compression + 920.0*bump*bump + damping*clampf((compression-t.compression)/dt,-1.6,1.6)
 	t.compression = compression
 	t.load = maxf(0.0,(G+spring)*mass*0.25)
 	t.vertical_speed += (4.0*t.load/mass-G-4.0*transfer)*dt
@@ -143,7 +145,9 @@ func _contact(t: Tire, local: Vector2, turn: float, drive: float, brake: float, 
 		return t.force
 	# Share grip between steering and braking at saturation.
 	var stiffness := 8.4 if t.front else (4.0 if wet else 10.5)
-	var lateral := -capacity*sin(1.38*atan(stiffness*t.slip_angle))
+	# Fade from peak grip into sliding friction without snapping on recovery.
+	var slide := smoothstep(0.18,0.68,absf(t.slip_angle))
+	var lateral := -capacity*sin(1.38*atan(stiffness*t.slip_angle))*(1.0-slide*(0.16 if wet else 0.09))
 	var combined := Vector2(clampf(request,-capacity,capacity),lateral).limit_length(capacity)
 	var slip := combined.x/maxf(1.0,capacity)*0.10
 	if brake == 0.0:
