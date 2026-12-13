@@ -14,3 +14,7 @@ Godot 4.4.1 --headless --path /tmp/spectral-test --script res://tests/<имя>.g
 
 ## Публикация cd6ea9f
 CI 49150441509 прошёл экспорт и проверку подписей. Compatibility потерял ADB, Vulkan повторил ошибку презентации. Правка workflow остаётся локальной из-за отсутствия workflow scope. Для следующего прогона выбраны ANGLE для GLES на эмуляторе, полная установка APK и отключение Swappy на Android x86_64.
+
+## Проверенная сборка 2bf7a8d
+[CI 49151557314](https://github.com/chitik1011-tech/GTArus/actions/runs/49151557314) завершён с кодом 0. Оба debug APK прошли apksigner verify --verbose (v2) и sha256sum -c SHA256SUMS.txt. [Архив](https://github.com/chitik1011-tech/GTArus/actions/runs/49151557314/artifacts/16691833037). ПК прошёл захват, Android API 35 вернул compatibility=0 mobile=0. Оба режима зарегистрировали посадку, итог поездки и выход. На GLES ANGLE 1792 цвета в тестовой выборке, Vulkan Forward Mobile 1637. Ошибок шейдеров и QueuePresentKHR в проверке нет.
+SwiftShader дал 12 и 5 интервалов соответственно. Значение -1 для P95/P99 означает превышение секунды. Производительность ARM64 и визуальное качество на устройстве требуют отдельного теста. Качество графики не снижалось.
