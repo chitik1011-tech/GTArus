@@ -1214,20 +1214,34 @@ func _create_city_life() -> void:
 		var path: Dictionary = sidewalk_paths[(i*3 if i<6 else i*29+23)%sidewalk_paths.size()]
 		var a: Vector2 = path["from"]
 		var b: Vector2 = path["to"]
-		var person := _visual("woman" if i%3==0 else "human",1.65 if i%3==0 else 1.78)
+		var person := _visual("woman" if i%3==0 else "human",(1.65 if i%3==0 else 1.78)+0.028*(i%5-2))
 		if person==null:
 			continue
 		add_child(person)
 		person.position=Vector3(a.x,0.12,a.y)
+		var pace:=rng.randf_range(0.9,1.4)
+		var walk:="Walk_Carry" if i%4==1 else ("Walk_Brisk" if pace>1.2 else "Walk_Relaxed")
+		var tops:=["#b3c8dc","#deac86","#929e81","#e3ded2","#9c7488"]
+		for mesh in person.find_children("*","MeshInstance3D",true,false):
+			if mesh.name=="Phone":
+				mesh.visible=walk=="Walk_Carry"
+			if not str(mesh.name).contains("casualsuit"):
+				continue
+			for surface in mesh.mesh.get_surface_count():
+				var source:=mesh.get_active_material(surface) as StandardMaterial3D
+				if source:
+					var fabric:=source.duplicate() as StandardMaterial3D
+					fabric.albedo_color*=Color(tops[i%5]) if surface==0 else Color(tops[(i+2)%5])
+					mesh.set_surface_override_material(surface,fabric)
 		var anims := person.find_children("*","AnimationPlayer",true,false)
 		if not anims.is_empty():
 			var animation := anims[0] as AnimationPlayer
-			for clip in animation.get_animation_list():
-				if str(clip).to_lower().contains("walk"):
-					animation.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
-					animation.play(clip)
-					break
-		pedestrians.append({"node":person,"a":a,"b":b,"t":float(i%5)/5,"sign":1.0,"speed":rng.randf_range(0.9,1.4)})
+			if animation.has_animation(walk):
+				var clip:=animation.get_animation(walk)
+				clip.loop_mode=Animation.LOOP_LINEAR
+				animation.play(walk,-1,pace/(1.32 if walk=="Walk_Brisk" else 1.08))
+				animation.seek(clip.length*fmod(i*0.381966,1.0),true)
+		pedestrians.append({"node":person,"a":a,"b":b,"t":float(i%5)/5,"sign":1.0,"speed":pace})
 	print("GTARUS_LIFE_READY traffic=",moving_cars.size()," pedestrians=",pedestrians.size())
 
 func _place_traffic(data: Dictionary) -> void:
