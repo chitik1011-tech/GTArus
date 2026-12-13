@@ -3,7 +3,16 @@ set -euo pipefail
 mkdir -p android-captures
 trap 'adb logcat -d > android-captures/logcat.txt || true' EXIT
 adb shell am force-stop com.gtarus.godot || true
-adb install -r "${1:-dist/GTArus-Godot-debug.apk}"
+adb install --no-incremental -r "${1:-dist/GTArus-Godot-debug.apk}"
+# SwiftShader's legacy GLES translator rejects the scene and sky uniform blocks.
+# Select Android ANGLE for this package on the disposable API 35 emulator.
+if [[ ${1:-} == *compatibility.apk ]]; then
+  adb shell settings put global angle_gl_driver_selection_pkgs com.gtarus.godot
+  adb shell settings put global angle_gl_driver_selection_values angle
+else
+  adb shell settings delete global angle_gl_driver_selection_pkgs
+  adb shell settings delete global angle_gl_driver_selection_values
+fi
 adb shell settings put secure immersive_mode_confirmations confirmed || true
 adb shell input keyevent 82 || true
 # Settle landscape configuration before Godot initializes the render thread.
@@ -26,7 +35,7 @@ adb exec-out screencap -p > android-captures/launch.png
 read -r W H < <(python3 -c 'import struct; print(*struct.unpack(">II",open("android-captures/launch.png","rb").read(24)[16:24]))')
 # Wait for a rendered main-loop sample, not just asset initialization.
 for i in $(seq 1 60); do
-  adb logcat -d > android-captures/gameplay.txt
+  adb logcat -d -s godot:I > android-captures/gameplay.txt
   if grep -q "QueuePresentKHR failed" android-captures/gameplay.txt; then
     echo "Vulkan presentation failed" >&2
     exit 1
@@ -68,10 +77,16 @@ print(f"GTARUS_ANDROID_FRAME unique_colors={unique}")
 if unique < 24:
     raise SystemExit("Android screenshot is blank or missing the rendered game scene")
 PY
-adb logcat -d > android-captures/gameplay.txt
+adb logcat -d -s godot:I > android-captures/gameplay.txt
 grep GTARUS_SAMPLE android-captures/gameplay.txt
 adb shell dumpsys meminfo -d com.gtarus.godot > android-captures/meminfo.txt
 grep GTARUS_MOUNT android-captures/gameplay.txt
+if grep -E 'Program linking failed|QueuePresentKHR failed|SCRIPT ERROR' android-captures/gameplay.txt; then exit 1; fi
+if [[ ${1:-} == *compatibility.apk ]]; then
+  grep 'OpenGL API.*Compatibility' android-captures/gameplay.txt
+else
+  grep 'Vulkan .*Forward Mobile' android-captures/gameplay.txt
+fi
 adb shell input keyevent 33
 for i in $(seq 1 20); do
   adb logcat -d -s godot:I > android-captures/ride.txt

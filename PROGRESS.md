@@ -11,3 +11,6 @@ Godot 4.4.1 --headless --path /tmp/spectral-test --script res://tests/<имя>.g
 ## Экспорт и Android
 Попытка 2, 99663c0, /tmp/spectral-ci2.log: compatibility=1 (одноцветный кадр), mobile=1 (нет GTARUS_SAMPLE). В .github/workflows/godot-android.yml добавлены fleet и ride, для диагностики выбран -gpu swiftshader. ci/smoke_godot_district.sh проверяет ошибки презентации, итог поездки и выход. bash -n, YAML и git diff --check прошли. Изменения в CI не запускались.
 /tmp/gt-tools/godot --headless --path /tmp/spectral-test --export-debug Android /tmp/spectral-test.apk — код 1, нужны шаблоны, Java и Android SDK. Локально только модели машин. Новая подпись не проверена.
+
+## Публикация cd6ea9f
+CI 49150441509 прошёл экспорт и проверку подписей. Compatibility потерял ADB, Vulkan повторил ошибку презентации. Правка workflow остаётся локальной из-за отсутствия workflow scope. Для следующего прогона выбраны ANGLE для GLES на эмуляторе, полная установка APK и отключение Swappy на Android x86_64.
