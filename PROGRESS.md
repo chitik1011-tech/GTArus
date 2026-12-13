@@ -1,0 +1,13 @@
+# Spectral / GTArus — 2026-12-13
+## Анализ
+district/rebuild-300, 99663c0. Сохранены изменения city.gd, drive_effects.gd, tests/fleet.gd. CI 49147214420 прошёл экспорт, подпись и ПК. В /tmp/gt-pass1 Compatibility дошёл до GTARUS_MOUNT, Mobile трижды сообщил QueuePresentKHR failed (5), нет GTARUS_SAMPLE. Запущена попытка 2 на исходном SHA. ARM64, Godot 4.4.1, нет KVM.
+
+## Реализация
+city.gd, ride_stats.gd, drive_effects.gd. GTARUS_RIDE за поездку, интервалы _process, гистограмма 0.1 мс (выше секунды -1), пороги >33.333 и >=50 мс. Отключение дыма и фар, пропуск обновлений вне заноса. Следы ограничены 256 сегментами.
+
+## Тесты
+Godot 4.4.1 --headless --path /tmp/spectral-test --script res://tests/<имя>.gd. Коды 0 у fleet, ride, camera_directions, vehicle_physics_test, traffic_regression, weather_pbr_test. В tests/ride.gd исправлена типизация WeakRef. 50 переключений sedan/coupe, после выхода 16 узлов, WeakRef пуст. Синтетика 108000 кадров, среднее 11.7 мс, P95 10, P99 40, 5400 ниже 30 FPS. Реальная производительность и память GPU не измерялись.
+
+## Экспорт и Android
+Попытка 2, 99663c0, /tmp/spectral-ci2.log: compatibility=1 (одноцветный кадр), mobile=1 (нет GTARUS_SAMPLE). В .github/workflows/godot-android.yml добавлены fleet и ride, для диагностики выбран -gpu swiftshader. ci/smoke_godot_district.sh проверяет ошибки презентации, итог поездки и выход. bash -n, YAML и git diff --check прошли. Изменения в CI не запускались.
+/tmp/gt-tools/godot --headless --path /tmp/spectral-test --export-debug Android /tmp/spectral-test.apk — код 1, нужны шаблоны, Java и Android SDK. Локально только модели машин. Новая подпись не проверена.

@@ -27,6 +27,10 @@ read -r W H < <(python3 -c 'import struct; print(*struct.unpack(">II",open("andr
 # Wait for a rendered main-loop sample, not just asset initialization.
 for i in $(seq 1 60); do
   adb logcat -d > android-captures/gameplay.txt
+  if grep -q "QueuePresentKHR failed" android-captures/gameplay.txt; then
+    echo "Vulkan presentation failed" >&2
+    exit 1
+  fi
   if grep -q GTARUS_SAMPLE android-captures/gameplay.txt; then break; fi
   sleep 2
 done
@@ -68,5 +72,13 @@ adb logcat -d > android-captures/gameplay.txt
 grep GTARUS_SAMPLE android-captures/gameplay.txt
 adb shell dumpsys meminfo -d com.gtarus.godot > android-captures/meminfo.txt
 grep GTARUS_MOUNT android-captures/gameplay.txt
+adb shell input keyevent 33
+for i in $(seq 1 20); do
+  adb logcat -d -s godot:I > android-captures/ride.txt
+  if grep -q 'GTARUS_RIDE .*"final":true' android-captures/ride.txt && grep -q GTARUS_DISMOUNT android-captures/ride.txt; then break; fi
+  sleep 1
+done
+grep 'GTARUS_RIDE .*"final":true' android-captures/ride.txt
+grep GTARUS_DISMOUNT android-captures/ride.txt
 adb shell pidof com.gtarus.godot
 if adb logcat -b crash -d | grep -q com.gtarus.godot; then exit 1; fi

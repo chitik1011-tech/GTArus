@@ -3,6 +3,15 @@ extends Node3D
 const HUD_SCRIPT = preload("res://hud.gd")
 const ROOT := "res://assets/"
 const CAR_NAMES := ["sedan", "coupe", "saloon", "compact", "suv", "offroader", "fastback", "tourer", "supercar", "muscle", "retro", "limousine"]
+# Metres, Godot 4.4.1 AABBs of the pinned hero imports (see tests/fleet.gd).
+const CAR_SIZE := {
+	"sedan":Vector3(2.165,1.498,5.009), "coupe":Vector3(1.994,1.259,4.335),
+	"saloon":Vector3(2.103,1.453,4.810), "compact":Vector3(2.098,1.502,4.222),
+	"suv":Vector3(2.354,1.848,4.963), "offroader":Vector3(2.293,2.205,4.854),
+	"fastback":Vector3(2.096,1.400,4.600), "tourer":Vector3(2.074,1.327,4.782),
+	"supercar":Vector3(2.143,1.160,4.456), "muscle":Vector3(2.110,1.368,4.870),
+	"retro":Vector3(1.922,1.636,3.593), "limousine":Vector3(2.304,1.640,5.485)
+}
 var map: Dictionary
 var materials: Dictionary = {}
 var model_cache: Dictionary = {}
@@ -72,6 +81,9 @@ var puddles: Array[Node3D] = []
 var hdr_sky: Sky
 var day_sky: Sky
 var pitch := -0.055
+const DriveEffects=preload("res://drive_effects.gd")
+var effects:DriveEffects
+var ride := preload("res://ride_stats.gd").new()
 var wet := false
 var night := false
 var stats_timer := 0.0
@@ -94,6 +106,8 @@ func _ready() -> void:
 	roads = map["roads"]
 	footprints = map["buildings"]
 	print("GTARUS_BOOT phase=map_loaded roads=", roads.size(), " buildings=", footprints.size())
+	effects=DriveEffects.new()
+	add_child(effects)
 	_setup_environment()
 	print("GTARUS_BOOT phase=district_begin")
 	_build_district()
@@ -972,7 +986,7 @@ func _visual(name: String, height: float) -> Node3D:
 		var is_car := CAR_NAMES.has(name.trim_suffix("_hero"))
 		var scale_factor := 1.0 if is_car else height/maxf(0.01,bounds.size.y)
 		if is_car:
-			root.set_meta("body_size",bounds.size)
+			root.set_meta("body_size",CAR_SIZE[name.trim_suffix("_hero")])
 		model.scale *= scale_factor
 		var center := bounds.get_center()
 		model.position -= Vector3(center.x,bounds.position.y,center.z)*scale_factor
@@ -1043,10 +1057,10 @@ func _create_city_life() -> void:
 		moving_cars.append(data)
 		var collider:=StaticBody3D.new()
 		var shape:=BoxShape3D.new()
-		shape.size=Vector3(1.7,1.2,4.3)
+		shape.size=car.get_meta("body_size",Vector3(1.7,1.2,4.3))
 		var col:=CollisionShape3D.new()
 		col.shape=shape
-		col.position.y=0.7
+		col.position.y=shape.size.y*0.5
 		collider.add_child(col)
 		car.add_child(collider)
 		traffic_colliders[car]=collider
@@ -1311,6 +1325,8 @@ func interact() -> void:
 			for child in vehicle.get_children():
 				if child is Node3D and not child.is_queued_for_deletion():
 					child.visible=true
+		if effects:
+			effects.detach()
 		active_wheels.clear()
 		wheel_base.clear()
 		wheel_spin.clear()
@@ -1323,6 +1339,7 @@ func interact() -> void:
 		player.collision_mask=1
 		vehicle_speed=0.0
 		vehicle=null
+		ride.report(true)
 		print("GTARUS_DISMOUNT")
 		return
 	var nearest:Node3D=null
@@ -1368,7 +1385,10 @@ func interact() -> void:
 		visual_roll=0.0
 		visual_pitch=0.0
 		_prepare_wheels(search_root)
+		if effects:
+			effects.attach(vehicle,active_wheels)
 		wheel_angle=0.0
+		ride.reset()
 		print("GTARUS_MOUNT model=",name," wheels=",active_wheels.size())
 
 func _prepare_wheels(root: Node3D) -> void:
@@ -1422,7 +1442,7 @@ func _vehicle_query(car: Node3D, at: Vector3, heading: float, movement: Vector3)
 	var scooter:=bool(car.get_meta("scooter",false))
 	body_shape.size=Vector3(0.48,0.85,1.08) if scooter else car.get_meta("body_size",Vector3(1.70,1.12,4.35))
 	q.shape=body_shape
-	q.transform=Transform3D(Basis(Vector3.UP,heading),at+Vector3.UP*(0.62 if scooter else 0.72))
+	q.transform=Transform3D(Basis(Vector3.UP,heading),at+Vector3.UP*(0.62 if scooter else body_shape.size.y*0.5+0.12))
 	q.motion=movement
 	q.margin=0.025
 	var excluded: Array[RID]=[player.get_rid()]
@@ -1536,6 +1556,9 @@ func _physics_process(delta: float) -> void:
 	var right := Vector3(cos(yaw),0,-sin(yaw))
 	if active:
 		_drive(delta,direction)
+		if effects:
+			var slip:=absf(car_velocity.dot(vehicle.basis.x))
+			effects.update_car(vehicle,absf(vehicle_speed)>4.0 and (slip>2.5 or handbrake),wet,night,quality)
 	else:
 		var move := right*direction.x-forward*direction.y
 		player.velocity.x = move.x*5.2
@@ -1623,6 +1646,8 @@ func _update_camera(delta: float) -> void:
 	arm.spring_length=length_goal if reset else minf(length_goal,lerpf(maxf(previous,0.0),length_goal,weight))
 
 func _process(delta: float) -> void:
+	if active:
+		ride.tick(Time.get_ticks_usec())
 	elapsed += delta
 	stream_clock += delta
 	metric_clock += delta
@@ -1631,6 +1656,8 @@ func _process(delta: float) -> void:
 		_update_static_stream(vehicle.position if active else player.position)
 	if metric_clock>=5.0:
 		metric_clock=0.0
+		if active:
+			ride.report(false)
 		print("GTARUS_SAMPLE fps=",Engine.get_frames_per_second()," draw=",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," static_bytes=",Performance.get_monitor(Performance.MEMORY_STATIC)," live_batches=",streamed_nodes.size()," scale=",get_viewport().scaling_3d_scale)
 	average_dt = lerpf(average_dt,clampf(delta,0.001,0.2),minf(1,delta*2))
 	stats_timer += delta
