@@ -80,6 +80,7 @@ func _block(a: Vector2, b: Vector2, random: RandomNumberGenerator) -> void:
 		return
 	# Keep the layout of neighbouring blocks stable when a yard changes.
 	random.seed = 7321 + int(a.x+975)*2000 + int(a.y+975)
+	var style := posmod(hash(Vector2i(a)),6)
 	var park := (c.x<-440 and c.y<-380) or random.randf()<0.08
 	var industrial := c.x>425 and c.y>150
 	var cottages := not industrial and (c.x<-440 or c.y>705)
@@ -101,7 +102,7 @@ func _block(a: Vector2, b: Vector2, random: RandomNumberGenerator) -> void:
 					random.randf()
 				continue
 			if park or (promenade and x==path_column):
-				_green_lane(p,step,z,park,random)
+				_green_lane(p,step,z,park,random,style+x)
 				continue
 			if random.randf()<0.08:
 				if z==0 or z==rows-1:
@@ -116,6 +117,13 @@ func _block(a: Vector2, b: Vector2, random: RandomNumberGenerator) -> void:
 			if market and z==rows-1:
 				facing = 0
 			elif promenade and x!=path_column:
+				facing = 0 if z<rows*0.5 else 180
+			# Inward entrances on residential courts, street-facing corner stores.
+			var corner := (x==0 or x==columns-1) and (z==0 or z==rows-1)
+			var local_shop := not (market or cottages or industrial) and corner and style in [1,4] and x==0 and z==0
+			if local_shop:
+				facing = 180
+			elif not (industrial or market) and style in [2,3,5]:
 				facing = 0 if z<rows*0.5 else 180
 			var sign_z := 1 if facing==0 else -1
 			var kind := "panel" if panel else "stalinka"
@@ -135,30 +143,64 @@ func _block(a: Vector2, b: Vector2, random: RandomNumberGenerator) -> void:
 			var lot := {"p":[[lo.x,lo.y],[hi.x,lo.y],[hi.x,hi.y],[lo.x,hi.y]],"k":kind,"material":"concrete" if industrial or kind=="panel" else "brick","front":facing,"h":height,"index":lots.size()}
 			if market and height>7 and (z==0 or z==rows-1):
 				lot.shop = ["КОФЕ","АПТЕКА","КНИГИ","ПЕКАРНЯ"][random.randi_range(0,3)]
+			elif local_shop:
+				lot.shop = "ПРОДУКТЫ" if style==1 else "ЦВЕТЫ"
 			lots.append(lot)
 			_cell(p).buildings.append(lot)
 			var yard := p+Vector2(0,sign_z*(size.y/2+3))
-			if industrial:
-				_prop("dumpster",yard+Vector2(9,0),1.6)
-				_prop("utility_pole",yard-Vector2(10,0),7)
-			elif cottages:
-				_prop("garden",yard-Vector2(4,0),1)
-				_prop("tree",yard+Vector2(6,0),random.randf_range(5,8))
-			else:
-				if lot.has("shop"):
-					_prop("bike_rack",yard-Vector2(7,0),0.9)
-					_prop("litter_bin",yard+Vector2(7,0),0.8)
-				else:
-					_prop("seat" if z%2 else "bike_rack",yard-Vector2(5,0),0.9,deg_to_rad(facing))
-					_prop("tree",yard+Vector2(8,0),random.randf_range(6,9))
-					_prop("shrub",yard-Vector2(10,0),0.85)
+			# Preserve the original geometry RNG stream independently of the yard kit.
+			var tree_h := 0.0
+			if cottages:
+				tree_h = random.randf_range(5,8)
+			elif not industrial and (not lot.has("shop") or local_shop):
+				tree_h = random.randf_range(6,9)
+			_yard(lot,yard,tree_h,style,(x+2*z+style)%4)
 
-func _green_lane(p: Vector2, step: Vector2, row: int, park: bool, random: RandomNumberGenerator) -> void:
+func _yard(lot: Dictionary, yard: Vector2, tree_h: float, style: int, variant: int) -> void:
+	var turn := deg_to_rad(float(lot.front))
+	var side := Vector2.RIGHT if variant<2 else Vector2.LEFT
+	var outward := Vector2.DOWN if lot.front==0 else Vector2.UP
+	var spin := float(lot.index)*2.4
+	if lot.k=="garage":
+		# Keep the loading apron open in front of the shutters.
+		_prop("wheelie_bin" if variant%2 else "dumpster",yard+side*10,1.1 if variant%2 else 1.6,turn)
+		_prop("hydrant" if style%2 else "utility_pole",yard-side*11,0.92 if style%2 else 7.0,turn)
+		if variant==1:
+			_prop("concrete_road_barrier_02",yard+side*13,0.75,turn+PI/2)
+	elif lot.k=="house":
+		_prop("garden" if variant%2 else "shrub",yard-side*4,0.95,turn)
+		_prop("tree",yard+side*6,tree_h,spin)
+		if style in [0,2,4]:
+			_prop("wheelie_bin",yard-side*6.4,1.05,turn)
+		if variant==2:
+			_prop("bench",yard+side*3.8,0.86,turn)
+	elif lot.has("shop"):
+		_prop("bike_rack",yard-side*9,0.9,turn)
+		_prop("litter_bin",yard+side*7,0.8,turn)
+		_prop("vending" if variant%2 else "bench",yard+side*10,1.85 if variant%2 else 0.86,turn)
+	elif style in [1,3] and variant%2==0:
+		_prop("seat",yard-side*4,0.86,turn)
+		_prop("tree",yard-side*8,tree_h,spin)
+		_prop("bike_rack",yard+side*10,0.9,turn)
+		_prop("shrub",yard-side*10,0.8,spin)
+	else:
+		_prop("bike_rack" if variant%2 else "seat",yard-side*5,0.86,turn)
+		_prop("tree",yard+side*9,tree_h,spin)
+		_prop("shrub",yard-side*10,0.85,spin)
+		if style in [0,5]:
+			_prop("grass_clump",yard+side*8+outward,0.32,spin)
+			_prop("grass_clump",yard+side*10,0.25,-spin)
+
+func _green_lane(p: Vector2, step: Vector2, row: int, park: bool, random: RandomNumberGenerator, style: int) -> void:
 	# Adjacent path segments share endpoints. Keep furniture off the walkway.
 	_prop("path",p,step.y)
-	var side := 1 if row%2 else -1
-	var activity: String = ["seat","pergola","garden"][row%3] if park else ["sandbox","bars","seat"][row%3]
-	_prop(activity,p+Vector2(side*4,0),0.88)
+	var side := 1 if (row+style)%2 else -1
+	var activity: String = ["seat","pergola","garden"][(row+style)%3] if park else ["sandbox","bars","seat"][(row+style)%3]
+	_prop(activity,p+Vector2(side*4,0),0.88,PI if style%2 else 0.0)
+	if activity in ["sandbox","bars"]:
+		_prop("bench",p-Vector2(side*4,3),0.85,side*PI/2)
+	elif park and style%3==0:
+		_prop("bike_rack",p+Vector2(side*4,4),0.86)
 	_prop("street_lamp_02" if row%2 else "shrub",p-Vector2(side*3,0),4.6 if row%2 else 1.0)
 	for i in (4 if park else 2):
 		var offset := Vector2(-1 if i%2 else 1,-1 if i<2 else 1)*step*0.31
@@ -212,7 +254,7 @@ func load_next(city) -> void:
 			_parking(city,prop[1],prop[2],prop[3])
 		elif prop[0]=="skate":
 			_skate(city,prop[1])
-		elif prop[0] in ["tree","garden","bars","pergola","seat","path","sandbox","shrub","bike_rack"]:
+		elif prop[0] in ["tree","garden","bars","pergola","seat","path","sandbox","shrub","bike_rack","grass_clump"]:
 			city._yard_item(prop[0],prop[1],prop[2],prop[3])
 		else:
 			city._prop(prop[0],prop[1],prop[2],prop[3],95.0)
@@ -254,24 +296,35 @@ func _cable(city, p: Vector3, span: float, turn: float) -> void:
 
 const PARKED := ["sedan","coupe","compact","suv","tourer","fastback"]
 
+# Bit per occupied bay. Seed solely by site so re-streaming cannot move cars.
+func _parking_mask(p: Vector3) -> int:
+	var masks := [0b10001,0b10110,0b11011,0b01101,0b11110,0b00110,0b11111]
+	return masks[posmod(hash(Vector2i(p.x,p.z)),masks.size())]
+
 func _parking(city, p: Vector3, access: float, turn: float) -> void:
 	var basis := Basis(Vector3.UP,turn)
 	var asphalt: Material = city._material("asphalt")
 	var paint: Material = city._material("paint")
 	city._surface(p+Vector3.UP*0.021,Vector2(17,13),asphalt,0,4.0)
 	city._surface(p+basis*Vector3(0,0.019,-(access+6.5)/2),Vector2(5.5,access-6.5),asphalt,0,4.0)
-	var seed_index := posmod(int(p.x*7+p.z),PARKED.size())
+	var seed_index := posmod(hash(Vector2i(p.z,p.x)),PARKED.size())
+	var occupied := _parking_mask(p)
 	for i in 6:
 		city._box(p+basis*Vector3((i-2.5)*3,0.029,3),Vector3(0.10,0.008,5.6),paint,0,false,"markings")
-		if i==5 or i==(seed_index%3+1):
+		if (occupied & (1<<i))==0:
 			continue
 		var name: String = PARKED[(seed_index+i)%PARKED.size()]
 		var at := p+basis*Vector3((i-2)*3,0.024,3.05)
-		var angle := turn+PI*((seed_index+i)%2)
+		var angle := turn+PI*((occupied>>((i+2)%5))&1)
 		var size: Vector3 = city.CAR_SIZE[name]
 		if city._prop(name,at,size.y,angle,115.0):
 			city._solid(at+Vector3.UP*size.y*0.5,size*Vector3(0.91,1,0.97),angle)
-	city._prop("parking_meter",p+basis*Vector3(7.9,0.022,-4),1.25,turn,64.0)
+	var side := 1.0 if seed_index%2 else -1.0
+	city._prop("parking_meter",p+basis*Vector3(side*7.9,0.022,-4),1.25,turn,64.0)
+	if occupied==0b11111 or occupied==0b11011:
+		city._prop("street_lamp_02",p+basis*Vector3(-side*7.9,0.022,-5.6),5.8,turn,95.0)
+	else:
+		city._prop("bike_rack",p+basis*Vector3(-side*6.6,0.022,-5.6),0.86,turn,75.0)
 
 func _skate(city, p: Vector3) -> void:
 	var paving: Material = city._material("pavement")

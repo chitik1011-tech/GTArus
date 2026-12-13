@@ -9,6 +9,8 @@ func _geometry(city) -> String:
 	var curves := 0
 	var amenities := {"skate":0,"parking":0,"wire":0}
 	var peak_details := 0
+	var parking_masks := {}
+	var local_shops := 0
 	for key in city.cells:
 		var cell: Dictionary = city.cells[key]
 		details += cell.props.size()
@@ -28,6 +30,9 @@ func _geometry(city) -> String:
 					kinds[lot.k] = true
 					if lot.has("shop"):
 						kinds.shop = true
+		for lot in cell.buildings:
+			if lot.get("shop","") in ["ПРОДУКТЫ","ЦВЕТЫ"]:
+				local_shops+=1
 		for i in nearby.size():
 			var rect := nearby[i].grow(1)
 			for j in i:
@@ -54,6 +59,10 @@ func _geometry(city) -> String:
 				half=Vector2(9,9)
 			elif prop[0]=="parking":
 				half=Vector2(8.5,6.5)
+				var mask: int = city._parking_mask(prop[1])
+				if mask<1 or mask>31:
+					return "Invalid bay assignment"
+				parking_masks[mask]=true
 			var area := Rect2(pos-half,half*2)
 			for rect in nearby:
 				if area.intersects(rect):
@@ -63,7 +72,9 @@ func _geometry(city) -> String:
 			return "Missing district feature: "+kind
 	print("GTARUS_GEOMETRY lots=",city.lots.size()," details=",details," peak_details=",peak_details)
 	print("CURVED_SEGMENTS ",curves)
-	print("AMENITIES ",amenities)
+	print("AMENITIES ",amenities," parking_patterns=",parking_masks.size()," corner_shops=",local_shops)
+	if parking_masks.size()<5 or local_shops<8:
+		return "Missing parking or storefront variation"
 	if amenities.skate<8 or amenities.parking<24 or amenities.wire<40:
 		return "Missing amenities"
 	if curves<100:
@@ -146,7 +157,7 @@ func _run() -> void:
 				push_error("Distant actor after recycling at %s" % point)
 				quit(1)
 				return
-	for kind in ["wire","skate","aircon","parking_meter","sedan","compact"]:
+	for kind in ["wire","skate","aircon","parking_meter","sedan","compact","hydrant","wheelie_bin","vending","bench","bike_rack","concrete_road_barrier_02"]:
 		if not rendered.has(kind):
 			push_error("Missing rendered batch: "+kind)
 			quit(1)
