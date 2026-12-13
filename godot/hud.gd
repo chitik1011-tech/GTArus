@@ -15,7 +15,7 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 func _buttons() -> Array[Vector2]:
-	return [Vector2(size.x-56,size.y-65),Vector2(size.x-56,size.y-142),Vector2(size.x-56,60)]
+	return [Vector2(size.x-56,size.y-65),Vector2(size.x-56,size.y-142),Vector2(size.x-56,60),Vector2(size.x-56,132),Vector2(size.x-56,202)]
 
 func _press(p: Vector2) -> bool:
 	var buttons := _buttons()
@@ -27,6 +27,12 @@ func _press(p: Vector2) -> bool:
 		return true
 	if p.distance_to(buttons[2])<35:
 		game.toggle_night()
+		return true
+	if p.distance_to(buttons[3])<35:
+		game.toggle_view()
+		return true
+	if p.distance_to(buttons[4])<35:
+		game.cycle_quality()
 		return true
 	return false
 
@@ -55,13 +61,11 @@ func _input(event: InputEvent) -> void:
 			move=((t.position-stick_origin)/56.0).limit_length()
 			stick_pos=stick_origin+move*56
 		elif t.index==look_id:
-			game.yaw-=t.relative.x*0.006
-			game.pitch=clampf(game.pitch-t.relative.y*0.004,-0.65,0.35)
+			game.look_drag(t.relative)
 	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT:
 		mouse_look=event.pressed
 	elif event is InputEventMouseMotion and mouse_look:
-		game.yaw-=event.relative.x*0.006
-		game.pitch=clampf(game.pitch-event.relative.y*0.004,-0.65,0.35)
+		game.look_drag(event.relative)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode==KEY_E:
 			game.interact()
@@ -69,6 +73,10 @@ func _input(event: InputEvent) -> void:
 			game.toggle_weather()
 		elif event.keycode==KEY_N:
 			game.toggle_night()
+		elif event.keycode==KEY_C:
+			game.toggle_view()
+		elif event.keycode==KEY_Q:
+			game.cycle_quality()
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -126,9 +134,16 @@ func _draw() -> void:
 	for i in range(8):
 		var d:=Vector2.from_angle(i*TAU/8)
 		draw_line(p+d*14,p+d*19,c,2,true)
+	p=b[3]
+	draw_rect(Rect2(p-Vector2(13,9),Vector2(26,18)),c,false,2)
+	draw_circle(p,5,c,false,2)
+	p=b[4]
+	for i in range(3):
+		draw_line(p+Vector2(-12,-8+i*8),p+Vector2(12,-8+i*8),c,2,true)
+		draw_circle(p+Vector2(-5+i*5,-8+i*8),3,c)
 	_minimap()
 	var font := ThemeDB.fallback_font
 	draw_string(font,Vector2(20,31),"NOVOGRAD",HORIZONTAL_ALIGNMENT_LEFT,-1,19,c)
-	draw_string(font,Vector2(20,51),"%d FPS" % Engine.get_frames_per_second(),HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color(1,1,1,.65))
+	draw_string(font,Vector2(20,51),"%d FPS  ·  %s" % [Engine.get_frames_per_second(),game.quality_names[game.quality]],HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color(1,1,1,.65))
 	if game.active:
 		draw_string(font,Vector2(size.x/2-40,size.y-25),"%d km/h" % roundi(absf(game.vehicle_speed)*3.6),HORIZONTAL_ALIGNMENT_LEFT,-1,19,c)

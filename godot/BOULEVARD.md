@@ -1,0 +1,3 @@
+# Boulevard 0.3
+
+New authored central boulevard, asymmetric blocks and named street props. Road layouts validated for building clearance. Source vehicle models by vinish.dev CC BY 4.0; Blender normalizes GLB and separate wheel nodes; meshoptimizer creates high and traffic LODs. Source model credit bundled in assets/credits.txt. Poly Haven materials and tree models CC0. Player camera follows vehicle heading, close low chase and first person, four persistent graphics presets, wheel animation on imported rigs. No complete gameplay parity, baked GI, or real phone performance claim. Additional assets may fall back on previously bundled meshes if downloads fail.
