@@ -7,6 +7,9 @@ var map: Dictionary
 var materials: Dictionary = {}
 var model_cache: Dictionary = {}
 var batches: Dictionary = {}
+var surface_materials: Dictionary = {}
+var surface_meshes: Dictionary = {}
+var road_materials: Array[StandardMaterial3D] = []
 var roads: Array = []
 var footprints: Array = []
 var parked: Array[Node3D] = []
@@ -15,7 +18,7 @@ var player: CharacterBody3D
 var actor: Node3D
 var actor_anim: AnimationPlayer
 var camera: Camera3D
-var hud: Control
+var hud
 var sky: Environment
 var sun: DirectionalLight3D
 var vehicle: Node3D
@@ -126,7 +129,7 @@ func _instance(mesh: Mesh, material: Material, t: Transform3D, group: String, ra
 	var mid := material.get_instance_id() if material != null else 0
 	var key := "%s:%s:%s:%s" % [group, cell, mesh.get_instance_id(), mid]
 	if not batches.has(key):
-		batches[key] = {"mesh":mesh,"material":material,"transforms":[],"end":range_end,"begin":range_begin}
+		batches[key] = {"mesh":mesh,"material":material,"transforms":[],"end":range_end,"begin":range_begin,"group":group}
 	batches[key]["transforms"].append(t)
 
 func _box(center: Vector3, dimensions: Vector3, mat: Material, angle: float = 0.0, solid: bool = false, group: String = "solid") -> void:
@@ -136,19 +139,21 @@ func _box(center: Vector3, dimensions: Vector3, mat: Material, angle: float = 0.
 		_solid(center, dimensions, angle)
 
 func _surface(center: Vector3, size: Vector2, mat: StandardMaterial3D, angle: float, tile_m: float) -> void:
-	# World-sized UVs instead of stretching one photograph over a block.
-	var mesh := QuadMesh.new()
-	mesh.size = size
-	mesh.orientation = PlaneMesh.FACE_Y
-	var copy := mat.duplicate() as StandardMaterial3D
-	copy.uv1_scale = Vector3(size.x / tile_m, size.y / tile_m, 1)
-	var item := MeshInstance3D.new()
-	item.mesh = mesh
-	item.material_override = copy
-	item.position = center
-	item.rotation.y = angle
-	item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(item)
+	# Cache road meshes and UV-scaled materials by physical dimensions; batch each chunk.
+	var dimensions := Vector2(snappedf(size.x,0.01),snappedf(size.y,0.01))
+	var key := "%s:%s:%s" % [mat.get_instance_id(),dimensions,tile_m]
+	if not surface_meshes.has(dimensions):
+		var mesh := QuadMesh.new()
+		mesh.size = dimensions
+		mesh.orientation = PlaneMesh.FACE_Y
+		surface_meshes[dimensions] = mesh
+	if not surface_materials.has(key):
+		var copy := mat.duplicate() as StandardMaterial3D
+		copy.uv1_scale = Vector3(dimensions.x/tile_m,dimensions.y/tile_m,1)
+		surface_materials[key] = copy
+		if mat == materials.get("asphalt"):
+			road_materials.append(copy)
+	_instance(surface_meshes[dimensions],surface_materials[key],Transform3D(Basis(Vector3.UP,angle),center),"ground")
 
 func _get_scene(name: String) -> PackedScene:
 	var path := ROOT + "models/" + name + ".glb"
@@ -217,6 +222,8 @@ func _flush_batches() -> void:
 		item.material_override = b["material"]
 		item.visibility_range_end = b["end"]
 		item.visibility_range_begin = b["begin"]
+		if b["group"] == "ground" or b["group"] == "grass_clump":
+			item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(item)
 		b["transforms"].clear()
 
@@ -471,6 +478,9 @@ func toggle_weather() -> void:
 	var mat: StandardMaterial3D = materials["asphalt"]
 	mat.roughness = 0.25 if wet else 0.88
 	mat.albedo_color = Color("#767c83") if wet else Color("#b0b0b0")
+	for road_mat in road_materials:
+		road_mat.roughness = mat.roughness
+		road_mat.albedo_color = mat.albedo_color
 
 func toggle_night() -> void:
 	night = not night
@@ -494,6 +504,7 @@ func _physics_process(delta: float) -> void:
 		vehicle.rotation.y = vehicle_heading
 		var next := vehicle.position+Vector3(sin(vehicle_heading),0,cos(vehicle_heading))*vehicle_speed*delta
 		var query := PhysicsRayQueryParameters3D.create(vehicle.position+Vector3.UP*0.65,next+Vector3.UP*0.65)
+		query.exclude = [player.get_rid()]
 		if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
 			vehicle_speed = 0
 		else:
