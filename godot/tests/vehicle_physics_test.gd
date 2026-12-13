@@ -13,6 +13,26 @@ func run_checks() -> void:
 		push_error("Vehicle collision query does not exclude its own collider")
 		quit(1)
 		return
+	# A nearby vehicle or wall must not invalidate acceleration already observed.
+	game.vehicle.position.z = 18.0
+	var start: Vector3 = game.vehicle.position
+	var moved := false
+	for i in 100:
+		game._drive(1.0 / 60.0, Vector2(0, -1))
+		await physics_frame
+		if game.vehicle.position.distance_to(start) > 1.0 and absf(game.vehicle_speed) > 1.0:
+			moved = true
+			break
+	if not moved:
+		push_error("Vehicle did not accelerate before reaching the nearby obstacle")
+		quit(1)
+		return
+	print("CHECK short acceleration distance=",game.vehicle.position.distance_to(start)," speed=",game.vehicle_speed)
+	game.vehicle.position = Vector3.ZERO
+	game.vehicle_speed = 0.0
+	game.car_velocity = Vector3.ZERO
+	for i in 3:
+		await physics_frame
 	for i in 100:
 		game._drive(1.0 / 60.0, Vector2(0, -1))
 		await physics_frame
