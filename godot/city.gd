@@ -53,7 +53,7 @@ var chase_target := Vector3.ZERO
 var chase_distance := 5.2
 var chase_initialized := false
 var camera_sensitivity := 1.0
-var invert_camera_y := false
+var camera_manual_timer := 0.0
 var handbrake := false
 var body_shape := BoxShape3D.new()
 var camera_shape := SphereShape3D.new()
@@ -101,7 +101,6 @@ func _ready() -> void:
 	if config.load("user://quality.cfg")==OK:
 		quality=clampi(int(config.get_value("graphics","preset",1)),0,3)
 		camera_sensitivity=clampf(float(config.get_value("camera","sensitivity",1.0)),0.4,2.0)
-		invert_camera_y=bool(config.get_value("camera","invert_y",false))
 	apply_quality(quality,false)
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -814,7 +813,6 @@ func apply_quality(level: int, save: bool = true) -> void:
 		var cfg:=ConfigFile.new()
 		cfg.set_value("graphics","preset",quality)
 		cfg.set_value("camera","sensitivity",camera_sensitivity)
-		cfg.set_value("camera","invert_y",invert_camera_y)
 		cfg.save("user://quality.cfg")
 	print("GTARUS_QUALITY ",quality_names[quality])
 
@@ -822,10 +820,12 @@ func cycle_quality() -> void:
 	apply_quality((quality+1)%4)
 
 func look_drag(relative: Vector2) -> void:
-	var dy:=relative.y*camera_sensitivity*(-1.0 if invert_camera_y else 1.0)
-	if active and not first_person:
-		camera_orbit=clampf(camera_orbit-relative.x*0.006*camera_sensitivity,-PI,PI)
-		camera_pitch=clampf(camera_pitch-dy*0.003,-0.25,0.3)
+	# Screen Y grows downward; negative drag must raise the view.
+	var dy:=relative.y*camera_sensitivity
+	if active:
+		camera_orbit=wrapf(camera_orbit+relative.x*0.006*camera_sensitivity,-PI,PI)
+		camera_pitch=clampf(camera_pitch-dy*0.004,-0.65 if first_person else -0.35,0.65 if first_person else 0.30)
+		camera_manual_timer=1.5
 	else:
 		yaw-=relative.x*0.006*camera_sensitivity
 		pitch=clampf(pitch-dy*0.004,-0.8,0.65)
@@ -1284,7 +1284,9 @@ func _drive(delta: float, direction: Vector2) -> void:
 		visual_roll=lerpf(visual_roll,clampf(-turn*absf(vehicle_speed)*0.012,-0.075,0.075),1.0-exp(-delta/0.14))
 		vehicle_body_visual.rotation=vehicle_body_rest+Vector3(visual_pitch,0,visual_roll)
 	yaw=wrapf(vehicle_heading+PI,-PI,PI)
-	camera_orbit=move_toward(camera_orbit,0.0,delta*0.85 if absf(vehicle_speed)>2 else 0.0)
+	camera_manual_timer=maxf(0.0,camera_manual_timer-delta)
+	if not first_person and camera_manual_timer<=0.0 and absf(vehicle_speed)>2.0:
+		camera_orbit=lerp_angle(camera_orbit,0.0,1.0-exp(-delta/1.2))
 	chase_distance=lerpf(chase_distance,4.85+clampf(absf(vehicle_speed)/limit,0,1)*1.55+clampf((absf(vehicle_speed)-absf(previous_speed))*0.9,-0.35,0.45),1.0-exp(-delta/0.18))
 
 func toggle_weather() -> void:
@@ -1353,13 +1355,15 @@ func _update_camera(delta: float) -> void:
 		chase_target=chase_target.lerp(focus,weight)
 		if first_person:
 			desired=vehicle.position+Vector3.UP*(1.46 if bool(vehicle.get_meta("scooter",false)) else 1.20)-side*0.32+f*0.32
-			target=desired+f*12+Vector3.UP*sin(pitch)*4
+			var view_angle:=vehicle_heading+camera_orbit
+			var view_forward:=Vector3(sin(view_angle)*cos(camera_pitch),sin(camera_pitch),cos(view_angle)*cos(camera_pitch))
+			target=desired+view_forward*12
 		else:
 			var angle:=chase_heading+camera_orbit
 			var back:=Vector3(-sin(angle),0,-cos(angle))
 			var slip:=clampf(car_velocity.dot(side)*0.17,-0.75,0.75)
 			target=chase_target
-			desired=chase_target+back*chase_distance+Vector3.UP*(1.12+camera_pitch*chase_distance)+side*slip
+			desired=chase_target+back*chase_distance+Vector3.UP*(1.12-tan(camera_pitch)*chase_distance)+side*slip
 		camera.fov=lerpf(camera.fov,74.0 if first_person else 66.0+clampf(absf(vehicle_speed)/27,0,1)*10.0,weight)
 	else:
 		var forward:=Vector3(-sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch))
@@ -1387,12 +1391,15 @@ func _update_camera(delta: float) -> void:
 				desired=target+(desired-target)*safe
 	# Immediate collision pull-in; smoother recovery when obstacle clears.
 	var next_position:=camera.position.lerp(desired,1.0 if first_person or not camera.has_meta("initialized") else weight)
+	var was_initialized:=camera.has_meta("initialized")
 	camera.set_meta("initialized",true)
 	if blocked and next_position.distance_to(target)>desired.distance_to(target)+0.1:
 		next_position=desired
 	camera.position=next_position
 	if camera.position.distance_squared_to(target)>0.01:
-		camera.look_at(target)
+		var desired_basis:=Basis.looking_at(target-camera.position,Vector3.UP)
+		var turn_weight:=1.0 if first_person or not was_initialized else 1.0-exp(-delta/0.15)
+		camera.quaternion=camera.quaternion.slerp(desired_basis.get_rotation_quaternion(),turn_weight).normalized()
 
 func _process(delta: float) -> void:
 	elapsed += delta

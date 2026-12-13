@@ -30,11 +30,6 @@ func _ready() -> void:
 	slider.custom_minimum_size=Vector2(280,40)
 	slider.value_changed.connect(func(value:float): game.camera_sensitivity=value; game.apply_quality(game.quality))
 	options.add_child(slider)
-	var invert:=CheckButton.new()
-	invert.text="Invert vertical look"
-	invert.button_pressed=game.invert_camera_y
-	invert.toggled.connect(func(value:bool): game.invert_camera_y=value; game.apply_quality(game.quality))
-	options.add_child(invert)
 	var preset:=OptionButton.new()
 	for name in game.quality_names:
 		preset.add_item(name)

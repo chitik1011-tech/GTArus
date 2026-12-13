@@ -1,0 +1,37 @@
+extends SceneTree
+
+func _initialize() -> void:
+	call_deferred("run_checks")
+
+func run_checks() -> void:
+	var game = load("res://tests/vehicle_fixture.gd").new()
+	root.add_child(game)
+	for i in 3:
+		await physics_frame
+	for i in 100:
+		game._drive(1.0 / 60.0, Vector2(0, -1))
+		await physics_frame
+	print("CHECK acceleration speed=", game.vehicle_speed, " position=", game.vehicle.position)
+	if game.vehicle_speed <= 5.0:
+		push_error("Vehicle failed to accelerate on an empty test course")
+		quit(1)
+		return
+	var prior: float = game.vehicle_speed
+	for i in 30:
+		game._drive(1.0 / 60.0, Vector2(0, 1))
+		await physics_frame
+	print("CHECK braking speed=", game.vehicle_speed)
+	if game.vehicle_speed >= prior:
+		push_error("Opposite input failed to brake the vehicle")
+		quit(1)
+		return
+	for i in 400:
+		game._drive(1.0 / 60.0, Vector2(0, -1))
+		await physics_frame
+	print("CHECK collision speed=", game.vehicle_speed, " position=", game.vehicle.position)
+	if game.vehicle.position.z < 21.5 or game.vehicle.position.z >= 22.4 or absf(game.vehicle_speed) > 0.2:
+		push_error("Vehicle did not stop at the wall as expected")
+		quit(1)
+		return
+	print("VEHICLE_FIXTURE_OK")
+	quit()

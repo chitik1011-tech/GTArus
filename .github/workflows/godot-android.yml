@@ -1,7 +1,7 @@
 name: GTArus Godot Mobile District
 on:
   push:
-    branches: [godot-district-mobile]
+    branches: [godot-district-mobile, codex/gtarus-camera-fixes]
     paths:
       - 'godot/**'
       - '.github/workflows/godot-android.yml'
@@ -126,6 +126,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          godot --headless --path godot --script res://tests/camera_directions.gd
+          timeout 20 godot --headless --path godot --script res://tests/vehicle_physics_test.gd
           GTARUS_SELFTEST=1 timeout 80 godot --headless --path godot 2>&1 | tee "$RUNNER_TEMP/vehicle-regression.log"
           grep -F 'GTARUS_SELFTEST_OK' "$RUNNER_TEMP/vehicle-regression.log"
           if grep -E 'SCRIPT ERROR|Parse Error|Assertion failed' "$RUNNER_TEMP/vehicle-regression.log"; then exit 1; fi
