@@ -190,6 +190,8 @@ def main():
                 source.write_bytes(raw)
                 normalized=work/"normalized.glb"
                 subprocess.run(["blender","-b","--factory-startup","--python-exit-code","1","--python","ci/blender_vehicle_import.py","--",str(source),str(normalized)],check=True,timeout=150)
+                if not normalized.is_file():
+                    raise ValueError("Blender output missing")
                 products=[]
                 for suffix,ratio,limit in [("_hero",.48,1024),("",.095,512)]:
                     result=work/(target+suffix+".glb")
@@ -198,6 +200,9 @@ def main():
                     glb=result.read_bytes()
                     doc=json.loads(glb[20:20+struct.unpack_from("<I",glb,12)[0]])
                     tris=sum(doc["accessors"][p["indices"]]["count"]//3 for m in doc["meshes"] for p in m["primitives"])
+                    wheels={str(node.get("name","")) for node in doc.get("nodes",[]) if str(node.get("name","")).startswith("Wheel_")}
+                    if suffix and len(wheels)<4:
+                        raise ValueError("Hero wheel nodes lost")
                     if tris>(85000 if suffix else 24000):
                         raise ValueError("Vehicle LOD over budget")
                     products.append(result)
@@ -207,6 +212,8 @@ def main():
             credits.append(title+" by vinish.dev https://vinish.dev/free-3d-models/realistic-cars CC BY 4.0; Blender normalized, simplified LODs.")
         except Exception as exc:
             print("BOULEVARD_CAR_UNAVAILABLE",target,str(exc),flush=True)
+    if not (PROPS/"sedan_hero.glb").is_file():
+        raise RuntimeError("New detailed sedan unavailable; refusing old-vehicle-only build")
     try:
         bundle=get("https://models.vinish.dev/street/street.zip")
         wanted={"bus-stop":"bus_stop","speed-limit-sign":"speed_sign","stop-sign":"stop_sign","vending-machine":"vending","dumpster":"dumpster","bike-rack":"bike_rack","manhole-cover":"manhole","utility-pole":"utility_pole","wheelie-bin":"wheelie_bin"}

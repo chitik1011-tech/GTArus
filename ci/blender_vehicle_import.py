@@ -2,6 +2,9 @@
 import bpy
 import sys
 from pathlib import Path
+# Ubuntu distro Blender uses the system Python ABI.
+sys.path.append('/usr/lib/python3/dist-packages')
+import numpy
 src,dest=map(Path,sys.argv[sys.argv.index("--")+1:])
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(src))
