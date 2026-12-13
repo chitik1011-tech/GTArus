@@ -2,7 +2,7 @@
 set -euo pipefail
 mkdir -p android-captures
 trap 'adb logcat -d > android-captures/logcat.txt || true' EXIT
-adb install -r dist/GTArus-Godot-debug.apk
+adb install -r "${1:-dist/GTArus-Godot-debug.apk}"
 adb logcat -c
 adb shell am start -W -n com.gtarus.godot/com.godot.game.GodotApp
 for i in $(seq 1 60); do
@@ -11,13 +11,19 @@ for i in $(seq 1 60); do
   sleep 2
 done
 adb logcat -d | grep GTARUS_CITY_READY
-sleep 15
+# Wait for a rendered main-loop sample, not just asset initialization.
+for i in $(seq 1 60); do
+  adb logcat -d > android-captures/gameplay.txt
+  if grep -q GTARUS_SAMPLE android-captures/gameplay.txt; then break; fi
+  sleep 2
+done
+grep GTARUS_SAMPLE android-captures/gameplay.txt
 adb exec-out screencap -p > android-captures/launch.png
 read -r W H < <(python3 -c 'import struct; print(*struct.unpack(">II",open("android-captures/launch.png","rb").read(24)[16:24]))')
 adb shell input tap "$((W*904/960))" "$((H*475/540))"
-sleep 2
+sleep 5
 adb shell input swipe "$((W*94/960))" "$((H*446/540))" "$((W*94/960))" "$((H*385/540))" 2000
-sleep 3
+sleep 10
 adb exec-out screencap -p > android-captures/drive.png
 adb logcat -d > android-captures/gameplay.txt
 grep GTARUS_SAMPLE android-captures/gameplay.txt

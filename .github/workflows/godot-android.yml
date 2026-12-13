@@ -110,6 +110,12 @@ jobs:
         run: |
           mkdir -p dist
           godot --headless --path godot --export-debug Android "$GITHUB_WORKSPACE/dist/GTArus-Godot-debug.apk"
+          # Independent GLES3 build for devices with incompatible Vulkan drivers.
+          cp godot/project.godot "$RUNNER_TEMP/project-mobile.godot"
+          trap 'cp "$RUNNER_TEMP/project-mobile.godot" godot/project.godot' EXIT
+          sed -i 's/"4.4", "Mobile"/"4.4", "GL Compatibility"/; s/renderer\/rendering_method="mobile"/renderer\/rendering_method="gl_compatibility"/; s/renderer\/rendering_method.mobile="mobile"/renderer\/rendering_method.mobile="gl_compatibility"/' godot/project.godot
+          godot --headless --path godot --export-debug Android "$GITHUB_WORKSPACE/dist/GTArus-Godot-compatibility.apk"
+          cp "$RUNNER_TEMP/project-mobile.godot" godot/project.godot
       - name: Verify APK signature and architecture
         shell: bash
         run: |
@@ -126,13 +132,15 @@ jobs:
           unzip -Z1 "$apk" > "$RUNNER_TEMP/apk-entries.txt"
           grep -Fx 'lib/arm64-v8a/libgodot_android.so' "$RUNNER_TEMP/apk-entries.txt"
           grep -Fx 'lib/x86_64/libgodot_android.so' "$RUNNER_TEMP/apk-entries.txt"
-          (cd dist && sha256sum GTArus-Godot-debug.apk > SHA256SUMS.txt)
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/GTArus-Godot-compatibility.apk
+          (cd dist && sha256sum GTArus-Godot-debug.apk GTArus-Godot-compatibility.apk > SHA256SUMS.txt)
       - name: Upload downloadable APK
         uses: actions/upload-artifact@v4
         with:
           name: GTArus-Godot-APK
           path: |
             dist/GTArus-Godot-debug.apk
+            dist/GTArus-Godot-compatibility.apk
             dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
@@ -162,7 +170,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Android startup and capture
+      - name: Android Compatibility startup and capture (software emulator)
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -171,7 +179,7 @@ jobs:
           ram-size: 3072M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash ci/smoke_godot_district.sh
+          script: bash ci/smoke_godot_district.sh dist/GTArus-Godot-compatibility.apk
       - name: Upload Android test evidence
         if: always()
         uses: actions/upload-artifact@v4
