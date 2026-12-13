@@ -123,11 +123,17 @@ func _selftest() -> void:
 	assert(not _obb_overlap(Vector2.ZERO,0.0,Vector2(0.9,2.2),Vector2(3.0,0.0),0.0,Vector2(0.9,2.2),0.0),"Adjacent lane clearance")
 	assert(active_wheels.size()==4 and wheel_spin.size()==4,"Four independent wheel pivots")
 	var start:=vehicle.position
+	var drive_frames:=0
 	Input.action_press("ui_up")
 	for i in range(100):
 		await get_tree().physics_frame
+		drive_frames=i+1
+		# Stop the acceleration phase as soon as motion is established: the
+		# live city can legitimately put another vehicle further down the road.
+		if vehicle.position.distance_to(start)>1.0 and absf(vehicle_speed)>1.0:
+			break
 	Input.action_release("ui_up")
-	print("GTARUS_SELFTEST_DRIVE start=",start," end=",vehicle.position," distance=",vehicle.position.distance_to(start)," speed=",vehicle_speed," heading=",vehicle_heading)
+	print("GTARUS_SELFTEST_DRIVE start=",start," end=",vehicle.position," distance=",vehicle.position.distance_to(start)," speed=",vehicle_speed," heading=",vehicle_heading," frames=",drive_frames)
 	if vehicle.position.distance_to(start)<=0.75 or absf(vehicle_speed)<=0.1:
 		push_error("Vehicle drive self-test failed; see GTARUS_SELFTEST_DRIVE and GTARUS_SELFTEST_COLLISION")
 		get_tree().quit(1)
