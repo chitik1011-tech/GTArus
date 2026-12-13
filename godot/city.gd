@@ -372,7 +372,7 @@ func _parts(name: String) -> Dictionary:
 
 func _prop(name: String, position: Vector3, height: float, angle: float, range_end: float = 0.0, range_begin: float = 0.0) -> bool:
 	if name in ["district_tree_near", "boulevard_tree"]:
-		var variant := posmod(roundi(position.x + position.z), 3)
+		var variant := posmod(floori(position.x/64.0) + floori(position.z/64.0)*2, 3)
 		if variant != 0:
 			name = "canopy/crown" + str(variant)
 	if name=="district_tree_far" and posmod(roundi(position.x+position.z),3)==0:
@@ -994,11 +994,12 @@ func _refresh_probe(force:=false) -> void:
 		street_probe.box_projection=true
 		street_probe.enable_shadows=false
 		street_probe.update_mode=ReflectionProbe.UPDATE_ONCE
-		street_probe.intensity=0.66
+		street_probe.intensity=0.82 if wet else 0.66
 		street_probe.position=focus
 		add_child(street_probe)
 	elif force or (probe_age>1.8 and focus.distance_to(street_probe.position)>18):
 		street_probe.position=focus
+		street_probe.intensity=0.82 if wet else 0.66
 		street_probe.update_mode=ReflectionProbe.UPDATE_ONCE
 		probe_age=0
 
@@ -1021,14 +1022,14 @@ func apply_quality(level: int, save: bool = true) -> void:
 		sky.ssr_max_steps=40
 		sky.ssao_enabled=ultra
 		sky.ssao_radius=1.15
-	sky.glow_enabled=ultra
+	sky.glow_enabled=quality>=2
 	sky.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
-	sky.glow_intensity=0.32
+	sky.glow_intensity=0.38 if ultra else 0.22
 	sky.glow_strength=0.84
-	sky.glow_hdr_threshold=1.42
+	sky.glow_hdr_threshold=1.08 if night else 1.36
 	sky.glow_hdr_scale=1.35
-	sky.glow_bloom=0.012
-	sky.fog_sun_scatter=0.32 if ultra else 0.0
+	sky.glow_bloom=0.022 if night else 0.009
+	sky.fog_sun_scatter=[0.0,0.0,0.18,0.32][quality]
 	sky.fog_aerial_perspective=0.45 if ultra else 0.0
 	sky.ambient_light_source=Environment.AMBIENT_SOURCE_SKY if ultra and not night else Environment.AMBIENT_SOURCE_COLOR
 	_refresh_probe(true)
@@ -1038,7 +1039,7 @@ func apply_quality(level: int, save: bool = true) -> void:
 	camera.far=[125.0,165.0,210.0,260.0][quality]
 	sun.shadow_blur=[1.0,1.15,1.3,1.5][quality]
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if quality>=2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_split_1=0.12 if quality>=2 else 0.28
+	sun.directional_shadow_split_1=0.095 if quality>=2 else 0.28
 	sun.directional_shadow_split_2=0.30
 	sun.directional_shadow_split_3=0.60
 	RenderingServer.directional_shadow_atlas_set_size([1024,2048,2048,2048][quality],true)
@@ -1758,9 +1759,12 @@ func toggle_weather() -> void:
 	for road_mat in road_materials:
 		road_mat.roughness = mat.roughness
 		road_mat.albedo_color = mat.albedo_color
+	_refresh_probe(true)
 
 func toggle_night() -> void:
 	night = not night
+	sky.glow_hdr_threshold=1.08 if night else 1.36
+	sky.glow_bloom=0.022 if night else 0.009
 	sun.light_energy = 0.12 if night else 0.62
 	sun.light_color = Color("#92a9dc") if night else Color("#fff1d8")
 	sky.ambient_light_energy = 0.24 if night else 0.70
