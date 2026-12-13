@@ -181,7 +181,7 @@ func _physics_process(dt:float) -> void:
 	speed=clampf(body.velocity.dot(forward),0,speed)
 	pedal+=speed*dt*1.5
 	for wheel in wheels:
-		wheel.rotate_x(speed*dt/(0.335 if bicycle else 0.13))
+		wheel.rotate_x(speed*dt/(0.334 if bicycle else 0.0705))
 	var lifting:=fingers.values().has(2) and speed>0.75 and airborne==-1
 	manual=move_toward(manual,lerpf(23,43,throttle) if lifting else 0.0,dt*(70 if lifting else 100))
 	if lifting and manual>16:
@@ -244,7 +244,7 @@ func _pose(phase:float,steer:float) -> void:
 	var lift:=5.5*phase*FLIGHT-6*phase*phase*FLIGHT*FLIGHT
 	var pitch:=-deg_to_rad(manual+22*sin(phase*PI))
 	var rotation_y:=heading+(PI*phase if airborne==2 else 0.0)
-	var rear:=Vector3(0,0.335 if bicycle else 0.13,-0.52)
+	var rear:=Vector3(0,0.334 if bicycle else 0.0705,-0.566 if bicycle else -0.47)
 	rig.basis=Basis(Vector3.UP,rotation_y)*Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,steer*speed*0.034)
 	rig.position=Vector3.UP*(lift-0.88)+rear.rotated(Vector3.UP,rotation_y)-rig.basis*rear
 	frame.rotation.y=TAU*phase if airborne==1 else 0.0
@@ -254,12 +254,12 @@ func _pose(phase:float,steer:float) -> void:
 		var sign_x:=1.0 if i==0 else -1.0
 		var foot:=Vector3(0.045*sign_x,0.245,0.11 if i==0 else -0.17)
 		if bicycle:
-			foot=Vector3(0.15*sign_x,0.36+sign_x*0.13*sin(pedal),0.10+sign_x*0.13*cos(pedal))
+			foot=Vector3(0.15*sign_x,0.36+sign_x*0.13*sin(pedal),-0.115+sign_x*0.13*cos(pedal))
 			pedals[i].position=foot-Vector3.UP*0.065
 		foot.y+=sin(phase*PI)*0.16
 		var suffix:="_l" if i==0 else "_r"
 		_limb("thigh","calf","foot",suffix,foot,Vector3(0.22*sign_x,0.62,0.4))
-		_limb("upperarm","lowerarm","hand",suffix,Vector3(0.25*sign_x,1.02 if bicycle else 1.19,0.46),Vector3(0.38*sign_x,0.9,0.2))
+		_limb("upperarm","lowerarm","hand",suffix,Vector3((0.23 if bicycle else 0.16)*sign_x,0.865 if bicycle else 1.081,0.449 if bicycle else 0.325),Vector3(0.38*sign_x,0.9,0.2))
 
 # Two-bone solve in skeleton metres. Sam's feet are separate root bones.
 func _limb(a:String,b:String,c:String,suffix:String,target:Vector3,pole:Vector3) -> void:
@@ -287,65 +287,22 @@ func _limb(a:String,b:String,c:String,suffix:String,target:Vector3,pole:Vector3)
 		end.origin=upper.origin+axis*d
 		skeleton.set_bone_global_pose(k,end)
 
-func _part(parent:Node3D,mesh:Mesh,p:Vector3,color:String) -> MeshInstance3D:
-	if not palette.has(color):
-		var mat:=StandardMaterial3D.new()
-		mat.albedo_color=Color(color)
-		mat.metallic=0.1 if color=="202329" else 0.72
-		mat.roughness=0.76 if color=="202329" else 0.3
-		palette[color]=mat
-	var part:=MeshInstance3D.new()
-	part.mesh=mesh
-	part.material_override=palette[color]
-	parent.add_child(part)
-	part.position=p
-	return part
-
-func _tube(parent:Node3D,a:Vector3,b:Vector3,r:float,color:String) -> void:
-	var cylinder:=CylinderMesh.new()
-	cylinder.top_radius=r
-	cylinder.bottom_radius=r
-	cylinder.radial_segments=14
-	cylinder.height=a.distance_to(b)
-	_part(parent,cylinder,(a+b)*0.5,color).quaternion=Quaternion(Vector3.UP,(b-a).normalized())
-
 func _build() -> void:
 	rig=Node3D.new()
 	game.player.add_child(rig)
 	frame=Node3D.new()
 	rig.add_child(frame)
-	var radius:=0.335 if bicycle else 0.13
-	var back:=Vector3(0,radius,-0.52)
-	var front:=Vector3(0,radius,0.54)
-	var handle:=Vector3(0,1.02 if bicycle else 1.19,0.46)
-	for point in [front,back]:
-		var wheel:=Node3D.new()
-		frame.add_child(wheel)
-		wheel.position=point
-		wheels.append(wheel)
-		var tire:=TorusMesh.new()
-		tire.inner_radius=radius-0.06
-		tire.outer_radius=radius
-		_part(wheel,tire,Vector3.ZERO,"202329").rotation.z=PI/2
-		_tube(wheel,Vector3.LEFT*0.05,Vector3.RIGHT*0.05,0.032,"8896a2")
-		for i in (10 if bicycle else 3):
-			var spoke:=Vector3.UP.rotated(Vector3.RIGHT,PI*i/(10 if bicycle else 3))*(radius-0.04)
-			_tube(wheel,-spoke,spoke,0.003 if bicycle else 0.016,"8896a2")
-	_tube(frame,front,handle,0.025,"50b9cd")
-	_tube(frame,handle+Vector3.LEFT*0.3,handle+Vector3.RIGHT*0.3,0.019,"202329")
-	if bicycle:
-		var seat:=Vector3(0,0.71,-0.14)
-		var crank:=Vector3(0,0.295,0.1)
-		var neck:=front.lerp(handle,0.73)
-		for pair in [[back,seat],[seat,crank],[back,crank],[crank,neck],[neck,seat]]:
-			_tube(frame,pair[0],pair[1],0.022,"f07833")
-		_tube(frame,seat+Vector3.BACK*0.09,seat-Vector3.BACK*0.12,0.065,"202329")
-		for i in 2:
-			var pad:=BoxMesh.new()
-			pad.size=Vector3(0.13,0.025,0.087)
-			pedals.append(_part(frame,pad,crank,"202329"))
-	else:
-		var deck:=BoxMesh.new()
-		deck.size=Vector3(0.2,0.078,0.81)
-		_part(frame,deck,Vector3(0,0.14,0),"202329")
-		_tube(frame,back,front,0.043,"50b9cd")
+	var scene:=preload("res://micromobility/bicycle.glb") if bicycle else preload("res://micromobility/scooter.glb")
+	var model:=scene.instantiate() as Node3D
+	frame.add_child(model)
+	model.rotation.y=PI
+	# Parent the moving parts directly to the trick frame in +Z forward space.
+	for key in ["WheelFront","WheelRear","PedalLeft","PedalRight"]:
+		if not bicycle and key.begins_with("Pedal"):
+			continue
+		var part:=model.find_child(key,true,false) as Node3D
+		part.reparent(frame,true)
+		if key.begins_with("Wheel"):
+			wheels.append(part)
+		else:
+			pedals.append(part)

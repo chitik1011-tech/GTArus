@@ -16,3 +16,5 @@ Base ebca890 confirmed upstream. Local street_life has newer delivery checks tha
 R6.1: street_life.gd distinguishes stunt rides from active delivery vehicles and repopulates mission scooters at setup. CI 49159554862 covers 8359d84 only.
 
 R6.2 uses godot/nature6 for CC0 HDRI and far tree meshes. Temporary test project /tmp/r6/game uses copied assets from /tmp/gt5/game.
+
+R6.3: Blender ARM64 4.0.2 via source /tmp/r6/blenv. Processed jeremy CC BY 3.0 GLBs in godot/micromobility. See README and license there.
