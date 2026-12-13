@@ -331,6 +331,8 @@ func _surface(center: Vector3, size: Vector2, mat: StandardMaterial3D, angle: fl
 
 func _get_scene(name: String) -> PackedScene:
 	var path := ROOT + "models/" + name + ".glb"
+	if name.begins_with("street7/"):
+		path="res://"+name+".glb"
 	if not model_cache.has(name):
 		model_cache[name] = load(path) as PackedScene if ResourceLoader.exists(path) else null
 	return model_cache[name]

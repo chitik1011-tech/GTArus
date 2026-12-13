@@ -165,8 +165,12 @@ func _yard(lot: Dictionary, yard: Vector2, tree_h: float, style: int, variant: i
 		# Keep the loading apron open in front of the shutters.
 		_prop("wheelie_bin" if variant%2 else "dumpster",yard+side*10,1.1 if variant%2 else 1.6,turn)
 		_prop("hydrant" if style%2 else "utility_pole",yard-side*11,0.92 if style%2 else 7.0,turn)
-		if variant==1:
+		if variant==0:
+			_prop("street7/barrier",yard+side*13,0.834,turn+PI/2)
+		elif variant==1:
 			_prop("concrete_road_barrier_02",yard+side*13,0.75,turn+PI/2)
+		else:
+			_prop("street7/tyre",yard-side*9.5,0.165,turn)
 	elif lot.k=="house":
 		_prop("garden" if variant%2 else "shrub",yard-side*4,0.95,turn)
 		_prop("tree",yard+side*6,tree_h,spin)
@@ -176,10 +180,11 @@ func _yard(lot: Dictionary, yard: Vector2, tree_h: float, style: int, variant: i
 			_prop("bench",yard+side*3.8,0.86,turn)
 	elif lot.has("shop"):
 		_prop("bike_rack",yard-side*9,0.9,turn)
-		_prop("litter_bin",yard+side*7,0.8,turn)
+		_prop("street7/bin",yard+side*7,0.906,turn)
+		_prop("street7/planter" if variant%2 else "street7/crate",yard-side*6,0.424 if variant%2 else 0.346,turn)
 		_prop("vending" if variant%2 else "bench",yard+side*10,1.85 if variant%2 else 0.86,turn)
 	elif style in [1,3] and variant%2==0:
-		_prop("seat",yard-side*4,0.86,turn)
+		_prop("street7/picnic" if style==3 else "seat",yard-side*4,0.746 if style==3 else 0.86,turn)
 		_prop("tree",yard-side*8,tree_h,spin)
 		_prop("bike_rack",yard+side*10,0.9,turn)
 		_prop("shrub",yard-side*10,0.8,spin)
