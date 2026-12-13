@@ -47,6 +47,16 @@ fi
 adb shell input swipe "$((W*94/960))" "$((H*446/540))" "$((W*94/960))" "$((H*385/540))" 2000
 sleep 10
 adb exec-out screencap -p > android-captures/drive.png
+python3 - <<'PY'
+from PIL import Image
+
+image = Image.open("android-captures/drive.png").convert("RGB").resize((64, 32))
+colors = image.getcolors(64 * 32)
+unique = 0 if colors is None else len(colors)
+print(f"GTARUS_ANDROID_FRAME unique_colors={unique}")
+if unique < 24:
+    raise SystemExit("Android screenshot is blank or missing the rendered game scene")
+PY
 adb logcat -d > android-captures/gameplay.txt
 grep GTARUS_SAMPLE android-captures/gameplay.txt
 adb shell dumpsys meminfo -d com.gtarus.godot > android-captures/meminfo.txt
