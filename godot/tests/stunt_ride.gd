@@ -61,7 +61,7 @@ func run() -> void:
 	for i in 70:
 		await physics_frame
 	assert(ride.manual>16 and ride.speed>1 and ride.pedal>0)
-	assert(ride.pedals[0].position.y!=ride.pedals[1].position.y)
+	assert(absf(ride.rig.to_local(ride.pedals[0].global_position).y-ride.rig.to_local(ride.pedals[1].global_position).y)>0.001)
 	assert(game.hud.joystick_id==1 and game.hud.look_id==-1)
 	touch(2,false)
 	stick.pressed=false

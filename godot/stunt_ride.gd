@@ -22,6 +22,14 @@ var manual_time:=0.0
 var pedal:=0.0
 var rig:Node3D
 var frame:Node3D
+var steering:Node3D
+var grips:Array[Node3D]=[]
+var rests:Array[Vector3]=[]
+var rear:Vector3
+var crank:Node3D
+var push:=0.0
+var brake:=0.0
+var bar:=0.0
 var skeleton:Skeleton3D
 var wheels:Array[Node3D]=[]
 var pedals:Array[Node3D]=[]
@@ -51,7 +59,7 @@ func setup(city) -> void:
 func _refresh() -> void:
 	buttons[0].text="Сойти" if is_riding else "Самокат"
 	buttons[1].text=TRICKS[selected]+" ›" if is_riding else "Велосипед"
-	buttons[2].text="Вилли"
+	buttons[2].text="Вилли" if bicycle else "Manual"
 	buttons[3].text="Трюк ×%d" % maxi(1,combo)
 	for i in 4:
 		buttons[i].visible=not game.active and (i<2 or is_riding)
@@ -120,6 +128,13 @@ func mount(bike:bool) -> bool:
 	heading=game.yaw+PI
 	is_riding=true
 	game.player.velocity=Vector3.ZERO
+	# Curl the distal joints around the bar in Sam's rest coordinate system.
+	for side in ["_l","_r"]:
+		for finger in ["index","middle","ring","pinky"]:
+			for joint in ["_02","_03"]:
+				var idx:=skeleton.find_bone(finger+joint+side)
+				var axis:=skeleton.get_bone_global_rest(idx).basis.inverse()*Vector3.RIGHT
+				skeleton.set_bone_pose_rotation(idx,skeleton.get_bone_pose_rotation(idx)*Quaternion(axis.normalized(),0.77))
 	_build()
 	_pose(0,0)
 	_refresh()
@@ -143,6 +158,11 @@ func dismount() -> void:
 	rig.queue_free()
 	wheels.clear()
 	pedals.clear()
+	grips.clear()
+	rests.clear()
+	bar=0
+	push=0
+	brake=0
 	fingers.clear()
 	manual=0
 	manual_time=0
@@ -179,9 +199,13 @@ func _physics_process(dt:float) -> void:
 	body.velocity=forward*speed+Vector3.UP*(body.velocity.y-12*dt)
 	body.move_and_slide()
 	speed=clampf(body.velocity.dot(forward),0,speed)
-	pedal+=speed*dt*1.5
+	bar=lerpf(bar,-input.x*lerpf(0.48,0.22,speed/8.5),1-exp(-12*dt))
+	brake=move_toward(brake,clampf(input.y,0,1),dt*6)
+	push=move_toward(push,1.0 if throttle>0.15 and speed<8 and manual<1 and airborne<0 else 0.0,dt*6)
+	if airborne<0:
+		pedal=fmod(pedal+dt*(speed*1.5*throttle if bicycle else 6+speed*0.55),TAU)
 	for wheel in wheels:
-		wheel.rotate_x(speed*dt/(0.334 if bicycle else 0.0705))
+		wheel.rotate_object_local(Vector3.RIGHT,-speed*dt/rear.y)
 	var lifting:=fingers.values().has(2) and speed>0.75 and airborne==-1
 	manual=move_toward(manual,lerpf(23,43,throttle) if lifting else 0.0,dt*(70 if lifting else 100))
 	if lifting and manual>16:
@@ -241,29 +265,54 @@ func _physics_process(dt:float) -> void:
 	game.camera.fov+=speed*0.45*(1-exp(-dt/0.1))
 
 func _pose(phase:float,steer:float) -> void:
-	var lift:=5.5*phase*FLIGHT-6*phase*phase*FLIGHT*FLIGHT
-	var pitch:=-deg_to_rad(manual+22*sin(phase*PI))
-	var rotation_y:=heading+(PI*phase if airborne==2 else 0.0)
-	var rear:=Vector3(0,0.334 if bicycle else 0.0705,-0.566 if bicycle else -0.47)
-	rig.basis=Basis(Vector3.UP,rotation_y)*Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,steer*speed*0.034)
-	rig.position=Vector3.UP*(lift-0.88)+rear.rotated(Vector3.UP,rotation_y)-rig.basis*rear
-	frame.rotation.y=TAU*phase if airborne==1 else 0.0
-	var crouch:=maxf(manual/43,sin(phase*PI))
-	game.actor.transform=rig.transform.translated_local(Vector3(0,-0.11 if bicycle else 0.09-crouch*0.12,-0.1))
+	# GLBs face -Z. Movement heading and Sam's rest pose face +Z.
+	var arc:=sin(PI*phase)
+	var lift:=6*FLIGHT*FLIGHT*phase*(1-phase)
+	var yaw:=heading+PI+(PI*smoothstep(0,1,phase) if airborne==2 else 0.0)
+	var pitch:=deg_to_rad(manual+arc*(22*cos(PI*phase)+7))
+	var facing:=Basis(Vector3.UP,yaw)
+	rig.basis=facing*Basis(Vector3.BACK,-steer*speed*0.034)*Basis(Vector3.RIGHT,pitch)
+	rig.position=Vector3.UP*(lift-0.88)+facing*rear-rig.basis*rear
+	steering.rotation.y=bar
+	frame.rotation.y=TAU*smoothstep(0.16,0.84,phase) if airborne==1 else 0.0
+	if bicycle:
+		crank.rotation.x=-pedal
+		for p in pedals:
+			p.rotation.x=pedal
+	var tuck:=maxf(manual/43,arc)
+	var hip:=Vector3(0,0.885-0.105*tuck-0.05*brake-0.06*push,0.066+0.055*tuck)
+	if bicycle:
+		hip=Vector3(0,0.987-0.038*tuck,0.20-0.08*tuck)
+	var lean:=(1.04 if bicycle else 0.48)+0.17*brake+0.13*tuck
+	var torso:=Basis(Vector3.UP,PI)*Basis(Vector3.RIGHT,lean)
+	game.actor.transform=rig.transform*Transform3D(torso,hip-torso*Vector3(0,0.884,-0.1244))
+	var neck:=skeleton.find_bone("neck_01")
+	var head:=skeleton.get_bone_global_rest(neck)
+	head.basis=Basis(Vector3.RIGHT,-lean*0.78)*head.basis
+	skeleton.set_bone_global_pose(neck,head)
+	var local:=skeleton.global_transform.affine_inverse()*rig.global_transform
 	for i in 2:
-		var sign_x:=1.0 if i==0 else -1.0
-		var foot:=Vector3(0.045*sign_x,0.245,0.11 if i==0 else -0.17)
-		if bicycle:
-			foot=Vector3(0.15*sign_x,0.36+sign_x*0.13*sin(pedal),-0.115+sign_x*0.13*cos(pedal))
-			pedals[i].position=foot-Vector3.UP*0.065
-		foot.y+=sin(phase*PI)*0.16
+		var side:=-1.0 if i==0 else 1.0
 		var suffix:="_l" if i==0 else "_r"
-		_limb("thigh","calf","foot",suffix,foot,Vector3(0.22*sign_x,0.62,0.4))
-		_limb("upperarm","lowerarm","hand",suffix,Vector3((0.23 if bicycle else 0.16)*sign_x,0.865 if bicycle else 1.081,0.449 if bicycle else 0.325),Vector3(0.38*sign_x,0.9,0.2))
+		var foot:=rests[i]
+		if bicycle:
+			foot=crank.position+crank.basis*pedals[i].position+frame.position
+		elif i==1:
+			var stroke:=Vector3(0.155,0.065*maxf(0,-sin(pedal))-0.075*smoothstep(-0.25,0.25,sin(pedal)),0.24-0.27*cos(pedal))
+			foot+=stroke*push*(1-arc)
+			foot.z+=0.075*brake
+		if airborne==1:
+			foot+=Vector3(side*0.145,0.32,0)*arc
+		foot+=Vector3(0,0.075 if bicycle else 0.067,0.07)
+		var flat:=local.basis.orthonormalized()*Basis(Vector3.UP,PI)
+		_limb("thigh","calf","foot",suffix,local*foot,local*Vector3(0.2*side,0.56,-0.48),flat)
+		var grip:=rig.to_local(grips[i].global_position)
+		var wrist:=grip+steering.basis*Vector3(0,0.067,0.086)
+		var palm:=local.basis.orthonormalized()*steering.basis*Basis(Vector3.UP,PI)*Basis(Vector3.UP,side*0.48)
+		_limb("upperarm","lowerarm","hand",suffix,local*wrist,local*Vector3(0.43*side,0.87,0.23),palm)
 
-# Two-bone solve in skeleton metres. Sam's feet are separate root bones.
-func _limb(a:String,b:String,c:String,suffix:String,target:Vector3,pole:Vector3) -> void:
-	var to_local_rig:=skeleton.global_transform.affine_inverse()*rig.global_transform
+# Solve both segments in skeleton space. Feet are roots, hands inherit forearm motion.
+func _limb(a:String,b:String,c:String,suffix:String,target:Vector3,pole:Vector3,orientation:Basis) -> void:
 	var i:=skeleton.find_bone(a+suffix)
 	var j:=skeleton.find_bone(b+suffix)
 	var k:=skeleton.find_bone(c+suffix)
@@ -272,37 +321,35 @@ func _limb(a:String,b:String,c:String,suffix:String,target:Vector3,pole:Vector3)
 	var end:=skeleton.get_bone_global_rest(k)
 	var u:=lower.origin-upper.origin
 	var v:=end.origin-lower.origin
-	var line:=to_local_rig*target-upper.origin
+	var line:=target-upper.origin
 	var d:=clampf(line.length(),absf(u.length()-v.length())+0.001,u.length()+v.length()-0.001)
 	var axis:=line.normalized()
 	var length_a:=(d*d+u.length_squared()-v.length_squared())/(2*d)
-	var bend:=(to_local_rig*pole-upper.origin).slide(axis).normalized()
+	var bend:=(pole-upper.origin).slide(axis).normalized()
 	var elbow:=axis*length_a+bend*sqrt(maxf(0,u.length_squared()-length_a*length_a))
 	upper.basis=Basis(Quaternion(u.normalized(),elbow.normalized()))*upper.basis
 	lower.basis=Basis(Quaternion(v.normalized(),(axis*d-elbow).normalized()))*lower.basis
 	lower.origin=upper.origin+elbow
+	end.origin=upper.origin+axis*d
+	end.basis=orientation*end.basis
 	skeleton.set_bone_global_pose(i,upper)
 	skeleton.set_bone_global_pose(j,lower)
-	if skeleton.get_bone_parent(k)==-1:
-		end.origin=upper.origin+axis*d
-		skeleton.set_bone_global_pose(k,end)
+	skeleton.set_bone_global_pose(k,end)
 
 func _build() -> void:
-	rig=Node3D.new()
-	game.player.add_child(rig)
-	frame=Node3D.new()
-	rig.add_child(frame)
 	var scene:=preload("res://micromobility/bicycle.glb") if bicycle else preload("res://micromobility/scooter.glb")
-	var model:=scene.instantiate() as Node3D
-	frame.add_child(model)
-	model.rotation.y=PI
-	# Parent the moving parts directly to the trick frame in +Z forward space.
-	for key in ["WheelFront","WheelRear","PedalLeft","PedalRight"]:
-		if not bicycle and key.begins_with("Pedal"):
-			continue
-		var part:=model.find_child(key,true,false) as Node3D
-		part.reparent(frame,true)
-		if key.begins_with("Wheel"):
-			wheels.append(part)
+	rig=scene.instantiate() as Node3D
+	game.player.add_child(rig)
+	frame=rig.get_node("Deck")
+	steering=rig.get_node("Steering")
+	wheels.append(steering.get_node("FrontWheel"))
+	wheels.append(frame.get_node("RearWheel"))
+	rear=rig.to_local(wheels[1].global_position)
+	for side in ["L","R"]:
+		grips.append(steering.get_node("Grip"+side))
+		if bicycle:
+			crank=frame.get_node("Crank")
+			pedals.append(crank.get_node("Pedal"+side))
+			rests.append(Vector3.ZERO)
 		else:
-			pedals.append(part)
+			rests.append(rig.to_local(frame.get_node("Foot"+side).global_position))
