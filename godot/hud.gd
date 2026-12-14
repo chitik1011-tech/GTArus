@@ -11,6 +11,7 @@ var settings_dialog := ColorRect.new()
 var slider:=HSlider.new()
 var presets:Array[Button]=[]
 var pending_quality:=0
+var metrics:=Label.new()
 var credits_dialog: AcceptDialog
 
 func _ready() -> void:
@@ -58,6 +59,10 @@ func _ready() -> void:
 		button.pressed.connect(func(): pending_quality=i)
 		row.add_child(button)
 		presets.append(button)
+	metrics.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	metrics.add_theme_font_size_override("font_size",15)
+	metrics.add_theme_color_override("font_color",Color("c2ece7"))
+	options.add_child(metrics)
 	for apply in [true,false]:
 		var button:=Button.new()
 		button.text="Применить" if apply else "Отмена"
@@ -66,7 +71,29 @@ func _ready() -> void:
 		options.add_child(button)
 	add_child(credits_dialog)
 
+func _metrics_text() -> String:
+	var scale_pct:=roundi(get_viewport().scaling_3d_scale*100.0)
+	var display:="3D %d%%  ·  %d FPS"%[scale_pct,Engine.get_frames_per_second()]
+	# Read resident process memory only on menu open and only where exposed.
+	if OS.get_name() in ["Linux","Android"] and FileAccess.file_exists("/proc/self/status"):
+		var status:=FileAccess.open("/proc/self/status",FileAccess.READ)
+		if status:
+			while not status.eof_reached():
+				var line:=status.get_line()
+				if line.begins_with("VmRSS:"):
+					var kb:=line.trim_prefix("VmRSS:").to_int()
+					if kb>0:
+						display+="  ·  RSS %d МиБ"%roundi(kb/1024.0)
+					break
+	var ride=game.ride
+	if ride.frames>0:
+		var p95:float=ride.percentile(95)
+		var duration:="%.1f"%p95 if p95>=0 else ">1000"
+		display+="\nПоездка  ·  %.1f FPS  ·  P95 %s мс"%[ride.frames*1e6/ride.total,duration]
+	return display
+
 func _open_settings() -> void:
+	metrics.text=_metrics_text()
 	game.handbrake=false
 	get_tree().paused=true
 	move=Vector2.ZERO

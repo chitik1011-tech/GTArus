@@ -2001,6 +2001,11 @@ func _update_camera(delta: float) -> void:
 	var previous:=arm.get_hit_length()
 	arm.spring_length=length_goal if reset else minf(length_goal,lerpf(maxf(previous,0.0),length_goal,weight))
 
+func _notification(what:int) -> void:
+	# Pausing a drive or switching apps must not count as one long frame.
+	if what in [NOTIFICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_IN] and ride:
+		ride.last=-1
+
 func _process(delta: float) -> void:
 	if active:
 		ride.tick(Time.get_ticks_usec())
