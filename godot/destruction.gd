@@ -157,6 +157,8 @@ func impact(car:Node3D,contact:Dictionary,normal:Vector3,velocity:Vector3) -> bo
 	if depth<=old:
 		return broken
 	car.set_meta(key,depth)
+	# Store at most one contact per zone. Older cars unload their detailed body on exit.
+	car.set_meta("contact_"+zone,[hit,local])
 	if axial and force>=11:
 		var bumper:=car.find_child("Bumper_"+zone,true,false) as Node3D
 		if bumper:
@@ -166,6 +168,12 @@ func impact(car:Node3D,contact:Dictionary,normal:Vector3,velocity:Vector3) -> bo
 		_shatter(car.to_global(Vector3(hit.x,size.y*0.74,hit.z*0.48)),velocity*0.12)
 	deform(car,car,hit,local,depth-old)
 	return broken
+
+func restore_body(car:Node3D,visual:Node3D) -> void:
+	for zone in ["Front","Rear","Left","Right"]:
+		if car.has_meta("contact_"+zone):
+			var contact:Array=car.get_meta("contact_"+zone)
+			deform(car,visual,contact[0],contact[1],car.get_meta("dent_"+zone))
 
 func deform(car:Node3D,visual:Node3D,hit:Vector3,normal:Vector3,depth:float) -> void:
 	# Copy only affected surfaces on this instance. Never mutate a cached GLB.
@@ -178,7 +186,7 @@ func deform(car:Node3D,visual:Node3D,hit:Vector3,normal:Vector3,depth:float) -> 
 		var mats:=[]
 		for i in source.get_surface_count():
 			var mat:=part.get_active_material(i)
-			var label:=mat.resource_name.to_lower() if mat else ""
+			var label:=mat.resource_name.to_lower().trim_prefix("traffic_") if mat else ""
 			if label.begins_with("glass") and car.has_meta("shattered"):
 				part.set_surface_override_material(i,absent)
 				mat=absent

@@ -1644,6 +1644,8 @@ func interact() -> void:
 					if child is Node3D:
 						child.visible=false
 				vehicle.add_child(hero_visual)
+				if crashes:
+					crashes.restore_body(vehicle,hero_visual)
 		var search_root:=hero_visual if hero_visual!=null else vehicle
 		vehicle_body_visual=null
 		if not rider_attached and search_root.get_child_count()>0:

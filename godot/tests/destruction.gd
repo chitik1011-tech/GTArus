@@ -54,5 +54,22 @@ func run() -> void:
 	barrier._physics_process(8)
 	await process_frame
 	assert(barrier.debris.is_empty())
+	city.interact()
+	city._spawn_car("coupe",Vector3(-10,0.03,0),0)
+	city.player.position=Vector3(-10,1,-3)
+	city.interact()
+	var coupe:=city.vehicle
+	var detail:MeshInstance3D=city.hero_visual.find_child("Body",true,false)
+	var clean:=detail.mesh
+	barrier.impact(coupe,{},Vector3.FORWARD,Vector3.BACK*14)
+	assert(clean!=detail.mesh and coupe.has_meta("shattered"))
+	var bent:PackedVector3Array=detail.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	city.interact()
+	await process_frame
+	city.player.position=Vector3(-10,1,-3)
+	city.interact()
+	var restored:MeshInstance3D=city.hero_visual.find_child("Body",true,false)
+	assert(restored.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]==bent)
+	assert(restored.get_active_material(9)==barrier.absent)
 	print("GTARUS_CRASH_OK deformation glass bumper lamp tree fence cap=",barrier.CAP)
 	quit()
