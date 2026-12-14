@@ -41,6 +41,7 @@ var hud
 var life
 var stunts
 var encounters
+var driver
 var sky: Environment
 var occluders: Array[OccluderInstance3D] = []
 var sun: DirectionalLight3D
@@ -143,6 +144,9 @@ func _ready() -> void:
 	encounters=preload("res://street_encounters.gd").new()
 	add_child(encounters)
 	encounters.setup(self)
+	driver=preload("res://driver.gd").new()
+	add_child(driver)
+	driver.setup(self)
 	screenshot_mode = OS.has_environment("GTARUS_CAPTURE_DIR")
 	print("GTARUS_CITY_READY buildings=", footprints.size(), " imported=", imported_buildings, " roads=", roads.size(), " batches=", batches.size())
 	if OS.has_environment("GTARUS_SELFTEST"):
@@ -153,6 +157,8 @@ func _selftest() -> void:
 	for i in range(10):
 		await get_tree().physics_frame
 	interact()
+	while driver and driver.busy():
+		await get_tree().physics_frame
 	assert(active and str(vehicle.get_meta("model_name"))=="sedan","Starting sedan mount")
 	assert(_obb_overlap(Vector2.ZERO,0.0,Vector2(0.9,2.2),Vector2(1.7,1.0),PI/2,Vector2(0.9,2.2),0.0),"Crossing collision")
 	assert(not _obb_overlap(Vector2.ZERO,0.0,Vector2(0.9,2.2),Vector2(3.0,0.0),0.0,Vector2(0.9,2.2),0.0),"Adjacent lane clearance")
@@ -186,6 +192,8 @@ func _selftest() -> void:
 	assert(first_person,"First-person mode")
 	toggle_view()
 	interact()
+	while driver and driver.busy():
+		await get_tree().physics_frame
 	assert(not active and player.visible,"Dismount restores pedestrian")
 	for parked_car in parked:
 		if bool(parked_car.get_meta("scooter",false)):
@@ -1076,9 +1084,11 @@ func look_drag(relative: Vector2) -> void:
 		pitch=clampf(pitch-dy*0.004,-0.8,0.65)
 
 func toggle_view() -> void:
+	if driver and driver.busy():
+		return
 	first_person=not first_person
 	chase_initialized=false
-	actor.visible=(not active or rider_attached) and not first_person
+	actor.visible=not first_person
 	camera_orbit=0.0
 	camera_pitch=0.0
 	camera_manual_timer=0.0
@@ -1354,6 +1364,8 @@ func _advance_traffic(data: Dictionary, delta: float, observer: Vector3) -> void
 	if ahead>0 and ahead<3.5+braking and absf(offset.cross(forward))<1.6:
 		speed=0.0
 		if ahead <= 2.8 + float(data["actual_speed"])*delta:
+			if driver and not active:
+				driver.traffic_hit(car,float(data["actual_speed"]))
 			data["actual_speed"]=0.0
 			return
 	data["actual_speed"] = move_toward(float(data["actual_speed"]),speed,delta*5.0)
@@ -1470,18 +1482,24 @@ func _create_player() -> void:
 	_update_camera(0.016)
 
 func interact() -> void:
-	if stunts and stunts.is_riding:
+	if (stunts and stunts.is_riding) or (driver and (driver.busy() or driver.jumping)):
 		return
 	if active:
-		var side := vehicle.global_transform.basis.x
-		var exit_pos := vehicle.position+side*1.65+Vector3.UP
-		var ray:=PhysicsRayQueryParameters3D.create(vehicle.position+Vector3.UP,exit_pos)
-		var excluded: Array[RID]=[player.get_rid()]
-		if parked_colliders.has(vehicle):
-			excluded.append((parked_colliders[vehicle] as StaticBody3D).get_rid())
-		ray.exclude=excluded
-		if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
-			exit_pos=vehicle.position-side*1.65+Vector3.UP
+		var exit_pos:Vector3
+		if driver and not rider_attached:
+			if not driver.prepare(vehicle,false):
+				return
+			exit_pos=driver.stand_point
+		else:
+			var side := vehicle.global_transform.basis.x
+			exit_pos=vehicle.position+side*1.65+Vector3.UP
+			var ray:=PhysicsRayQueryParameters3D.create(vehicle.position+Vector3.UP,exit_pos)
+			var excluded: Array[RID]=[player.get_rid()]
+			if parked_colliders.has(vehicle):
+				excluded.append((parked_colliders[vehicle] as StaticBody3D).get_rid())
+			ray.exclude=excluded
+			if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+				exit_pos=vehicle.position-side*1.65+Vector3.UP
 		if rider_attached:
 			actor.reparent(player,false)
 			actor.position=Vector3(0,-0.88,0)
@@ -1512,6 +1530,8 @@ func interact() -> void:
 		player.collision_layer=1
 		player.collision_mask=1
 		vehicle_speed=0.0
+		if driver and not vehicle.get_meta("scooter",false):
+			driver.transition(vehicle,false)
 		vehicle=null
 		ride.report(true)
 		print("GTARUS_DISMOUNT")
@@ -1524,6 +1544,8 @@ func interact() -> void:
 			distance=d
 			nearest=candidate
 	if nearest!=null:
+		if driver and not nearest.get_meta("scooter",false) and not driver.prepare(nearest,true):
+			return
 		vehicle=nearest
 		vehicle_heading=nearest.rotation.y
 		yaw=wrapf(vehicle_heading+PI,-PI,PI)
@@ -1563,6 +1585,8 @@ func interact() -> void:
 			effects.attach(vehicle,active_wheels)
 		wheel_angle=0.0
 		ride.reset()
+		if driver and not rider_attached:
+			driver.transition(vehicle,true)
 		print("GTARUS_MOUNT model=",name," wheels=",active_wheels.size())
 
 const VehicleDynamics = preload("res://vehicle_dynamics.gd")
@@ -1777,24 +1801,17 @@ func _physics_process(delta: float) -> void:
 		direction = (direction+hud.move).limit_length()
 	var forward := Vector3(-sin(yaw),0,-cos(yaw))
 	var right := Vector3(cos(yaw),0,-sin(yaw))
-	if active:
+	if driver and driver.busy():
+		driver.advance(delta)
+	elif active:
 		_drive(delta,direction)
+		if driver and not rider_attached:
+			driver.follow_car()
 		if effects:
 			var slip:=absf(car_velocity.dot(vehicle.basis.x))
 			effects.update_car(vehicle,absf(vehicle_speed)>4.0 and (slip>2.5 or handbrake),wet,night,quality)
-	else:
-		var move := right*direction.x-forward*direction.y
-		player.velocity.x = move.x*5.2
-		player.velocity.z = move.z*5.2
-		if not player.is_on_floor():
-			player.velocity.y -= 9.8*delta
-		player.move_and_slide()
-		if move.length_squared()>0.01:
-			actor.rotation.y = lerp_angle(actor.rotation.y,atan2(move.x,move.z),minf(1,delta*12))
-		if actor_anim!=null:
-			var clip := actor_walk if move.length_squared()>0.01 else actor_idle
-			if clip!="" and actor_anim.current_animation!=clip:
-				actor_anim.play(clip,0.18)
+	elif driver:
+		driver.walk(delta,right*direction.x-forward*direction.y)
 	ai_time += delta
 	if ai_time>=0.05:
 		_tick_city_life(ai_time)
@@ -1805,7 +1822,11 @@ func _update_camera(delta: float) -> void:
 	var target:Vector3
 	var desired:Vector3
 	var weight:=1.0-exp(-delta/0.10)
-	if active:
+	if driver and driver.busy():
+		target=driver.focus()
+		desired=driver.eye()
+		camera.fov=lerpf(camera.fov,61.0,weight)
+	elif active:
 		var f:=Vector3(sin(vehicle_heading),0,cos(vehicle_heading))
 		var side:=Vector3(cos(vehicle_heading),0,-sin(vehicle_heading))
 		var speed:=absf(vehicle_speed)
@@ -1860,15 +1881,16 @@ func _update_camera(delta: float) -> void:
 		add_child(arm)
 		camera.reparent(arm,false)
 		camera.transform=Transform3D.IDENTITY
-	var mode:=int(active)*2+int(first_person)
+	var mode:=4 if driver and driver.busy() else int(active)*2+int(first_person)
 	var reset:=int(camera.get_meta("mode",-1))!=mode or not camera.has_meta("initialized")
 	if reset:
 		camera.set_meta("mode",mode)
 		camera.set_meta("initialized",true)
 		arm.clear_excluded_objects()
 		arm.add_excluded_object(player.get_rid())
-		if active and parked_colliders.has(vehicle):
-			arm.add_excluded_object((parked_colliders[vehicle] as StaticBody3D).get_rid())
+		var ignored_car:Node3D=driver.car if mode==4 else vehicle
+		if parked_colliders.has(ignored_car):
+			arm.add_excluded_object((parked_colliders[ignored_car] as StaticBody3D).get_rid())
 		arm.process_mode=Node.PROCESS_MODE_DISABLED if first_person else Node.PROCESS_MODE_INHERIT
 	if first_person:
 		arm.transform=Transform3D(Basis.looking_at(target-desired,Vector3.UP),desired)

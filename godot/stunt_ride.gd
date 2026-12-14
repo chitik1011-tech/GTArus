@@ -144,7 +144,7 @@ func _input(e:InputEvent) -> void:
 		jump()
 
 func mount(bike:bool) -> bool:
-	if is_riding or game.active or get_tree().paused:
+	if is_riding or game.active or get_tree().paused or (game.get("driver") and (game.driver.busy() or game.driver.jumping)):
 		return false
 	saved={"physics":game.is_physics_processing(),"pose":game.actor.transform,"fov":game.camera.fov,"playing":game.actor_anim.active,"brake":game.handbrake}
 	game.set_physics_process(false)
@@ -404,7 +404,7 @@ func _pose(phase:float,steer:float) -> void:
 			foot+=Vector3(side*0.145,0.32,0)*arc
 		foot+=Vector3(0,0.075 if bicycle else 0.067,0.07)
 		var flat:=local.basis.orthonormalized()*Basis(Vector3.UP,PI)
-		_limb("thigh","calf","foot",suffix,local*foot,local*Vector3(0.2*side,0.56,-0.48),flat)
+		solve_limb(skeleton,"thigh","calf","foot",suffix,local*foot,local*Vector3(0.2*side,0.56,-0.48),flat)
 		var grip:=rig.to_local(grips[i].global_position)
 		var wrist:=grip+steering.basis*Vector3(0,0.067,0.086)
 		var hand_basis:=steering.basis
@@ -413,10 +413,10 @@ func _pose(phase:float,steer:float) -> void:
 			wrist=wrist.lerp(steering.position+grips[i].position+Vector3(side*0.09,0.18,0.16+side*0.075*sin(TAU*phase)),release)
 			hand_basis=hand_basis.slerp(Basis(Vector3.UP,bar),release)
 		var palm:=local.basis.orthonormalized()*hand_basis*Basis(Vector3.UP,PI)*Basis(Vector3.UP,side*0.48)
-		_limb("upperarm","lowerarm","hand",suffix,local*wrist,local*Vector3(0.43*side,0.87,0.23),palm)
+		solve_limb(skeleton,"upperarm","lowerarm","hand",suffix,local*wrist,local*Vector3(0.43*side,0.87,0.23),palm)
 
 # Solve both segments in skeleton space. Feet are roots, hands inherit forearm motion.
-func _limb(a:String,b:String,c:String,suffix:String,target:Vector3,pole:Vector3,orientation:Basis) -> void:
+static func solve_limb(skeleton:Skeleton3D,a:String,b:String,c:String,suffix:String,target:Vector3,pole:Vector3,orientation:Basis) -> void:
 	var i:=skeleton.find_bone(a+suffix)
 	var j:=skeleton.find_bone(b+suffix)
 	var k:=skeleton.find_bone(c+suffix)

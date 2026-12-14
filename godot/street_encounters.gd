@@ -52,7 +52,7 @@ func _riding() -> bool:
 	return stunts.is_riding() if stunts.has_method("is_riding") else bool(stunts.get("is_riding"))
 
 func _available() -> bool:
-	if game==null or get_tree().paused or _riding():
+	if game==null or get_tree().paused or _riding() or (game.get("driver") and game.driver.busy()):
 		return false
 	if game.hud and (game.hud.settings_dialog.visible or game.hud.credits_dialog.visible):
 		return false
@@ -175,7 +175,7 @@ func _knock(data:Dictionary,velocity:Vector3,duration:float) -> void:
 	var speed:float=states.get(person,{}).get("speed",data.speed)
 	person.rotation.x=0
 	var walls:Array[Rect2]=[]
-	var center:=Vector2(person.position.x,person.position.z)
+	var center:=Vector2(person.global_position.x,person.global_position.z)
 	# Cache only nearby footprints once per fall, outside the solver loop.
 	for building in game.footprints:
 		var poly:Array=building.p
