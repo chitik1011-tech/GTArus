@@ -91,8 +91,8 @@ var wheel_base: Array[Vector3] = []
 var hero_visual: Node3D
 var rider_attached := false
 var puddles: Array[Node3D] = []
-var hdr_sky: Sky
-var day_sky: Sky
+var climate
+var walk_materials: Array[StandardMaterial3D] = []
 var pitch := -0.055
 const DriveEffects=preload("res://drive_effects.gd")
 var effects:DriveEffects
@@ -230,26 +230,6 @@ func _selftest() -> void:
 func _setup_environment() -> void:
 	var world := WorldEnvironment.new()
 	sky = Environment.new()
-	var atmosphere := Sky.new()
-	var shader := ProceduralSkyMaterial.new()
-	shader.sky_top_color = Color("#4776a0")
-	shader.sky_horizon_color = Color("#c3d0db")
-	shader.ground_bottom_color = Color("#555e55")
-	shader.ground_horizon_color = Color("#b6b9b1")
-	shader.sun_angle_max = 18.0
-	atmosphere.sky_material = shader
-	atmosphere.radiance_size = Sky.RADIANCE_SIZE_128
-	sky.sky = atmosphere
-	day_sky=atmosphere
-	var hdr_path := "res://nature6/sky.hdr"
-	if not ResourceLoader.exists(hdr_path):
-		hdr_path=ROOT+"materials/sky.hdr"
-	if ResourceLoader.exists(hdr_path):
-		hdr_sky=Sky.new()
-		var panorama := PanoramaSkyMaterial.new()
-		panorama.panorama=load(hdr_path) as Texture2D
-		hdr_sky.sky_material=panorama
-		hdr_sky.radiance_size=Sky.RADIANCE_SIZE_128
 	sky.background_mode = Environment.BG_SKY
 	sky.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	sky.ambient_light_color = Color("#c4d2e4")
@@ -277,6 +257,9 @@ func _setup_environment() -> void:
 	sun.directional_shadow_max_distance = 85.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(sun)
+	climate = preload("res://climate.gd").new()
+	add_child(climate)
+	climate.setup(self)
 
 func _texture(name: String) -> Texture2D:
 	var path := ROOT + "materials/" + name + ".jpg"
@@ -353,6 +336,10 @@ func _surface(center: Vector3, size: Vector2, mat: StandardMaterial3D, angle: fl
 		surface_materials[key] = copy
 		if mat == materials.get("asphalt"):
 			road_materials.append(copy)
+			if climate:
+				surface_materials[key] = climate.road(copy,tile_m)
+		elif mat == materials.get("pavement"):
+			walk_materials.append(copy)
 	var basis := Basis(Vector3.UP,angle)*Basis.from_scale(Vector3(size.x,1.0,size.y))
 	_instance(surface_meshes["unit"],surface_materials[key],Transform3D(basis,center),"ground")
 
@@ -1037,8 +1024,6 @@ func apply_quality(level: int, save: bool = true) -> void:
 	var ultra:=quality==3
 	sky.tonemap_mode=Environment.TONE_MAPPER_ACES if ultra else Environment.TONE_MAPPER_FILMIC
 	sky.tonemap_exposure=0.94 if ultra else 1.0
-	sky.background_energy_multiplier=0.63 if ultra and hdr_sky else 1.0
-	sky.ambient_light_sky_contribution=0.62 if ultra else 1.0
 	# Screen-space indirect light and reflections require Forward+.
 	if RenderingServer.get_current_rendering_method()=="forward_plus":
 		sky.ssil_enabled=ultra
@@ -1052,12 +1037,9 @@ func apply_quality(level: int, save: bool = true) -> void:
 	sky.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
 	sky.glow_intensity=0.38 if ultra else 0.22
 	sky.glow_strength=0.84
-	sky.glow_hdr_threshold=1.08 if night else 1.36
 	sky.glow_hdr_scale=1.35
-	sky.glow_bloom=0.022 if night else 0.009
 	sky.fog_sun_scatter=[0.0,0.0,0.18,0.32][quality]
 	sky.fog_aerial_perspective=0.45 if ultra else 0.0
-	sky.ambient_light_source=Environment.AMBIENT_SOURCE_SKY if ultra and not night else Environment.AMBIENT_SOURCE_COLOR
 	_refresh_probe(true)
 	viewport.use_occlusion_culling=RenderingServer.get_current_rendering_method()!="gl_compatibility" and quality>=1
 	sun.shadow_enabled=quality>0
@@ -1071,16 +1053,12 @@ func apply_quality(level: int, save: bool = true) -> void:
 	RenderingServer.directional_shadow_atlas_set_size([1024,2048,2048,2048][quality],true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([0,2,3,4][quality])
 	sky.fog_enabled=quality>0
-	sky.fog_light_color=Color("#becdd9")
-	sky.fog_density=0.00165
-	sky.fog_sky_affect=0.08
-	sky.sky=hdr_sky if hdr_sky!=null else day_sky
 	Engine.max_fps=60
 	for node in get_children():
 		if node is MultiMeshInstance3D and node.has_meta("base_end"):
 			_apply_batch_quality(node)
-	for puddle in puddles:
-		puddle.visible=wet and quality>0
+	if climate:
+		climate.refresh()
 	if save:
 		save_settings()
 	print("GTARUS_QUALITY ",quality_names[quality])
@@ -1876,28 +1854,20 @@ func _drive(delta: float, direction: Vector2) -> void:
 		camera_orbit=lerp_angle(camera_orbit,0.0,1.0-exp(-delta/1.2))
 
 func toggle_weather() -> void:
-	wet = not wet
+	if climate:
+		climate.change_weather()
+	else:
+		wet = not wet
 	var mat: StandardMaterial3D = materials["asphalt"]
 	mat.roughness = 0.42 if wet else 0.88
 	mat.albedo_color = Color("#92979a") if wet else Color("#d2d0ca")
-	for puddle in puddles:
-		puddle.visible=wet and quality>0
 	for road_mat in road_materials:
 		road_mat.roughness = mat.roughness
 		road_mat.albedo_color = mat.albedo_color
 	_refresh_probe(true)
 
 func toggle_night() -> void:
-	night = not night
-	sky.glow_hdr_threshold=1.08 if night else 1.36
-	sky.glow_bloom=0.022 if night else 0.009
-	sun.light_energy = 0.12 if night else 0.62
-	sun.light_color = Color("#92a9dc") if night else Color("#fff1d8")
-	sky.ambient_light_energy = 0.24 if night else 0.70
-	sky.background_mode = Environment.BG_COLOR if night else Environment.BG_SKY
-	sky.background_color = Color("#0d1729")
-	sky.ambient_light_source=Environment.AMBIENT_SOURCE_SKY if quality==3 and not night else Environment.AMBIENT_SOURCE_COLOR
-	_refresh_probe(true)
+	climate.skip_time()
 
 func _physics_process(delta: float) -> void:
 	if player==null:
