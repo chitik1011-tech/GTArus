@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Dynamics = preload("res://vehicle_dynamics.gd")
+const CATALOG = preload("res://garage/catalog.gd").MODELS
 var failed := false
 
 func check(ok: bool, label: String) -> void:
@@ -11,7 +12,59 @@ func check(ok: bool, label: String) -> void:
 func _initialize() -> void:
 	call_deferred("run")
 
+func garage_checks() -> void:
+	var seen := {}
+	for id in CATALOG:
+		check(Dynamics.PROFILES.has(id),"Missing garage profile for "+id)
+		var car := Dynamics.new(id,[],[])
+		var tuned := Dynamics.new(id,[],[],3)
+		var signature := Vector4(car.mass,car.torque,car.front_drive,car.limit)
+		check(not seen.has(signature),"Duplicate powertrain for "+id)
+		seen[signature] = true
+		for i in 180:
+			car.step(1.0/30,Vector2.UP,false,false)
+			tuned.step(1.0/30,Vector2.UP,false,false)
+		check(car.velocity.z>15 and absf(car.velocity.x)<0.01,"Straight launch for "+id)
+		check(tuned.velocity.z>car.velocity.z+0.5 and tuned.limit>car.limit,"Engine tuning for "+id)
+		check(tuned.suspension_rate>car.suspension_rate and tuned.tire_grip>car.tire_grip,"Chassis tuning for "+id)
+		if id.begins_with("electric-"):
+			check(car.gear==1 and car.shift_time==0.0 and car.rpm>4500,"Fixed reduction for "+id)
+		else:
+			check(car.gear>=2,"Automatic upshift for "+id)
+	check(seen.size()>=30,"Expected at least 30 garage powertrains")
+	check(Dynamics.new("city-van",[],[],-5).torque==Dynamics.new("city-van",[],[]).torque,"Clamp negative tune")
+	check(Dynamics.new("city-van",[],[],5).torque==Dynamics.new("city-van",[],[],3).torque,"Clamp excessive tune")
+	check(Dynamics.new("scooter",[],[],3).limit==9.0,"Car tuning must leave scooter unchanged")
+	var road := Dynamics.new("vintage-limousine",[],[])
+	var track := Dynamics.new("track-day-coupe",[],[])
+	for car in [road,track]:
+		car.velocity.z = 15.0
+		for i in 45:
+			car.step(1.0/60,Vector2.RIGHT,false,false)
+	check(road.bump_travel>track.bump_travel and absf(road.roll)>absf(track.roll),"Softer suspension allows more body roll")
+	print("Garage profiles=",seen.size()," roll (degrees) limo=",rad_to_deg(road.roll)," track=",rad_to_deg(track.roll))
+
+func drift_checks() -> void:
+	var drift := Dynamics.new("widebody-drift-coupe",[],[])
+	var coast := Dynamics.new("widebody-drift-coupe",[],[])
+	var track := Dynamics.new("track-day-coupe",[],[])
+	for car in [drift,coast,track]:
+		car.velocity.z = 15.0
+		for i in 42:
+			car.step(1.0/60,Vector2(0.72,-1),false,false)
+	var slip := drift.velocity.rotated(Vector3.UP,-drift.heading).x
+	check(slip>2 and slip>track.velocity.rotated(Vector3.UP,-track.heading).x*1.5,"Power oversteer on drift tires")
+	check(drift.tires[2].wheelspin>0.4 and drift.tires[0].wheelspin==0.0,"Only driven wheels break traction under power")
+	for i in 90:
+		drift.step(1.0/60,Vector2.LEFT if i<28 else Vector2.ZERO,false,false)
+		coast.step(1.0/60,Vector2.ZERO,false,false)
+	check(absf(drift.yaw_rate)<0.02 and absf(drift.heading)<absf(coast.heading)*0.5,"Countersteer arrests rotation sooner")
+	check(drift.tires[2].wheelspin<0.001 and drift.velocity.length()>13,"Drift recovery preserves momentum")
+	print("Drift lateral speed=",slip," recovered yaw (degrees)=",rad_to_deg(drift.heading)," coasting=",rad_to_deg(coast.heading))
+
 func run() -> void:
+	garage_checks()
+	drift_checks()
 	var d := Dynamics.new("sedan", [], [])
 	for i in 60:
 		d.step(1.0/60, Vector2.UP, false, false)
