@@ -222,13 +222,24 @@ func _minimap() -> void:
 	var radius := 63.0
 	var scale_m := 0.63
 	draw_circle(origin,radius,Color(0.04,0.06,0.08,0.72))
-	for r: Array in game.roads:
+	for r: Array in game.suburbs.near_roads(position):
 		if int(r[5])!=1:
 			continue
 		var a := (Vector2(float(r[0]),float(r[1]))-position)*scale_m
 		var b := (Vector2(float(r[2]),float(r[3]))-position)*scale_m
-		if a.length()<radius-5 and b.length()<radius-5:
-			draw_line(origin+a,origin+b,Color(0.68,0.74,0.78,0.65),maxf(1.0,float(r[4])*scale_m*0.55),true)
+		# Clip each segment to the radar circle, including long motorway spans.
+		var dir := (b-a).normalized()
+		var closest := a-dir*dir.dot(a)
+		var half_chord := (radius-5)*(radius-5)-closest.length_squared()
+		if half_chord<=0:
+			continue
+		var reach := sqrt(half_chord)
+		var start := maxf(-reach,a.dot(dir))
+		var end := minf(reach,b.dot(dir))
+		if end>start:
+			var tint := Color("#efb56b") if r[4]>=16 else Color(0.68,0.74,0.78,0.65)
+			draw_line(origin+closest+dir*start,origin+closest+dir*end,tint,maxf(1.0,float(r[4])*scale_m*0.55),true)
+	draw_string(ThemeDB.fallback_font,origin+Vector2(-90,80),game.suburbs.region.district(position),HORIZONTAL_ALIGNMENT_CENTER,180,14,Color("#e0efe6"))
 	for car in game.moving_cars:
 		var node: Node3D=car["node"]
 		var delta := (Vector2(node.position.x,node.position.z)-position)*scale_m

@@ -11,6 +11,22 @@ var cells := {}
 var live := {}
 var queue: Array = []
 var last_quality := -1
+var region := preload("res://metropolis.gd").new()
+var central_roads: Array = []
+
+# Segments are at most 104 m long, indexed by their midpoints.
+func near_roads(point: Vector2) -> Array:
+	var result := []
+	if maxf(absf(point.x),absf(point.y))<320:
+		result.append_array(central_roads)
+	var low := Vector2i(((point-Vector2.ONE*155)/CELL).floor())
+	var high := Vector2i(((point+Vector2.ONE*155)/CELL).floor())
+	for x in range(low.x,high.x+1):
+		for z in range(low.y,high.y+1):
+			var key := Vector2i(x,z)
+			if cells.has(key):
+				result.append_array(cells[key].roads)
+	return result
 
 func _cell(point: Vector2) -> Dictionary:
 	var key := Vector2i((point/CELL).floor())
@@ -19,6 +35,7 @@ func _cell(point: Vector2) -> Dictionary:
 	return cells[key]
 
 func layout(roads: Array) -> void:
+	central_roads=roads.duplicate()
 	var random := RandomNumberGenerator.new()
 	for x in X.size():
 		for z in Z.size():
@@ -29,6 +46,7 @@ func layout(roads: Array) -> void:
 				_street(roads,a,Vector2(a.x,Z[z+1]),12 if x%4==0 or a.x==-8 else 8)
 			if x+1<X.size() and z+1<Z.size():
 				_block(a,Vector2(X[x+1],Z[z+1]),random)
+	region.extend_roads(self,roads)
 
 func _street(roads: Array, a: Vector2, b: Vector2, width: int) -> void:
 	var mid := (a+b)*0.5
@@ -212,11 +230,14 @@ func _green_lane(p: Vector2, step: Vector2, row: int, park: bool, random: Random
 		offset += Vector2(random.randf_range(-1,1),random.randf_range(-1,1))
 		_prop("tree",p+offset,random.randf_range(6,11),random.randf()*TAU)
 
+func _center(key: Vector2i) -> Vector2:
+	return (Vector2(key)+Vector2.ONE*0.5)*CELL
+
 func stream(city, here: Vector2, initial: bool) -> void:
 	var radius: float = [245,285,330,380][city.quality]
 	for key in live.keys():
 		var chunk: Node3D = live[key]
-		if here.distance_squared_to(cells[key].center)>(radius+36)*(radius+36):
+		if here.distance_squared_to(_center(key))>(radius+36)*(radius+36):
 			chunk.queue_free()
 			live.erase(key)
 		elif last_quality!=city.quality:
@@ -230,9 +251,12 @@ func stream(city, here: Vector2, initial: bool) -> void:
 	for x in range(lo.x,hi.x+1):
 		for z in range(lo.y,hi.y+1):
 			var key := Vector2i(x,z)
-			if cells.has(key) and not live.has(key) and here.distance_squared_to(cells[key].center)<radius*radius:
+			if live.has(key) or maxi(absi(x),absi(z))>40:
+				continue
+			var center := _center(key)
+			if here.distance_squared_to(center)<radius*radius and (cells.has(key) or region.outside_core(center)):
 				queue.append(key)
-	queue.sort_custom(func(a,b): return here.distance_squared_to(cells[a].center)>here.distance_squared_to(cells[b].center))
+	queue.sort_custom(func(a,b): return here.distance_squared_to(_center(a))>here.distance_squared_to(_center(b)))
 	if initial:
 		for i in mini(8,queue.size()):
 			load_next(city)
@@ -241,7 +265,7 @@ func load_next(city) -> void:
 	if queue.is_empty() or live.size()>=MAX_LIVE:
 		return
 	var key: Vector2i = queue.pop_back()
-	var cell: Dictionary = cells[key]
+	var cell: Dictionary = cells.get(key,{"roads":[],"buildings":[],"props":[]})
 	var chunk := Node3D.new()
 	# Reuse shared GLB parts and materials. Temporary batch descriptors and
 	# generated physics/render nodes belong to this cell alone.
@@ -249,6 +273,9 @@ func load_next(city) -> void:
 	city.batches = {}
 	city.district_chunk = chunk
 	city._draw_roads(cell.roads,junctions,true)
+	var center := _center(key)
+	if region.outside_core(center):
+		region.build(city,center,cell.roads)
 	for lot in cell.buildings:
 		city._building(lot,lot.index)
 		_facade(city,lot)

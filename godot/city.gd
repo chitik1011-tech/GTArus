@@ -459,7 +459,7 @@ func _is_clear(p: Vector2, margin: float = 1.0) -> bool:
 		var hi := Vector2(float(poly[2][0]),float(poly[2][1]))
 		if Rect2(lo, hi-lo).grow(margin).has_point(p):
 			return false
-	for r: Array in roads:
+	for r: Array in suburbs.near_roads(p):
 		var a := Vector2(float(r[0]),float(r[1]))
 		var b := Vector2(float(r[2]),float(r[3]))
 		if p.distance_to(Geometry2D.get_closest_point_to_segment(p,a,b)) < float(r[4])*0.5 + margin:
@@ -739,12 +739,11 @@ func _build_district() -> void:
 	# Reserve starting vehicles before any random parking or traffic is created.
 	_spawn_car("sedan",Vector3(-4.4,0.03,6.5),PI)
 	_spawn_car("scooter",Vector3(-0.2,0.03,10.0),PI)
-	_solid(Vector3(0,-0.5,0),Vector3(2000,1,2000))
 	var grass := _material("grass",Color("#9fae80"))
 	var asphalt := _material("asphalt",Color("#d2d0ca"),0.88)
 	var paving := _material("pavement",Color("#d3d0c8"))
 	var paint := _material("paint",Color("#dedcd0"))
-	_surface(Vector3(0,-0.015,0),Vector2(2020,2020),grass,0,3.0)
+	suburbs.region.ground(self,grass)
 	var inner_roads := roads.duplicate()
 	suburbs.layout(roads)
 	var junctions: Dictionary = suburbs.junctions
@@ -851,9 +850,6 @@ func _build_district() -> void:
 			_instance(cable,cable_mat,Transform3D(basis,(a+b)*0.5),"wires",65.0)
 	_make_puddles()
 	footprints.append_array(suburbs.lots)
-	for side in [-1,1]:
-		_solid(Vector3(side*1000.5,2,0),Vector3(1,5,2001))
-		_solid(Vector3(0,2,side*1000.5),Vector3(2001,5,1))
 
 func _detail_box(pos: Vector3, size: Vector3, mat: Material, turn: float = 0.0) -> void:
 	var basis := Basis(Vector3.UP,turn)*Basis.from_scale(size)
