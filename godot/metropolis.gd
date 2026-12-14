@@ -93,7 +93,10 @@ void fragment() {
 	stone.uv1_triplanar=true
 	stone.uv1_world_triplanar=true
 	stone.uv1_scale=Vector3.ONE*0.31
-	granite=stone.duplicate()
+	granite=city._material("concrete",Color.WHITE).duplicate()
+	granite.uv1_triplanar=true
+	granite.uv1_world_triplanar=true
+	granite.uv1_scale=Vector3.ONE*0.07
 	granite.vertex_color_use_as_albedo=true
 	granite.vertex_color_is_srgb=true
 	office_glass=ShaderMaterial.new()
@@ -101,6 +104,7 @@ void fragment() {
 	office_glass.shader.code="""
 shader_type spatial;
 render_mode world_vertex_coords;
+uniform float darkness = 0.0;
 varying vec3 world;
 varying vec3 dir;
 void vertex() { world=VERTEX; dir=NORMAL; }
@@ -114,7 +118,7 @@ void fragment() {
 	ALBEDO=mix(vec3(0.055,0.115,0.17)+seed*0.043,vec3(0.29,0.33,0.36),frame);
 	ROUGHNESS=mix(0.12,0.48,frame);
 	METALLIC=0.53;
-	EMISSION=vec3(0.56,0.38,0.20)*step(0.93,seed)*(1.0-frame);
+	EMISSION=vec3(0.56,0.38,0.20)*smoothstep(0.93,0.96,seed+0.34*darkness)*(1.0-frame)*(1.0+darkness);
 }"""
 
 func _nearest(coords: Array, p: float) -> float:
@@ -149,7 +153,7 @@ func build(city, center: Vector2, roads: Array) -> void:
 			var kind:=district(p)
 			var axis_id:=posmod(floori(p.x/32),8)
 			if absf(p.y-z)<57 and axis_id==5 and kind!="Сосновый бор":
-				_shop(city,lot,turn,posmod(seed_id,3))
+				shop(city,lot,turn,posmod(seed_id,3))
 			elif kind=="Сосновый бор" or dice.randf()<0.17:
 				_grove(city,lot,dice,kind=="Сосновый бор")
 			elif kind=="Деловой берег" and posmod(i+j,2)==0:
@@ -185,6 +189,14 @@ func _decorate(city, road: Array) -> void:
 		else:
 			city._prop("street_lamp_02",c+edge,6,turn,110)
 			city._yard_item("tree",c-edge,8,turn)
+		# Fill wide verges without obstacles on the pavement or at junctions.
+		var planted:=c+side*(width*0.5+7.0)+dir*7
+		if absf(planted.x-_nearest(XS,planted.x))>11 and absf(planted.z-_nearest(ZS,planted.z))>11:
+			city._yard_item("tree",planted,10.0,turn)
+			city._yard_item("shrub",planted-dir*2,1,turn)
+			city._yard_item("shrub",planted+dir*3,1.35,turn)
+		if width>=16 and i==1:
+			city._prop("speed_sign",c-edge+dir*7,3.0,turn,85.0)
 	if width>=16:
 		var paint: Material=city._material("paint")
 		for sign_dir: float in [-1,1]:
@@ -281,8 +293,8 @@ func _quay(city, c: Vector2, road_z: float) -> void:
 func _ridge_height(x: float, z: float) -> float:
 	var r:=absf(x-RIDGE)
 	var profile:=clampf(1.0-pow(r/192.0,1.7),0,1)
-	var wave:=sin(z*0.023+x*0.013)*27.0+cos(z*0.046-x*0.065)*13.0+sin(x*0.42+z*0.2)*6.0
-	return 9.9+profile*(120.0+wave)
+	var wave:=sin(z*0.023+x*0.013)*33.0+cos(z*0.046-x*0.065)*25.0+sin(x*0.42+z*0.2)*15.0
+	return 9.9+profile*(108.0+wave)
 
 func _mountain(city, c: Vector2, road_z: float) -> void:
 	var left:=maxf(RIDGE-192,c.x-64)
@@ -313,6 +325,18 @@ func _mountain(city, c: Vector2, road_z: float) -> void:
 		var end:=minf(c.y+64,road_z-margin) if side<0 else c.y+64
 		if end>start:
 			city._box(Vector3(x,4.95,(start+end)*0.5),Vector3(width,9.9,end-start),stone,0,true,"tunnel_wall")
+	# Tree line and a cast-concrete arch around the tunnel mouth.
+	if absf(c.x-RIDGE)==192:
+		var face:=RIDGE+signf(c.x-RIDGE)*192
+		for i in 9:
+			var z:=c.y-60+i*14
+			if absf(z-road_z)>margin+4:
+				city._yard_item("tree",Vector3(face+signf(c.x-RIDGE)*6,0,z),9.0+posmod(int(z),8),float(i))
+		if road_z>=c.y-64 and road_z<c.y+64:
+			for side: float in [-1,1]:
+				city._box(Vector3(face,4.5,road_z+side*(margin+1.0)),Vector3(6.5,9,2),stone,0,true,"tunnel_mouth")
+			city._box(Vector3(face,8.1,road_z),Vector3(7,2.6,margin*2+4.8),city._material("recess",Color("#333c47")),0,true,"tunnel_mouth")
+			_label(city,Vector3(face+3.6*signf(c.x-RIDGE),8.2,road_z),signf(c.x-RIDGE)*PI/2,"КАМЕННЫЙ  •  384 м",0.033)
 	if road_z<c.y-64 or road_z>=c.y+64:
 		return
 	var light:=city._material("tunnel_lamp",Color("#ffdf9b")) as StandardMaterial3D
@@ -368,7 +392,7 @@ func _label(city, p: Vector3, turn: float, title: String, size: float) -> void:
 	label.visibility_range_end=65
 	city.district_chunk.add_child(label)
 
-func _shop(city, p: Vector3, turn: float, variant: int) -> void:
+func shop(city, p: Vector3, turn: float, variant: int) -> void:
 	var basis:=Basis(Vector3.UP,turn)
 	var chunk: Node3D=city.district_chunk
 	var checkout:=p+basis*Vector3(0,0.95,-1.95)

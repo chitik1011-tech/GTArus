@@ -277,6 +277,10 @@ func load_next(city) -> void:
 	if region.outside_core(center):
 		region.build(city,center,cell.roads)
 	for lot in cell.buildings:
+		if lot.get("shop","") in ["ПРОДУКТЫ","КОФЕ"]:
+			var p:=Vector3((lot.p[0][0]+lot.p[2][0])*0.5,0,(lot.p[0][1]+lot.p[2][1])*0.5)
+			region.shop(city,p,deg_to_rad(lot.front),1 if lot.shop=="КОФЕ" else 0)
+			continue
 		city._building(lot,lot.index)
 		_facade(city,lot)
 	for prop in cell.props:
@@ -390,6 +394,10 @@ func _skate(city, p: Vector3) -> void:
 var lanes := {}
 var lane_rng := RandomNumberGenerator.new()
 
+func lane_offset(edge: Dictionary) -> float:
+	var width := float(edge.width)
+	return width*(0.36 if width>=16 else 0.24)
+
 func index_lane(edge: Dictionary) -> void:
 	var a: Vector2 = edge.from
 	var b: Vector2 = edge.to
@@ -421,8 +429,8 @@ func recycle(city, here: Vector2) -> void:
 			var edge: Dictionary = nearby[lane_rng.randi_range(0,nearby.size()-1)]
 			var axis := (Vector2(edge.to)-Vector2(edge.from)).normalized()
 			var t := lane_rng.randf_range(0.26,0.74) if Vector2(edge.from).distance_to(edge.to)>34 else 0.5
-			var p := Vector2(edge.from).lerp(edge.to,t)+axis.orthogonal()*float(edge.width)*0.24
-			if here.distance_to(p)<32:
+			var p := Vector2(edge.from).lerp(edge.to,t)+axis.orthogonal()*lane_offset(edge)
+			if here.distance_to(p)<32 or here.distance_to(p)>142:
 				continue
 			if not city._traffic_clear(Vector3(p.x,0.03,p.y),atan2(axis.x,axis.y),car,0.6):
 				continue
@@ -443,4 +451,4 @@ func recycle(city, here: Vector2) -> void:
 		var trim := minf(0.4,8.4/a.distance_to(b))
 		data.a = a.lerp(b,trim)+offset
 		data.b = a.lerp(b,1-trim)+offset
-		data.t = lane_rng.randf()
+		data.t = lane_rng.randf_range(0.3,0.7)

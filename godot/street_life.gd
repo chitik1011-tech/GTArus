@@ -11,6 +11,8 @@ const STATE := ["money","bag","debt","due","ring","visit","order","completed","m
 var save_path := "user://street_life.cfg"
 var game
 var money := 500
+# Ownership and rewards share an atomic save with the wallet.
+var campaign_state := {}
 var bag := [12,0,1,0,0,0,0]
 var debt := 0
 var due := 0.0
@@ -74,6 +76,7 @@ func setup(city) -> void:
 func save() -> void:
 	var cfg:=ConfigFile.new()
 	cfg.set_value("life","version",1)
+	cfg.set_value("campaign","state",campaign_state)
 	for key in STATE:
 		cfg.set_value("life",key,get(key))
 	var temp:=save_path+".tmp"
@@ -98,6 +101,8 @@ func _restore() -> void:
 			return
 	for key in STATE:
 		set(key,cfg.get_value("life",key))
+	var saved=cfg.get_value("campaign","state",{})
+	campaign_state=saved if saved is Dictionary else {}
 	stage=clampi(stage,0,4)
 	mission=clampi(mission,-1,3)
 	order=clampi(order,0,2)

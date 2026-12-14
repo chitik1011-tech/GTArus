@@ -126,11 +126,23 @@ func _run() -> void:
 		push_error("Disconnected roads")
 		quit(1)
 		return
+	for x in [-4975,4975]:
+		for z in [-4975,4975]:
+			if not seen.has(Vector2(x,z)):
+				push_error("Perimeter road is unreachable")
+				quit(1)
+				return
+	for x in range(1000,4975,10):
+		var point:=Vector2(x,38)
+		if game._wheel_surface(point).y<0.99 or game.suburbs.near_roads(point).is_empty():
+			push_error("Missing track or map tile at %s" % point)
+			quit(1)
+			return
 	var peak := 0
 	var old_body: WeakRef
 	var rendered := {}
 	game.suburbs.lane_rng.seed = 314
-	for point in [Vector2(-975,-975),Vector2(-835,465),Vector2(-8,-675),Vector2(705,590),Vector2(835,-380),Vector2(975,975),Vector2.ZERO]:
+	for point in [Vector2(-975,-975),Vector2(-835,465),Vector2(-8,-675),Vector2(705,590),Vector2(835,-380),Vector2(975,975),Vector2(-4975,-4975),Vector2(4975,4975),Vector2(-2048,38),Vector2(1536,38),Vector2(3328,38),Vector2(1968,38),Vector2.ZERO]:
 		game.player.position = Vector3(point.x,1,point.y)
 		game._update_static_stream(game.player.position)
 		for i in 45:
@@ -140,6 +152,19 @@ func _run() -> void:
 			push_error("Old district body not unloaded")
 			quit(1)
 			return
+		if point==Vector2(1968,38):
+			var region=game.suburbs.region
+			if region.visit_shop(game):
+				push_error("Cash register activated from another street")
+				quit(1)
+				return
+			game.player.position=Vector3(1968,1,80.5)
+			if not region.visit_shop(game) or game.life.page!=1:
+				push_error("Cannot open shop from register")
+				quit(1)
+				return
+			game.life.close()
+			game.player.position=Vector3(point.x,1,point.y)
 		old_body = null
 		for chunk in game.suburbs.live.values():
 			for child in chunk.get_children():
@@ -157,7 +182,7 @@ func _run() -> void:
 				push_error("Distant actor after recycling at %s" % point)
 				quit(1)
 				return
-	for kind in ["wire","skate","aircon","parking_meter","sedan","compact","hydrant","wheelie_bin","vending","bench","bike_rack","concrete_road_barrier_02"]:
+	for kind in ["tower","bridge","stays","tunnel_wall","tunnel_roof","shop_counter","private_house","wire","skate","aircon","parking_meter","sedan","compact","hydrant","wheelie_bin","vending","bench","bike_rack","concrete_road_barrier_02"]:
 		if not rendered.has(kind):
 			push_error("Missing rendered batch: "+kind)
 			quit(1)
