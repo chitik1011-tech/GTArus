@@ -190,9 +190,9 @@ func _start_chase() -> void:
 	for part: MeshInstance3D in tail.find_children("*","MeshInstance3D",true,false):
 		for i in part.mesh.get_surface_count():
 			var mat := part.get_active_material(i) as StandardMaterial3D
-			if mat and mat.resource_name.to_lower().begins_with("paint"):
+			if mat and mat.resource_name.to_lower().trim_prefix("traffic_").begins_with("paint"):
 				var coat := mat.duplicate() as StandardMaterial3D
-				coat.albedo_color = Color("1c2436")
+				coat.albedo_color = Color("101010")
 				part.set_surface_override_material(i,coat)
 
 func _chase(dt:float) -> void:

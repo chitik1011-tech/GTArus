@@ -89,6 +89,18 @@ func run() -> void:
 	scene()
 	start()
 	assert(campaign.tail!=null)
+	var painted := false
+	for part: MeshInstance3D in campaign.tail.find_children("*","MeshInstance3D",true,false):
+		for i in part.mesh.get_surface_count():
+			var source := part.mesh.surface_get_material(i) as StandardMaterial3D
+			var active := part.get_active_material(i) as StandardMaterial3D
+			if source.resource_name.begins_with("Traffic_Paint"):
+				assert(active!=source and active.albedo_color==Color("101010"))
+				assert(source.albedo_color!=active.albedo_color, "Keep ordinary traffic paint intact")
+				painted = true
+			else:
+				assert(active==source, "Only the body paint should change")
+	assert(painted, "Chase sedan must have a black body")
 	city.vehicle_speed = 0
 	for i in 85:
 		campaign._tick_route(0.1)
