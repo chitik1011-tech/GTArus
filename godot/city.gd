@@ -43,6 +43,8 @@ var stunts
 var encounters
 var driver
 var campaign
+const CrashSystem=preload("res://destruction.gd")
+var crashes:CrashSystem
 var motor
 var personal_car: Node3D
 var steering_wheel: Node3D
@@ -119,6 +121,8 @@ func _ready() -> void:
 	print("GTARUS_BOOT phase=map_loaded roads=", roads.size(), " buildings=", footprints.size())
 	effects=DriveEffects.new()
 	add_child(effects)
+	crashes=CrashSystem.new()
+	add_child(crashes)
 	_setup_environment()
 	print("GTARUS_BOOT phase=district_begin")
 	_build_district()
@@ -303,6 +307,9 @@ func _material(name: String, color: Color = Color.WHITE, rough: float = 0.85, sc
 	mat.uv1_scale = Vector3(scale_uv, scale_uv, 1)
 	materials[name] = mat
 	return mat
+
+func _breakable(kind:String,base:Vector3,size:Vector3,turn:float,chunk:Node3D) -> StaticBody3D:
+	return crashes.prop(self,kind,base,size,turn,chunk)
 
 func _solid(center: Vector3, size: Vector3, angle: float = 0.0) -> void:
 	var body := StaticBody3D.new()
@@ -836,13 +843,11 @@ func _build_district() -> void:
 		var angle := float(p["angle"])
 		var name := str(p["name"])
 		if name=="tree":
-			if not _prop("boulevard_tree",pos,h,angle,32.0) and not _prop("hero_tree",pos,h,angle,32.0):
-				_prop("district_tree_near",pos,h,angle,48.0)
-			else:
-				_prop("district_tree_near",pos,h,angle,48.0,32.0)
-			_prop("district_tree_far",pos,h,angle,140.0,48.0)
+			_breakable("tree",pos,Vector3(0.42,h,0.42),angle,self)
 			for i in range(5):
 				_prop("grass_clump",pos+Vector3(sin(i*1.3)*0.7,0,cos(i*1.3)*0.7),0.24,angle+i,32.0)
+		elif name=="street_lamp_02":
+			_breakable("lamp",pos,Vector3(0.20,h,0.20),angle,self)
 		else:
 			if name=="manhole":
 				pos.y=0.024
@@ -1844,7 +1849,10 @@ func _drive(delta: float, direction: Vector2) -> void:
 		if normal.dot(car_velocity)>=0:
 			normal=-car_velocity.normalized()
 		# Discard only the incoming normal component on glancing hits.
-		car_velocity=car_velocity.slide(normal)*0.93
+		if crashes and crashes.impact(vehicle,contact,normal,car_velocity):
+			car_velocity*=0.72
+		else:
+			car_velocity=car_velocity.slide(normal)*0.93
 		dynamics.yaw_rate*=0.3
 		if OS.has_environment("GTARUS_SELFTEST") and not vehicle.has_meta("selftest_collision_logged"):
 			vehicle.set_meta("selftest_collision_logged",true)
@@ -1928,17 +1936,20 @@ func _update_camera(delta: float) -> void:
 		var f:=Vector3(sin(vehicle_heading),0,cos(vehicle_heading))
 		var side:=Vector3(cos(vehicle_heading),0,-sin(vehicle_heading))
 		var speed:=absf(vehicle_speed)
-		var focus:=vehicle.position+f*0.55+Vector3.UP*0.86
+		var dimensions:Vector3=vehicle.get_meta("body_size",Vector3.ZERO)
+		var extra:=maxf(0,dimensions.z-3.85)*0.70+maxf(0,dimensions.y-1.5)*0.78
+		var roof:=maxf(0,dimensions.y-1.5)
+		var focus:=vehicle.position+f*0.55+Vector3.UP*(0.86+roof*0.56)
 		if not chase_initialized:
 			chase_heading=vehicle_heading
 			chase_target=focus
-			chase_distance=4.55
+			chase_distance=4.55+extra
 			chase_speed=speed
 			chase_initialized=true
 		var acceleration:=clampf((speed-chase_speed)/0.25,-10,8)
 		chase_speed=lerpf(chase_speed,speed,1.0-exp(-delta/0.25))
 		var extension:=smoothstep(0.0,34.0,speed)*1.25+acceleration*0.042
-		chase_distance=lerpf(chase_distance,4.70+extension,1.0-exp(-delta/0.23))
+		chase_distance=lerpf(chase_distance,4.70+extra+extension,1.0-exp(-delta/0.23))
 		chase_heading=lerp_angle(chase_heading,vehicle_heading,1.0-exp(-delta/0.085))
 		# Bound displacement in metres so the car stays framed at motorway speeds.
 		chase_target=focus+(chase_target-focus).limit_length(0.65)*exp(-delta/0.075)
@@ -1954,7 +1965,7 @@ func _update_camera(delta: float) -> void:
 			var back:=Vector3(-sin(angle),0,-cos(angle))
 			var slip:=0.75*tanh(car_velocity.dot(side)*0.22)*smoothstep(0.0,3.0,car_velocity.length())
 			target=chase_target
-			desired=chase_target+back*chase_distance+Vector3.UP*(0.88-tan(camera_pitch)*chase_distance)+side*slip
+			desired=chase_target+back*chase_distance+Vector3.UP*(0.88+extra*0.43+roof*0.48-tan(camera_pitch)*chase_distance)+side*slip
 			var vibration:=smoothstep(20.0,45.0,speed)*0.012
 			desired+=vibration*(side*sin(elapsed*37.0)+Vector3.UP*sin(elapsed*53.0))
 		camera.fov=lerpf(camera.fov,74.0 if first_person else 65.0+clampf(speed/34,0,1)*12.0+maxf(acceleration,0)*0.22,weight)

@@ -27,7 +27,11 @@ func run() -> void:
 		if city.vehicle!=car or stats.frames or city.active_wheels.size()!=4:
 			quit(1)
 			return
-		var hero:WeakRef=weakref(city.hero_visual)
+		var hero:WeakRef=weakref(city.hero_visual) if city.hero_visual else null
+		if i==0:
+			# The articulated sedan reuses its four physical pivots and spin nodes.
+			assert(hero==null and car.get_meta("pivots").size()==4)
+			count+=8
 		var fx:=city.effects
 		stats.tick(0)
 		for j in (108000 if i==0 else 100):
@@ -42,7 +46,7 @@ func run() -> void:
 			return
 		city.interact()
 		await process_frame
-		if hero.get_ref()!=null or get_node_count()!=count or city.active or city.vehicle or city.active_wheels or fx.previous or fx.axle:
+		if (hero and hero.get_ref()!=null) or get_node_count()!=count or city.active or city.vehicle or city.active_wheels or fx.previous or fx.axle:
 			quit(4)
 			return
 		for k in 2:
