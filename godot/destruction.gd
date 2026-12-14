@@ -1,6 +1,7 @@
 extends Node3D
 ## Shared transient rigid bodies. The parked instance owns its crash history.
 const CAP := 18
+const TREE_SWITCH := 45.0
 const LIMITS := {"glass":2.6, "fence":4.5, "lamp":7.0, "tree":11.0}
 var debris:Array[RigidBody3D]=[]
 var rng:=RandomNumberGenerator.new()
@@ -49,13 +50,22 @@ func prop(city,kind:String,base:Vector3,size:Vector3,turn:float,chunk:Node3D) ->
 	var visual:=Node3D.new()
 	visual.name="Visual"
 	body.add_child(visual)
-	if kind in ["lamp","tree"]:
-		var model:Node3D=city._visual("street_lamp_02" if kind=="lamp" else "district_tree_far",size.y)
+	if kind=="tree":
+		# Attach both LODs to the same body so the trunk and crown fall together.
+		for near in [false,true]:
+			var model:Node3D=city._visual("district_tree_near" if near else "district_tree_far",size.y)
+			visual.add_child(model)
+			for part:MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
+				part.visibility_range_begin=0.0 if near else TREE_SWITCH
+				part.visibility_range_end=TREE_SWITCH if near else 130.0
+				if not near:
+					part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	elif kind=="lamp":
+		var model:Node3D=city._visual("street_lamp_02",size.y)
 		visual.add_child(model)
 		for part:MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
 			part.visibility_range_end=130
-		if kind=="lamp":
-			body.add_to_group("street_lamps")
+		body.add_to_group("street_lamps")
 	else:
 		var is_glass:=kind=="glass"
 		var mat:Material=city._material("shop_glass",Color("bbdeeb77"),0.13) if is_glass else city._material("yard_timber",Color("a87348"))

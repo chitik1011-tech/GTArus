@@ -44,6 +44,11 @@ func run() -> void:
 		var body:=city._breakable(kind,Vector3(12,0,12),Vector3(0.4,4,0.2),0,city)
 		assert(barrier.break_prop(body,16,Vector3.BACK*16))
 		assert(body.collision_layer==0)
+		if kind=="tree":
+			var parts:Array=barrier.debris.back().find_children("*","MeshInstance3D",true,false)
+			assert(parts.size()==2 and parts[0].mesh!=parts[1].mesh)
+			assert(parts[0].visibility_range_begin==parts[1].visibility_range_end)
+			assert(parts[1].visibility_range_end==barrier.TREE_SWITCH)
 		await physics_frame
 	assert(barrier.debris.size()==barrier.CAP)
 	barrier._physics_process(8)
