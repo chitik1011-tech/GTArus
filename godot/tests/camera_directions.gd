@@ -40,6 +40,28 @@ func check_mode(label: String, in_car: bool, first_person: bool) -> bool:
 	print("PASS ", label)
 	return true
 
+func check_radar() -> bool:
+	var hud := preload("res://hud.gd").new()
+	hud.game = game
+	game.add_child(hud)
+	var passed := true
+	for driving in [false,true]:
+		reset_mode(driving,true)
+		for compass: Vector2 in [Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]:
+			if driving:
+				game.vehicle_heading = atan2(compass.x,compass.y)
+				game._drive(1.0/60,Vector2.ZERO)
+			else:
+				game.yaw = atan2(-compass.x,-compass.y)
+			var forward := settle()
+			if not hud._radar_direction().is_equal_approx(compass) or not Vector2(forward.x,forward.z).is_equal_approx(compass):
+				push_error("Radar heading mismatch for %s, driving=%s"%[compass,driving])
+				passed = false
+	hud.free()
+	if passed:
+		print("PASS radar walking and driving in four directions")
+	return passed
+
 func check_motion() -> bool:
 	reset_mode(true,false)
 	var arm:=game.camera.get_parent() as SpringArm3D
@@ -120,6 +142,7 @@ func _run() -> void:
 	passed = check_mode("walking first person", false, true) and passed
 	passed = check_mode("vehicle chase", true, false) and passed
 	passed = check_mode("vehicle first person", true, true) and passed
+	passed = check_radar() and passed
 	passed = await check_motion() and passed
 	game.queue_free()
 	if passed:

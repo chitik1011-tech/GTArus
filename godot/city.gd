@@ -531,7 +531,10 @@ func _apartment_module(position: Vector3, angle: float, width: float, height: fl
 
 func _whole_building(name: String, center: Vector2, dimensions: Vector2, height: float, front: float = 0.0) -> bool:
 	var near := _parts(name)
-	var far := _parts(name+"_far")
+	# The decimated scan meshes fold at a distance. Share a low-poly,
+	# textured facade proxy instead of submitting another 2,500 triangles.
+	var proxy := name in ["brick_building","panel_building","garage_building","private_house"]
+	var far := near if proxy else _parts(name+"_far")
 	if near.is_empty() or far.is_empty():
 		return false
 	var bounds: AABB=near["bounds"]
@@ -553,6 +556,16 @@ func _whole_building(name: String, center: Vector2, dimensions: Vector2, height:
 	for i in range(count):
 		var pos := Vector3(center.x,0,center.y)+tangent*((float(i)+0.5)*width/count-width/2)
 		for lod in [0,1]:
+			if proxy and lod==1:
+				var mat:=_material("far_"+name,Color.WHITE)
+				if mat.albedo_texture==null:
+					mat.albedo_texture=_texture("facade_residential" if name=="panel_building" else "facade_stone")
+					mat.uv1_triplanar=true
+					mat.uv1_world_triplanar=true
+					mat.uv1_scale=Vector3.ONE/12.0
+				var size:=Vector3(width/count,height,depth)
+				_instance(unit_box,mat,Transform3D(Basis(Vector3.UP,angle)*Basis.from_scale(size),pos+Vector3.UP*height*0.5),name,210.0,78.0)
+				continue
 			var data: Dictionary=near if lod==0 else far
 			var b: AABB=data["bounds"]
 			var mid:=b.get_center()

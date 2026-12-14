@@ -218,6 +218,10 @@ func _circle(p: Vector2, radius: float) -> void:
 	draw_circle(p,radius,Color(0.07,0.10,0.12,0.42))
 	draw_arc(p,radius,0,TAU,48,Color(1,1,1,0.30),1.5,true)
 
+func _radar_direction() -> Vector2:
+	# World +X is right, +Z is down. Walking forward faces -Z at yaw zero.
+	return Vector2(-sin(game.yaw),-cos(game.yaw))
+
 func _minimap() -> void:
 	if game==null or game.player==null:
 		return
@@ -249,7 +253,7 @@ func _minimap() -> void:
 		var delta := (Vector2(node.position.x,node.position.z)-position)*scale_m
 		if delta.length()<radius-4:
 			draw_circle(origin+delta,2.0,Color("#bbc0b6"))
-	var direction := Vector2(sin(game.yaw),-cos(game.yaw))
+	var direction := _radar_direction()
 	draw_colored_polygon(PackedVector2Array([origin+direction*9,origin-direction*5+direction.orthogonal()*5,origin-direction*5-direction.orthogonal()*5]),Color("#f7d893"))
 	draw_arc(origin,radius,0,TAU,60,Color(1,1,1,0.32),1.5,true)
 
