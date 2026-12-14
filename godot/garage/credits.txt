@@ -1,0 +1,96 @@
+GTArus garage • Vinish.dev • https://creativecommons.org/licenses/by/4.0/
+Adapted for Godot in Blender. Separated doors and bumpers, simplified meshes, reduced texture resolution.
+The updated starter sedan is excluded from the new catalog.
+"Boat-Tail Speedster" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/classic-cars/boattail-speedster.glb
+9d87922ea35e6adca814450faa16407e5f4218c5d81f79fcc423b2205a02fe5b
+"Streamline Coupe" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/classic-cars/streamline-coupe.glb
+0e5704e54dbdccd8b6991d9ffd175d0e1464bdb12135c36613aadb4c7f3b37d0
+"Touring Car" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/classic-cars/touring-car.glb
+f3002cd496d1f82cbe97eaf2883c17a3d92db6a2386357466b6600c07c82cfb8
+"Vintage Convertible" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/classic-cars/vintage-convertible.glb
+25b800147cb794628f0d683843811f7f464e0b53174912375b5c272eee3955f3
+"Vintage Coupe" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/classic-cars/vintage-coupe.glb
+bd3ec6372a012e1814f55d918972e235799e8420d47244d1d56336b641ab88d7
+"Vintage Delivery Truck" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/classic-cars/vintage-delivery-truck.glb
+6eeec05282625fa938fdf49dbf03b1ea816249ad20a2a673c609a1d89b418fae
+"Vintage Limousine" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/classic-cars/vintage-limousine.glb
+691380fede5f8e449e67ac1a01de675d26926d2fa743da5137d8255d0f0b6dc5
+"Vintage Pickup" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/classic-cars/vintage-pickup.glb
+9bc5e7dbbaf5fc45da7a3ffe5e67b992743b92fd37c765bf64d9e70f79e9ffc6
+"Vintage Roadster" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/classic-cars/vintage-roadster.glb
+96893e9480ae844ec6c6563cb083a04768c44ddc9efe66331f6c76914b1354a7
+"Vintage Sedan" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/classic-cars/vintage-sedan.glb
+a14870b762210f84939fc948a50d1ef59e5aace5396299780673f1610d051704
+"Vintage Taxi" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/classic-cars/vintage-taxi.glb
+7d24133bd81148c78bc61452c2cdf4dda9b3770f594845ea970d61948e36076c
+"Woodie Wagon" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/classic-cars/woodie-wagon.glb
+d260d655df95a4e6233e4bdd5e468252d45668cd379650afb4ae6c7ed0f49636
+"Drag Coupe" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/sports-cars/drag-coupe.glb
+07da6b0c9071f35780a7d82564dd00f6ef292abf7c4993759de9a791411cb297
+"Electric Sports Saloon" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/sports-cars/electric-sports-saloon.glb
+285a85b5ccee2e35fc85e29566b574c116dbff3faa9b0e3f87de462bc9766abc
+"Hypercar" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/sports-cars/hypercar.glb
+2adc88136f5e69401340f295e1dbb3cdf78fb02ef616b29d249e6eb9f9eb8409
+"Mid-Engine Sports Coupe" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/sports-cars/mid-engine-sports-coupe.glb
+4516e95363e2515e16e04b904bf067f86eb92bca47d4af7f063879726975997a
+"Pocket Rocket Hatch" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/sports-cars/pocket-rocket-hatch.glb
+0149559a50506cb05f2f24743f27e06a9b9423651970de2f06f2cd6e36bde561
+"Targa Sports Car" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/sports-cars/targa-sports-car.glb
+8a4b483a1514caab753e92256622e6273ecb53fa66197ce216ca4b4cbb7151c6
+"Track Day Coupe" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/sports-cars/track-day-coupe.glb
+2e737a228e99e843bbdc591c1aa281fcf9851dfa964909f84a1dc51ac304a963
+"V12 Grand Coupe" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/sports-cars/v12-grand-coupe.glb
+3a348f385c5a803819e971c70ab2bc6d5b4f63c67816663f5d2f7d63c6252ccf
+"Widebody Drift Coupe" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/sports-cars/widebody-drift-coupe.glb
+835cf7e7fa31843d1d34e278928859f6eb83966b8b7bc0c2d40ccd1cc5b9a533
+"City Van" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/vans/city-van.glb
+765c5f474550534d5d867efbc4f69fa51ce19ef929ff7d114a8755459ac12766
+"Crew Van" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/vans/crew-van.glb
+5c5b639e688df0b492648c5f8a2c689751f076a34e34160e56fcdc4d9129f5c0
+"Electric Van" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/vans/electric-van.glb
+cb694072d20b61dae1deefdf7538b966b3ad7c69cb7b5f18553db1045f602d5c
+"High-Roof Van" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/vans/high-roof-van.glb
+84a80fec86dca904ab0f8f40b5a82dcb70bfdea92a39d8f1e026e6ae60494097
+"Panel Van" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/vans/panel-van.glb
+6bf198353f2b973690909a2ba1023106814ac12fccfd8225ee808bd8659a4d82
+"Passenger Van" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/vans/passenger-van.glb
+0ddccdc5b6c92e7a45c06e2105b8f943df15a2c83f38845148eb8b07d07a971c
+"Refrigerated Van" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/vans/refrigerated-van.glb
+7cb8f1b8988f8d48762dea4400ed44e811787cc2c44d409d35f97d4f06f79216
+"Retro Camper Van" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/vans/retro-camper.glb
+156f17a8a823fdd3be3eb8a594304005bb0d47cf9113233bdb43d4f449b166b1
+"Tradesman Van" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/vans/tradesman-van.glb
+0d39a5cd08e1555dbc3c744453f401403a63a7b4da202dccaf04473943f40e3f
+"Executive Sedan" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://models.vinish.dev/realistic-cars/executive-sedan.glb
+ebee0b15f33ea53442b8f0b803cceacba636f935bdc89b78220f4d18671b408c

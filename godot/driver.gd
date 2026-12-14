@@ -240,7 +240,7 @@ func transition(candidate:Node3D,entering:bool) -> void:
 	door=model.find_child("Door_L" if side>0 else "Door_R",true,false) as Node3D
 	if door:
 		door_rest=door.basis
-	var steering:=model.find_child("Steering_Wheel",true,false) as Node3D
+	var steering:=model.find_child("Steering*",true,false) as Node3D
 	wheel=car.to_local(steering.global_position) if steering else Vector3(0.39,0.86,0.34)
 	jump_buffer=0
 	age=0

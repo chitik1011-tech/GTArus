@@ -19,7 +19,11 @@ func _ready() -> void:
 	settings_dialog.mouse_filter=Control.MOUSE_FILTER_STOP
 	credits_dialog=AcceptDialog.new()
 	credits_dialog.title="GTArus / Asset credits"
-	credits_dialog.dialog_text="Urban models • vinish.dev • CC BY 4.0 • Blender edits\nhttps://vinish.dev/free-3d-models/ • https://creativecommons.org/licenses/by/4.0/\n"+FileAccess.get_file_as_string("res://assets/credits.txt")
+	var sources:=RichTextLabel.new()
+	sources.custom_minimum_size=Vector2(560,245)
+	sources.scroll_active=true
+	sources.text="Urban models • vinish.dev • CC BY 4.0 • Blender edits\nhttps://vinish.dev/free-3d-models/ • https://creativecommons.org/licenses/by/4.0/\n"+FileAccess.get_file_as_string("res://garage/credits.txt")+"\n"+FileAccess.get_file_as_string("res://assets/credits.txt")
+	credits_dialog.add_child(sources)
 	credits_dialog.min_size=Vector2i(640,320)
 	# Keep settings on the HUD canvas. Opening it never creates another Window.
 	add_child(settings_dialog)
