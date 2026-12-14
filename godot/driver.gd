@@ -198,14 +198,18 @@ func _side_clear(candidate:Node3D,s:float,entering:bool) -> bool:
 	var q:=PhysicsShapeQueryParameters3D.new()
 	q.shape=capsule
 	q.exclude=[player.get_rid()]
-	var destination:=candidate.to_global(Vector3(s*(x+0.55),0.94,-0.57))
+	# Long vans have forward cabins. Align the approach and swing clearance
+	# to the imported door pivot, keeping a fallback for older vehicles.
+	var hinge:=candidate.find_child("Door_L" if s>0 else "Door_R",true,false) as Node3D
+	var hinge_z:=candidate.to_local(hinge.global_position).z if hinge else 0.52
+	var destination:=candidate.to_global(Vector3(s*(x+0.55),0.94,hinge_z-1.09))
 	var floor_ray:=PhysicsRayQueryParameters3D.create(destination,destination-Vector3.UP*1.6)
 	floor_ray.exclude=q.exclude
 	var floor_hit:=get_world_3d().direct_space_state.intersect_ray(floor_ray)
 	if floor_hit.is_empty() or absf(floor_hit.position.y-candidate.global_position.y)>0.31:
 		return false
 	destination.y=floor_hit.position.y+HALF_HEIGHT+0.02
-	var swing:=candidate.to_global(Vector3(s*(x+0.76),0.94,0.52))
+	var swing:=candidate.to_global(Vector3(s*(x+0.76),0.94,hinge_z))
 	if not _path_clear(q,destination,swing):
 		return false
 	route.clear()
@@ -324,6 +328,10 @@ func _pose(t:float) -> void:
 		var hold:=smoothstep(0.12,0.31,t)*(1-smoothstep(0.74,0.94,t))
 		if s==side:
 			var handle:=Vector3((absf(stand.x)-0.61+0.71*open)*side,0.86,-0.28+0.41*open)
+			if door:
+				var pivot:=car.to_local(door.global_position)
+				handle=Vector3(pivot.x,clampf(wheel.y-0.04,0.74,1.19),pivot.z)
+				handle+=Basis(Vector3.UP,-side*1.08*open)*Vector3(side*0.06,0,-0.84)
 			hand=hand.lerp(handle,hold)
 		hand=hand.lerp(grip,smoothstep(0.65,0.99,t) if s==side else smoothstep(0.27,0.59,t))
 		_limbs(s,local,foot,hand)
